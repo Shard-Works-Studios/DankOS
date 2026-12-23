@@ -7,6 +7,7 @@ rm -f /etc/sddm.conf.d/autologin.conf
 rm -f /etc/sudoers.d/liveuser
 rm -f /etc/mkinitcpio.conf.d/archiso.conf
 rm -f /etc/skel/Desktop/calamares.desktop
+rm -f /etc/systemd/system/systemd-firstboot.service
 
 if id -u liveuser >/dev/null 2>&1; then
   userdel -rf liveuser || true
