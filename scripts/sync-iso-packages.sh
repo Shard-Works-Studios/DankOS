@@ -35,9 +35,16 @@ trap 'rm -f "${TMP_FILE}"' EXIT
 } > "${TMP_FILE}"
 
 if [[ "${1:-}" == "--check" ]]; then
-  # cmp (coreutils) instead of diff (diffutils), which the minimal archlinux
-  # container image used by the ISO build does not ship.
-  if [[ ! -f "${TARGET}" ]] || ! cmp -s "${TARGET}" "${TMP_FILE}"; then
+  # Compare with cat (coreutils) and bash only: the minimal archlinux container image used
+  # by the ISO build ships neither diff (diffutils) nor cmp. The trailing "x"
+  # keeps command substitution from dropping trailing newlines.
+  manifests_match() {
+    local current expected
+    current="$(cat "${TARGET}"; printf x)"
+    expected="$(cat "${TMP_FILE}"; printf x)"
+    [[ "${current}" == "${expected}" ]]
+  }
+  if [[ ! -f "${TARGET}" ]] || ! manifests_match; then
     echo "error: ${TARGET} is out of sync. Run ./scripts/sync-iso-packages.sh" >&2
     exit 1
   fi
