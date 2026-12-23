@@ -38,6 +38,7 @@ DEFAULT_PACKAGES=(
   chwd
   gamescope-session-git
   gamescope-session-steam-git
+  holo-plymouth-themes
   jupiter-hw-support
   inputplumber-bin
 )
@@ -65,6 +66,23 @@ run_as_builder() {
   fi
 }
 
+copy_built_packages() {
+  local stage="$1"
+  find "${stage}" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' ! -name '*-debug-*.pkg.tar.*' -exec cp -v {} "${OUT_DIR}/" \;
+}
+
+install_built_dep() {
+  local stage="$1"
+  local pkgs=()
+  while IFS= read -r -d '' f; do
+    pkgs+=("${f}")
+  done < <(find "${stage}" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' ! -name '*-debug-*.pkg.tar.*' -print0)
+
+  if [[ "${#pkgs[@]}" -gt 0 ]]; then
+    pacman -U --noconfirm --needed "${pkgs[@]}"
+  fi
+}
+
 build_local_dankos_welcome() {
   local stage="${WORK_DIR}/dankos-welcome"
   rm -rf "${stage}"
@@ -74,7 +92,7 @@ build_local_dankos_welcome() {
     chown -R "${BUILDER_USER}:${BUILDER_USER}" "${stage}"
   fi
   run_as_builder "cd '${stage}' && DANKOS_REPO_ROOT='${REPO_ROOT}' makepkg -s --noconfirm --needed"
-  find "${stage}" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' -exec cp -v {} "${OUT_DIR}/" \;
+  copy_built_packages "${stage}"
 }
 
 build_aur_package() {
@@ -86,7 +104,14 @@ build_aur_package() {
     chown -R "${BUILDER_USER}:${BUILDER_USER}" "${stage}"
   fi
   run_as_builder "cd '${stage}' && makepkg -s --noconfirm --needed --skippgpcheck"
-  find "${stage}" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' -exec cp -v {} "${OUT_DIR}/" \;
+  copy_built_packages "${stage}"
+
+  # Install AUR packages that later targets in this build depend on
+  case "${pkg}" in
+    gamescope-session-git|holo-plymouth-themes)
+      install_built_dep "${stage}"
+      ;;
+  esac
 }
 
 build_chwd_from_source() {
@@ -95,14 +120,12 @@ build_chwd_from_source() {
   local stage="${WORK_DIR}/chwd"
   rm -rf "${stage}"
   mkdir -p "${stage}"
-  git clone --depth 1 https://github.com/CachyOS/CachyOS-PKGBUILDS.git "${stage}/upstream"
-  cp -a "${stage}/upstream/chwd/." "${stage}/"
-  rm -rf "${stage}/upstream"
+  cp "${REPO_ROOT}/packaging/chwd/PKGBUILD" "${stage}/PKGBUILD"
   if [[ "$(id -u)" -eq 0 ]]; then
     chown -R "${BUILDER_USER}:${BUILDER_USER}" "${stage}"
   fi
   run_as_builder "cd '${stage}' && makepkg -s --noconfirm --needed --skippgpcheck"
-  find "${stage}" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' -exec cp -v {} "${OUT_DIR}/" \;
+  copy_built_packages "${stage}"
 }
 
 if [[ "$(id -u)" -eq 0 ]]; then

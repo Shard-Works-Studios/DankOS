@@ -60,7 +60,7 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode
           )
           bash -n "${SCRIPTS[@]}"
-          bash -n packaging/dankos-welcome/PKGBUILD
+          bash -n packaging/dankos-welcome/PKGBUILD packaging/chwd/PKGBUILD
           if command -v shellcheck >/dev/null 2>&1; then
             shellcheck "${SCRIPTS[@]}"
           fi
