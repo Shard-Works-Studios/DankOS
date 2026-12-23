@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install DankOS
+GenericName=System Installer
+Comment=Install DankOS to your computer
+Exec=sudo -E calamares
+Icon=calamares
+Terminal=false
+Categories=Qt;System;

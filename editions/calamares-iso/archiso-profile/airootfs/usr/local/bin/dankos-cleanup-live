@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Removes live-ISO-only configuration from the installed DankOS target and
+# rebuilds standard non-archiso initramfs images for Btrfs root boot.
+set -euo pipefail
+
+rm -f /etc/sddm.conf.d/autologin.conf
+rm -f /etc/sudoers.d/liveuser
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+rm -f /etc/skel/Desktop/calamares.desktop
+
+if id -u liveuser >/dev/null 2>&1; then
+  userdel -rf liveuser || true
+fi
+
+# Restore standard Arch linux.preset so installed target boots from disk
+cat > /etc/mkinitcpio.d/linux.preset <<'EOF'
+# mkinitcpio preset file for the 'linux' package
+
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/boot/vmlinuz-linux"
+
+PRESETS=('default' 'fallback')
+
+default_image="/boot/initramfs-linux.img"
+fallback_image="/boot/initramfs-linux-fallback.img"
+fallback_options="-S autodetect"
+EOF
+
+if command -v mkinitcpio >/dev/null 2>&1; then
+  mkinitcpio -P
+fi
+
+echo "DankOS live-only cleanup completed."

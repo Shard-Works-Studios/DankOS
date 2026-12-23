@@ -55,6 +55,7 @@ jobs:
             scripts/build-dankos-repo.sh
             packaging/kernels/build-kernels.sh
             editions/calamares-iso/archiso-profile/profiledef.sh
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode

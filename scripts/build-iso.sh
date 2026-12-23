@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the DankOS Edition A (Calamares + Limine + Btrfs) live ISO via mkarchiso.
-# Runs natively inside an Arch Linux environment (e.g. GitHub Actions archlinux:latest
-# container) or automatically delegates to Docker when invoked on a non-Arch host.
+# Builds the DankOS Edition A (Calamares + Limine + Btrfs) live ISO.
+# Uses mkarchiso (netboot buildmode) to produce the live squashfs + kernel/initramfs,
+# then packages a hybrid UEFI + BIOS ISO booted by Limine via xorriso + limine bios-install.
 #
 # When out/dankos-repo/dankos.db.tar.zst is present, automatically stages a temporary
 # profile copy with the local [dankos] repository enabled and bakes those custom
@@ -13,19 +13,20 @@ PROFILE_DIR="${REPO_ROOT}/editions/calamares-iso/archiso-profile"
 WORK_DIR="${WORK_DIR:-${REPO_ROOT}/work}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/out}"
 LOCAL_REPO_DIR="${LOCAL_REPO_DIR:-${OUT_DIR}/dankos-repo}"
+LIMINE_SHARE="/usr/share/limine"
 
 # Ensure packages.x86_64 matches the shared manifests before building
 "${REPO_ROOT}/scripts/sync-iso-packages.sh" --check
 
-if ! command -v mkarchiso >/dev/null 2>&1; then
+if ! command -v mkarchiso >/dev/null 2>&1 || ! command -v limine >/dev/null 2>&1; then
   if command -v docker >/dev/null 2>&1; then
-    echo "mkarchiso not found locally — launching archlinux:latest build container..."
+    echo "mkarchiso or limine not found locally — launching archlinux:latest build container..."
     exec docker run --rm --privileged       -v "${REPO_ROOT}:/build"       -w /build       archlinux:latest       bash -euo pipefail -c '
-        pacman -Syu --noconfirm archiso
+        pacman -Syu --noconfirm archiso limine
         ./scripts/build-iso.sh
       '
   fi
-  echo "error: mkarchiso not found and docker is unavailable." >&2
+  echo "error: mkarchiso/limine not found and docker is unavailable." >&2
   exit 1
 fi
 
@@ -49,14 +50,47 @@ EOF
   tar -tf "${LOCAL_REPO_DIR}/dankos.db.tar.zst"     | awk -F/ 'NF >= 2 && $2 == "desc" { print $1 }'     | sed -E 's/-[^-]+-[^-]+$//'     | LC_ALL=C sort -u >> "${BUILD_PROFILE}/packages.x86_64"
 fi
 
-echo "Building DankOS Edition A ISO from ${BUILD_PROFILE}..."
-mkarchiso -v -w "${WORK_DIR}/archiso" -o "${OUT_DIR}" "${BUILD_PROFILE}"
+# Load ISO metadata from profiledef.sh
+iso_name=""
+iso_version=""
+iso_label=""
+iso_application=""
+iso_publisher=""
+install_dir=""
+arch=""
+# shellcheck source=/dev/null
+source "${BUILD_PROFILE}/profiledef.sh"
 
-ISO_PATH="$(find "${OUT_DIR}" -maxdepth 1 -type f -name '*.iso' | head -n 1)"
-if [[ -z "${ISO_PATH}" ]]; then
-  echo "error: mkarchiso finished but no .iso was found in ${OUT_DIR}" >&2
+echo "Building DankOS Edition A rootfs & kernel via mkarchiso from ${BUILD_PROFILE}..."
+mkarchiso -v -m netboot -w "${WORK_DIR}/archiso" -o "${WORK_DIR}/netboot-out" "${BUILD_PROFILE}"
+
+ISO_STAGE_DIR="${WORK_DIR}/archiso/iso"
+if [[ ! -f "${ISO_STAGE_DIR}/${install_dir}/${arch}/airootfs.sfs" ]]; then
+  echo "error: expected ${ISO_STAGE_DIR}/${install_dir}/${arch}/airootfs.sfs after mkarchiso" >&2
   exit 1
 fi
+
+echo "Staging Limine UEFI + BIOS bootloader files..."
+install -d -m 0755 "${ISO_STAGE_DIR}/boot/limine" "${ISO_STAGE_DIR}/EFI/BOOT"
+install -m 0644 "${LIMINE_SHARE}/limine-bios.sys" "${ISO_STAGE_DIR}/boot/limine/"
+install -m 0644 "${LIMINE_SHARE}/limine-bios-cd.bin" "${ISO_STAGE_DIR}/boot/limine/"
+install -m 0644 "${LIMINE_SHARE}/limine-uefi-cd.bin" "${ISO_STAGE_DIR}/boot/limine/"
+install -m 0644 "${LIMINE_SHARE}/BOOTX64.EFI" "${ISO_STAGE_DIR}/EFI/BOOT/"
+if [[ -f "${LIMINE_SHARE}/BOOTIA32.EFI" ]]; then
+  install -m 0644 "${LIMINE_SHARE}/BOOTIA32.EFI" "${ISO_STAGE_DIR}/EFI/BOOT/"
+fi
+
+sed "s|%INSTALL_DIR%|${install_dir}|g;
+     s|%ARCH%|${arch}|g;
+     s|%ARCHISO_LABEL%|${iso_label}|g"   "${BUILD_PROFILE}/limine/limine.conf" > "${ISO_STAGE_DIR}/boot/limine/limine.conf"
+
+ISO_PATH="${OUT_DIR}/${iso_name}-${iso_version}-${arch}.iso"
+rm -f "${ISO_PATH}" "${ISO_PATH}.sha256"
+
+echo "Assembling hybrid UEFI + BIOS Limine ISO at ${ISO_PATH}..."
+xorriso -as mkisofs   -R -r -J   -V "${iso_label}"   -A "${iso_application}"   -publisher "${iso_publisher}"   -b boot/limine/limine-bios-cd.bin   -no-emul-boot -boot-load-size 4 -boot-info-table   -hfsplus -apm-block-size 2048   --efi-boot boot/limine/limine-uefi-cd.bin   -efi-boot-part --efi-boot-image --protective-msdos-label   "${ISO_STAGE_DIR}" -o "${ISO_PATH}"
+
+limine bios-install "${ISO_PATH}"
 
 (
   cd "${OUT_DIR}"

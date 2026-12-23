@@ -45,7 +45,7 @@ jobs:
       - name: Build ISO inside archlinux:latest container
         run: |
           docker run --rm --privileged             -v "${GITHUB_WORKSPACE}:/build"             -w /build             archlinux:latest             bash -euo pipefail -c '
-              pacman -Syu --noconfirm archiso
+              pacman -Syu --noconfirm archiso limine
               ./scripts/build-iso.sh
             '
 
