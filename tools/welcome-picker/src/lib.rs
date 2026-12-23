@@ -41,7 +41,9 @@ mod tests {
         // Verify reserved custom slots exist cleanly
         let obst = cat.find("obst").expect("OBST slot must exist");
         assert_eq!(obst.status, ToolStatus::Planned);
-        let dp = cat.find("dankprinter").expect("DankPrinter slot must exist");
+        let dp = cat
+            .find("dankprinter")
+            .expect("DankPrinter slot must exist");
         assert_eq!(dp.status, ToolStatus::Planned);
 
         // Verify Steam is default selected and Local AI tools are strictly opt-in

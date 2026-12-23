@@ -124,8 +124,10 @@ impl ToolCatalog {
                     entry.id
                 ));
             }
-            if matches!(entry.method, InstallMethod::WebApp | InstallMethod::External)
-                && !entry.package.starts_with("https://")
+            if matches!(
+                entry.method,
+                InstallMethod::WebApp | InstallMethod::External
+            ) && !entry.package.starts_with("https://")
             {
                 return Err(format!(
                     "tool '{}' uses {:?} method and must have an https:// URL",

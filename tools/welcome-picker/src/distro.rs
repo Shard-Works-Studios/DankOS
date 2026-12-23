@@ -29,8 +29,14 @@ impl DistroConfig {
     pub fn parse(input: &str) -> Result<Self, String> {
         let doc = toml_lite::parse(input)?;
         let distro = doc.tables.get("distro").ok_or("missing [distro] table")?;
-        let branding = doc.tables.get("branding").ok_or("missing [branding] table")?;
-        let editions = doc.tables.get("editions").ok_or("missing [editions] table")?;
+        let branding = doc
+            .tables
+            .get("branding")
+            .ok_or("missing [branding] table")?;
+        let editions = doc
+            .tables
+            .get("editions")
+            .ok_or("missing [editions] table")?;
 
         let cfg = Self {
             codename: req_str(distro, "codename")?,

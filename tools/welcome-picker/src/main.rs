@@ -51,7 +51,10 @@ fn cmd_list(tools_path: &str) -> Result<(), String> {
         println!("[{}]", cat.label());
         for t in tools {
             let mark = if t.default_selected { "*" } else { " " };
-            println!("  [{mark}] {:<20} ({:?}, {:?}) - {}", t.id, t.method, t.status, t.name);
+            println!(
+                "  [{mark}] {:<20} ({:?}, {:?}) - {}",
+                t.id, t.method, t.status, t.name
+            );
         }
     }
     Ok(())

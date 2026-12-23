@@ -55,7 +55,10 @@ pub fn parse(input: &str) -> Result<Document, String> {
             if name.is_empty() {
                 return Err(format!("line {line_no}: empty array-of-tables header"));
             }
-            doc.arrays.entry(name.to_string()).or_default().push(Table::new());
+            doc.arrays
+                .entry(name.to_string())
+                .or_default()
+                .push(Table::new());
             target = Target::Array(name.to_string());
             continue;
         }
@@ -71,7 +74,9 @@ pub fn parse(input: &str) -> Result<Document, String> {
         }
 
         let Some((raw_key, raw_val)) = line.split_once('=') else {
-            return Err(format!("line {line_no}: expected key = value, got '{line}'"));
+            return Err(format!(
+                "line {line_no}: expected key = value, got '{line}'"
+            ));
         };
         let key = raw_key.trim();
         if key.is_empty() {
@@ -94,7 +99,9 @@ pub fn parse(input: &str) -> Result<Document, String> {
                     .insert(key.to_string(), val);
             }
             Target::None => {
-                return Err(format!("line {line_no}: key '{key}' found outside any table"));
+                return Err(format!(
+                    "line {line_no}: key '{key}' found outside any table"
+                ));
             }
         }
     }
