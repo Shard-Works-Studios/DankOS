@@ -34,12 +34,17 @@ jobs:
       # Package filenames may contain an epoch colon (e.g. brave-bin-1:1.2-1), which
       # upload-artifact rejects, so ship the repo as a single tar archive.
       - name: Archive dankos-repo for upload
-        run: tar -cf out/dankos-repo.tar -C out dankos-repo
+        # The container build leaves out/ owned by root, so archive with sudo into
+        # the runner temp dir and hand the archive back to the runner user.
+        run: |
+          sudo tar -cf "${RUNNER_TEMP}/dankos-repo.tar" -C out dankos-repo
+          sudo chown "$(id -u):$(id -g)" "${RUNNER_TEMP}/dankos-repo.tar"
+          tar -tf "${RUNNER_TEMP}/dankos-repo.tar"
 
       - name: Upload dankos-repo workflow artifact (no public release)
         uses: actions/upload-artifact@v4
         with:
           name: dankos-repo
-          path: out/dankos-repo.tar
+          path: ${{ runner.temp }}/dankos-repo.tar
           retention-days: 7
           if-no-files-found: error
