@@ -4,9 +4,7 @@
 //! Omarchy-inspired theme with the DankOS `#7C5CFF` accent.
 
 use crate::distro::DistroConfig;
-use crate::executor::{
-    self, Elevation, ExecutionReport, GpuVendor,
-};
+use crate::executor::{self, Elevation, ExecutionReport, GpuVendor};
 use crate::manifest::{InstallMethod, ToolCatalog, ToolCategory, ToolEntry, ToolStatus};
 use crate::planner::InstallPlan;
 use iced::theme::Palette;
@@ -467,23 +465,20 @@ impl WelcomeApp {
                 let id = tool.id.clone();
                 checkbox(&tool.name, is_selected)
                     .on_toggle_maybe(
-                        (!self.installing).then_some(move |checked| Message::ToggleTool(id.clone(), checked)),
+                        (!self.installing)
+                            .then_some(move |checked| Message::ToggleTool(id.clone(), checked)),
                     )
                     .into()
             }
             ToolStatus::Waitlist => row![
-                text(&tool.name)
-                    .size(15)
-                    .color(color_rgb(0x8E, 0x97, 0xAA)),
+                text(&tool.name).size(15).color(color_rgb(0x8E, 0x97, 0xAA)),
                 Space::with_width(8),
                 badge("Waitlist", color_rgb(0x7A, 0x5C, 0x1E)),
             ]
             .align_y(Alignment::Center)
             .into(),
             ToolStatus::Planned => row![
-                text(&tool.name)
-                    .size(15)
-                    .color(color_rgb(0x8E, 0x97, 0xAA)),
+                text(&tool.name).size(15).color(color_rgb(0x8E, 0x97, 0xAA)),
                 Space::with_width(8),
                 badge("Planned", color_rgb(0x43, 0x4B, 0x5E)),
             ]
@@ -513,17 +508,21 @@ fn color_rgb(r: u8, g: u8, b: u8) -> Color {
 }
 
 fn badge<'a>(label: impl Into<String>, bg: Color) -> Element<'a, Message> {
-    container(text(label.into()).size(11).color(color_rgb(0xF2, 0xF5, 0xFC)))
-        .padding([3, 8])
-        .style(move |_theme| container::Style {
-            background: Some(bg.into()),
-            border: Border {
-                radius: 6.0.into(),
-                ..Default::default()
-            },
+    container(
+        text(label.into())
+            .size(11)
+            .color(color_rgb(0xF2, 0xF5, 0xFC)),
+    )
+    .padding([3, 8])
+    .style(move |_theme| container::Style {
+        background: Some(bg.into()),
+        border: Border {
+            radius: 6.0.into(),
             ..Default::default()
-        })
-        .into()
+        },
+        ..Default::default()
+    })
+    .into()
 }
 
 fn surface_box(_theme: &Theme) -> container::Style {
@@ -558,8 +557,6 @@ pub fn run(distro: DistroConfig, catalog: ToolCatalog) -> Result<(), String> {
     iced::application(WelcomeApp::title, WelcomeApp::update, WelcomeApp::view)
         .theme(WelcomeApp::theme)
         .window_size((1100.0, 760.0))
-        .run_with(move || {
-            WelcomeApp::new((*init_distro).clone(), (*init_catalog).clone())
-        })
+        .run_with(move || WelcomeApp::new((*init_distro).clone(), (*init_catalog).clone()))
         .map_err(|e| format!("GUI exited with error: {e}"))
 }

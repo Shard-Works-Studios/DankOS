@@ -149,8 +149,10 @@ fn cmd_apply(rest: &[String]) -> Result<(), String> {
     };
 
     if slice.len() < 2 {
-        return Err("usage: welcome-picker apply [--dry-run] <optional-tools.toml> <id1> [id2 ...]"
-            .to_string());
+        return Err(
+            "usage: welcome-picker apply [--dry-run] <optional-tools.toml> <id1> [id2 ...]"
+                .to_string(),
+        );
     }
 
     let tools_path = &slice[0];

@@ -77,10 +77,7 @@ impl ExecutionStep {
             StepKind::WebAppShortcut {
                 desktop_path, url, ..
             } => {
-                format!(
-                    "write {} (brave --app={url})",
-                    desktop_path.display()
-                )
+                format!("write {} (brave --app={url})", desktop_path.display())
             }
         }
     }
@@ -307,11 +304,7 @@ pub fn build_steps(
 }
 
 /// Executes (or dry-runs) a prepared slice of `ExecutionStep`s.
-pub fn execute_steps(
-    steps: &[ExecutionStep],
-    gpu: GpuVendor,
-    dry_run: bool,
-) -> ExecutionReport {
+pub fn execute_steps(steps: &[ExecutionStep], gpu: GpuVendor, dry_run: bool) -> ExecutionReport {
     let mut outcomes = Vec::with_capacity(steps.len());
     let mut all_ok = true;
 
@@ -328,30 +321,32 @@ pub fn execute_steps(
         }
 
         let outcome = match &step.kind {
-            StepKind::Command { program, args } => match Command::new(program).args(args).output() {
-                Ok(out) => {
-                    let stdout = String::from_utf8_lossy(&out.stdout);
-                    let stderr = String::from_utf8_lossy(&out.stderr);
-                    let combined = match (stdout.trim().is_empty(), stderr.trim().is_empty()) {
-                        (true, true) => String::new(),
-                        (false, true) => stdout.trim().to_string(),
-                        (true, false) => stderr.trim().to_string(),
-                        (false, false) => format!("{}\n{}", stdout.trim(), stderr.trim()),
-                    };
-                    StepOutcome {
+            StepKind::Command { program, args } => {
+                match Command::new(program).args(args).output() {
+                    Ok(out) => {
+                        let stdout = String::from_utf8_lossy(&out.stdout);
+                        let stderr = String::from_utf8_lossy(&out.stderr);
+                        let combined = match (stdout.trim().is_empty(), stderr.trim().is_empty()) {
+                            (true, true) => String::new(),
+                            (false, true) => stdout.trim().to_string(),
+                            (true, false) => stderr.trim().to_string(),
+                            (false, false) => format!("{}\n{}", stdout.trim(), stderr.trim()),
+                        };
+                        StepOutcome {
+                            label: step.label.clone(),
+                            command: cmd_text,
+                            success: out.status.success(),
+                            output: combined,
+                        }
+                    }
+                    Err(err) => StepOutcome {
                         label: step.label.clone(),
                         command: cmd_text,
-                        success: out.status.success(),
-                        output: combined,
-                    }
+                        success: false,
+                        output: format!("failed to launch '{program}': {err}"),
+                    },
                 }
-                Err(err) => StepOutcome {
-                    label: step.label.clone(),
-                    command: cmd_text,
-                    success: false,
-                    output: format!("failed to launch '{program}': {err}"),
-                },
-            },
+            }
             StepKind::WebAppShortcut {
                 desktop_path,
                 contents,
@@ -436,9 +431,11 @@ mod tests {
     fn dry_run_builds_and_reports_all_step_types() {
         let path = Path::new("../../packages/optional-tools.toml");
         let catalog = ToolCatalog::from_file(path).unwrap();
-        let plan =
-            InstallPlan::build(&catalog, &["steam", "ollama", "trenchbroom", "bottles", "spawn"])
-                .unwrap();
+        let plan = InstallPlan::build(
+            &catalog,
+            &["steam", "ollama", "trenchbroom", "bottles", "spawn"],
+        )
+        .unwrap();
 
         let steps = build_steps(
             &plan,
@@ -467,7 +464,10 @@ mod tests {
         assert!(report.succeeded);
         assert!(report.dry_run);
         assert_eq!(report.steps.len(), 4);
-        assert!(report.steps.iter().all(|s| s.output.starts_with("[DRY RUN]")));
+        assert!(report
+            .steps
+            .iter()
+            .all(|s| s.output.starts_with("[DRY RUN]")));
     }
 
     #[test]
