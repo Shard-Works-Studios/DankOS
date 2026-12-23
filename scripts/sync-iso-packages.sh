@@ -35,7 +35,9 @@ trap 'rm -f "${TMP_FILE}"' EXIT
 } > "${TMP_FILE}"
 
 if [[ "${1:-}" == "--check" ]]; then
-  if [[ ! -f "${TARGET}" ]] || ! diff -u "${TARGET}" "${TMP_FILE}"; then
+  # cmp (coreutils) instead of diff (diffutils), which the minimal archlinux
+  # container image used by the ISO build does not ship.
+  if [[ ! -f "${TARGET}" ]] || ! cmp -s "${TARGET}" "${TMP_FILE}"; then
     echo "error: ${TARGET} is out of sync. Run ./scripts/sync-iso-packages.sh" >&2
     exit 1
   fi
