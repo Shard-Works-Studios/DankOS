@@ -1,0 +1,14 @@
+# archiso copies airootfs before installing packages, so shipping /etc/lsb-release
+# directly makes the lsb-release package fail with a file conflict. Ship the
+# DankOS copy under /usr/share/dankos instead and put it in place once the
+# lsb-release package has been installed.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = lsb-release
+
+[Action]
+Description = Applying DankOS /etc/lsb-release branding...
+When = PostTransaction
+Exec = /usr/bin/install -Dm644 /usr/share/dankos/lsb-release /etc/lsb-release
