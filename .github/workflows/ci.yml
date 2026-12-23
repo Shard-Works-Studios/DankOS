@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Rust, Manifests & Shell Checks
+    name: Rust (Core + GUI), Manifests & Shell Checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,26 +22,45 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Run welcome-picker format, lint, tests & manifest validation
+      - name: Cache Cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tools/welcome-picker/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Run welcome-picker format, lint, tests (core + GUI) & manifest validation
         working-directory: tools/welcome-picker
         run: |
           cargo fmt --check
-          cargo clippy --all-targets -- -D warnings
-          cargo test
-          cargo run -- validate ../../distro.toml ../../packages/optional-tools.toml
+          cargo clippy --no-default-features --all-targets -- -D warnings
+          cargo test --no-default-features
+          cargo clippy --features gui --all-targets -- -D warnings
+          cargo test --features gui
+          cargo run --no-default-features -- validate ../../distro.toml ../../packages/optional-tools.toml
+          cargo run --no-default-features -- apply --dry-run ../../packages/optional-tools.toml steam godot spawn ollama
 
       - name: Verify ISO package manifest sync
         run: ./scripts/sync-iso-packages.sh --check
 
-      - name: Verify shell script syntax & shellcheck
+      - name: Verify shell script syntax, PKGBUILD syntax & shellcheck
         run: |
           SCRIPTS=(
             scripts/sync-iso-packages.sh
             scripts/build-iso.sh
+            scripts/build-dankos-repo.sh
+            packaging/kernels/build-kernels.sh
             editions/calamares-iso/archiso-profile/profiledef.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode
           )
           bash -n "${SCRIPTS[@]}"
+          bash -n packaging/dankos-welcome/PKGBUILD
           if command -v shellcheck >/dev/null 2>&1; then
             shellcheck "${SCRIPTS[@]}"
           fi

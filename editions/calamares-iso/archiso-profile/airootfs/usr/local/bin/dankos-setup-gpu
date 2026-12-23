@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# DankOS automatic GPU setup script (runs inside Calamares target chroot).
+# Uses source-built chwd when available; otherwise falls back cleanly to
+# PCI vendor detection for NVIDIA (RTX 3060 / Turing+) and AMD (Steam Deck / Radeon).
+set -euo pipefail
+
+if command -v chwd >/dev/null 2>&1; then
+  echo "DankOS GPU setup: running source-built chwd -a..."
+  chwd -a || echo "warning: chwd -a returned non-zero; falling back to PCI vendor detection" >&2
+fi
+
+if ! command -v lspci >/dev/null 2>&1; then
+  echo "warning: lspci not available; skipping fallback GPU driver install." >&2
+  exit 0
+fi
+
+PCI_DEVICES="$(lspci -nn | grep -iE 'VGA|3D|Display' || true)"
+
+if echo "${PCI_DEVICES}" | grep -qi '10de:'; then
+  echo "DankOS GPU setup: NVIDIA GPU detected — installing nvidia-open stack..."
+  pacman -S --needed --noconfirm     nvidia-open     nvidia-utils     lib32-nvidia-utils     egl-wayland     libva-nvidia-driver
+elif echo "${PCI_DEVICES}" | grep -qi '1002:'; then
+  echo "DankOS GPU setup: AMD GPU detected — installing Mesa + RADV Vulkan stack..."
+  pacman -S --needed --noconfirm     mesa     lib32-mesa     vulkan-radeon     lib32-vulkan-radeon
+else
+  echo "DankOS GPU setup: generic/integrated GPU detected — using default Mesa stack."
+fi

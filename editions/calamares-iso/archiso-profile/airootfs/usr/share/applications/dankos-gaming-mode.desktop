@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Return to Gaming Mode
+Comment=Launch DankOS SteamOS-style gamescope Gaming Mode
+Exec=/usr/local/bin/dankos-gaming-mode
+Icon=steam
+Terminal=false
+Categories=Game;
+StartupNotify=false

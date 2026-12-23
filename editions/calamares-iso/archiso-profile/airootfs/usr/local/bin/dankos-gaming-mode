@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# DankOS Gaming Mode launcher (SteamOS-style gamescope session).
+# Applies NVIDIA web-view flicker mitigation when an NVIDIA GPU is detected.
+set -euo pipefail
+
+has_nvidia_gpu() {
+  local vfile
+  for vfile in /sys/bus/pci/devices/*/vendor; do
+    [[ -r "${vfile}" ]] || continue
+    if grep -qi '^0x10de$' "${vfile}"; then
+      return 0
+    fi
+  done
+  if command -v lspci >/dev/null 2>&1 && lspci -n | grep -qi '10de:'; then
+    return 0
+  fi
+  return 1
+}
+
+if ! command -v gamescope-session-plus >/dev/null 2>&1; then
+  echo "error: gamescope-session-plus is not installed." >&2
+  echo "Install gamescope-session-steam-git from the DankOS repo or AUR to enable Gaming Mode." >&2
+  exit 1
+fi
+
+if has_nvidia_gpu; then
+  export STEAM_DISABLE_GPU_BLOCKLIST=1
+  export ENABLE_HDR_WSI=0
+  export WEBKIT_DISABLE_COMPOSITING_MODE=1
+  export __GLX_VENDOR_LIBRARY_NAME=nvidia
+fi
+
+exec gamescope-session-plus steam "$@"

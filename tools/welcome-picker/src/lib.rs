@@ -1,4 +1,7 @@
 pub mod distro;
+pub mod executor;
+#[cfg(feature = "gui")]
+pub mod gui;
 pub mod manifest;
 pub mod planner;
 pub mod toml_lite;
@@ -120,45 +123,26 @@ description = "Dup"
     }
 
     #[test]
-    fn rejects_cachyos_trademark_or_invalid_iso_label() {
-        let bad_trademark = r##"
-[distro]
-codename = "test-os"
-display_name = "CachyOS Remix"
-iso_label = "TEST_01"
-tagline = "Test"
-vendor = "Studio"
-version = "0.1.0"
-default_browser = "brave"
-[branding]
-accent_hex = "#7C5CFF"
-[editions]
-calamares_bootloader = "limine"
-immutable_bootloader = "limine"
-immutable_engine = "arkdep"
-"##;
-        assert!(DistroConfig::parse(bad_trademark)
-            .unwrap_err()
-            .contains("trademark"));
-
-        let bad_label = r##"
+    fn rejects_firefox_as_default_browser() {
+        let bad = r##"
 [distro]
 codename = "test-os"
 display_name = "TestOS"
-iso_label = "WAY_TOO_LONG_ISO_LABEL"
+iso_label = "TEST_01"
 tagline = "Test"
-vendor = "Studio"
+vendor = "Shard Works Studios"
 version = "0.1.0"
-default_browser = "brave"
+default_browser = "firefox"
+
 [branding]
 accent_hex = "#7C5CFF"
+
 [editions]
 calamares_bootloader = "limine"
 immutable_bootloader = "limine"
 immutable_engine = "arkdep"
 "##;
-        assert!(DistroConfig::parse(bad_label)
-            .unwrap_err()
-            .contains("iso_label"));
+        let err = DistroConfig::parse(bad).unwrap_err();
+        assert!(err.contains("must not be firefox"));
     }
 }

@@ -1,0 +1,78 @@
+# Maintainer: Shard Works Studios <https://github.com/Shard-Works-Studios/DankOS>
+pkgname=dankos-welcome
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="DankOS Welcome & Optional Tool Picker (native Wayland/X11 iced GUI)"
+arch=('x86_64')
+url="https://github.com/Shard-Works-Studios/DankOS"
+license=('MIT')
+depends=('gcc-libs' 'polkit')
+makedepends=('cargo' 'rust')
+optdepends=(
+  'paru: install optional AUR packages'
+  'flatpak: install optional Flathub applications'
+  'brave-bin: launch browser-based Web Apps such as Spawn'
+)
+options=('!lto')
+
+_repo_root() {
+  if [[ -n "${DANKOS_REPO_ROOT:-}" ]]; then
+    printf '%s
+' "${DANKOS_REPO_ROOT}"
+  else
+    cd "${startdir}/../.." && pwd
+  fi
+}
+
+build() {
+  local root
+  root="$(_repo_root)"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cd "${root}/tools/welcome-picker"
+  cargo build --release --locked --features gui
+}
+
+check() {
+  local root
+  root="$(_repo_root)"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cd "${root}/tools/welcome-picker"
+  cargo test --locked --features gui
+}
+
+package() {
+  local root
+  root="$(_repo_root)"
+
+  install -Dm755 "${srcdir}/target/release/welcome-picker" "${pkgdir}/usr/bin/dankos-welcome"
+  install -Dm644 "${root}/distro.toml" "${pkgdir}/usr/share/dankos/distro.toml"
+  install -Dm644 "${root}/packages/optional-tools.toml" "${pkgdir}/usr/share/dankos/optional-tools.toml"
+
+  install -dm755 "${pkgdir}/usr/share/applications"
+  cat > "${pkgdir}/usr/share/applications/dankos-welcome.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=DankOS Welcome & Tool Picker
+Comment=Pick and install optional gaming, AAA production, and local AI tools
+Exec=/usr/bin/dankos-welcome gui
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true
+EOF
+
+  install -dm755 "${pkgdir}/etc/skel/.config/autostart"
+  cat > "${pkgdir}/etc/skel/.config/autostart/dankos-welcome.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=DankOS Welcome
+Comment=First-boot tool picker (auto-skips after ~/.config/dankos/welcome-done exists)
+Exec=/usr/bin/dankos-welcome --autostart
+Icon=system-software-install
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;
+EOF
+}

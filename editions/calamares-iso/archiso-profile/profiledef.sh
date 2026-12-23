@@ -6,7 +6,7 @@
 
 iso_name="dank-os"
 iso_label="DANKOS_01"
-iso_publisher="Shard Works Studios <https://github.com/MattDank3eyes/DankOS>"
+iso_publisher="Shard Works Studios <https://github.com/Shard-Works-Studios/DankOS>"
 iso_application="DankOS Live/Installer ISO"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="dankos"
@@ -24,4 +24,6 @@ file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/root"]="0:0:750"
   ["/usr/local/bin/dankos-install-limine"]="0:0:755"
+  ["/usr/local/bin/dankos-setup-gpu"]="0:0:755"
+  ["/usr/local/bin/dankos-gaming-mode"]="0:0:755"
 )

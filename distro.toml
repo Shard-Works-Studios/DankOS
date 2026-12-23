@@ -9,7 +9,7 @@ tagline = "Lightweight Arch-based gaming and AAA production Linux"
 vendor = "Shard Works Studios"
 version = "0.1.0-dev"
 default_browser = "brave"
-homepage = "https://github.com/MattDank3eyes/DankOS"
+homepage = "https://github.com/Shard-Works-Studios/DankOS"
 
 [branding]
 accent_hex = "#7C5CFF"
