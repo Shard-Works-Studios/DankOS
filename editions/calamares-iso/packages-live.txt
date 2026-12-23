@@ -1,0 +1,20 @@
+# Live ISO & installer packages from official Arch repos (core, extra, multilib)
+# Merged with packages/{base,desktop-kde-omarchy,gaming-mode}.txt by scripts/sync-iso-packages.sh
+linux
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+edk2-shell
+amd-ucode
+intel-ucode
+limine
+snapper
+snap-pac
+arch-install-scripts
+dosfstools
+efibootmgr
+gptfdisk
+parted
+rsync
+squashfs-tools
+os-prober

@@ -1,0 +1,14 @@
+# Limine bootloader template (rendered from distro.toml)
+timeout: 5
+graphics: yes
+interface_branding: {{DISPLAY_NAME}}
+wallpaper_style: stretched
+
+/{{DISPLAY_NAME}}
+    protocol: linux
+    kernel_path: boot():/vmlinuz-linux-cachyos
+    cmdline: root=UUID={{ROOT_UUID}} rootflags=subvol=/@ rw quiet splash
+    module_path: boot():/initramfs-linux-cachyos.img
+
+# Bootable Btrfs snapshots below are automatically synced by limine-snapper-sync
+//Snapshots

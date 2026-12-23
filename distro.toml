@@ -1,0 +1,23 @@
+# Single source of truth for DankOS identity & branding.
+# Keep all OS naming, ISO label, and edition defaults centralized here.
+
+[distro]
+codename = "dank-os"
+display_name = "DankOS"
+iso_label = "DANKOS_01"
+tagline = "Lightweight Arch-based gaming and AAA production Linux"
+vendor = "Shard Works Studios"
+version = "0.1.0-dev"
+default_browser = "brave"
+homepage = "https://github.com/MattDank3eyes/DankOS"
+
+[branding]
+accent_hex = "#7C5CFF"
+background_hex = "#0F1117"
+surface_hex = "#181C26"
+text_hex = "#E8ECF5"
+
+[editions]
+calamares_bootloader = "limine"
+immutable_bootloader = "limine"
+immutable_engine = "arkdep"

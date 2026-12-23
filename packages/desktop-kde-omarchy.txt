@@ -1,0 +1,16 @@
+# Minimal KDE Plasma 6 Wayland desktop + Omarchy-inspired base
+# Browser: Brave (AUR: brave-bin) — never Firefox or Chromium
+plasma-desktop
+kwin
+sddm
+konsole
+dolphin
+kate
+xdg-desktop-portal-kde
+xdg-user-dirs
+qt6-wayland
+ttf-jetbrains-mono-nerd
+noto-fonts
+noto-fonts-emoji
+# AUR packages installed in build stage:
+# brave-bin

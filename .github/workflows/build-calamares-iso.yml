@@ -1,0 +1,41 @@
+name: Build DankOS Calamares ISO (Edition A)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    name: Build Edition A Live ISO
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space for ISO build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Build ISO inside archlinux:latest container
+        run: |
+          docker run --rm --privileged \
+            -v "${GITHUB_WORKSPACE}:/build" \
+            -w /build \
+            archlinux:latest \
+            bash -euo pipefail -c '
+              pacman -Syu --noconfirm archiso
+              ./scripts/build-iso.sh
+            '
+
+      - name: Upload private ISO and SHA256 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dankos-calamares-iso-${{ github.run_number }}
+          path: |
+            out/*.iso
+            out/*.sha256
+          retention-days: 7
+          if-no-files-found: error

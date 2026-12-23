@@ -1,0 +1,9 @@
+[General]
+AccentColor=124,92,255
+BrowserApplication=brave-browser.desktop
+ColorScheme=BreezeDark
+font=Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[KDE]
+SingleClick=false

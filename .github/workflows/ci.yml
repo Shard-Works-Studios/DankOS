@@ -1,0 +1,58 @@
+name: CI Validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Rust, Manifests & Shell Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Run welcome-picker format, lint, tests & manifest validation
+        working-directory: tools/welcome-picker
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+          cargo run -- validate ../../distro.toml ../../packages/optional-tools.toml
+
+      - name: Verify ISO package manifest sync
+        run: ./scripts/sync-iso-packages.sh --check
+
+      - name: Verify shell script syntax & shellcheck
+        run: |
+          SCRIPTS=(
+            scripts/sync-iso-packages.sh
+            scripts/build-iso.sh
+            editions/calamares-iso/archiso-profile/profiledef.sh
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
+          )
+          bash -n "${SCRIPTS[@]}"
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck "${SCRIPTS[@]}"
+          fi
+
+      - name: Verify policy compliance (no CachyOS repos, no Firefox)
+        run: |
+          if grep -iE 'cachyos' editions/calamares-iso/archiso-profile/pacman.conf | grep -vq '^#'; then
+            echo "error: CachyOS repo reference found in pacman.conf" >&2
+            exit 1
+          fi
+          if grep -qx 'firefox' editions/calamares-iso/archiso-profile/packages.x86_64; then
+            echo "error: firefox must not be included in packages.x86_64 (DankOS uses Brave)" >&2
+            exit 1
+          fi
+          echo "OK: Policy compliance checks passed."

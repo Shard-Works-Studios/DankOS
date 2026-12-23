@@ -1,0 +1,12 @@
+# SteamOS-style Gaming Mode & gaming performance stack
+gamescope
+steam
+gamemode
+lib32-gamemode
+mangohud
+lib32-mangohud
+# AUR / source-built gaming-mode & Steam Deck handheld helpers:
+# gamescope-session-steam-git (https://github.com/OpenGamingCollective/gamescope-session-steam)
+# jupiter-hw-support          (Steam Deck hardware support)
+# steamdeck-dsp               (Steam Deck audio DSP)
+# inputplumber-bin            (Controller/input routing)

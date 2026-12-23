@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Installs Limine bootloader, generates /boot/limine.conf, and initializes
+# Snapper Btrfs snapshots on the installed DankOS system.
+set -euo pipefail
+
+EFI_MOUNT="/boot"
+EFI_BOOT_DIR="${EFI_MOUNT}/EFI/BOOT"
+LIMINE_EFI_SRC="/usr/share/limine/BOOTX64.EFI"
+LIMINE_CONF="${EFI_MOUNT}/limine.conf"
+
+if [[ ! -f "${LIMINE_EFI_SRC}" ]]; then
+  echo "error: ${LIMINE_EFI_SRC} not found (is the limine package installed?)" >&2
+  exit 1
+fi
+
+# Resolve root filesystem UUID and kernel image
+ROOT_DEV="$(findmnt -n -o SOURCE / | sed 's/\[.*\]//')"
+ROOT_UUID="$(blkid -s UUID -o value "${ROOT_DEV}")"
+if [[ -z "${ROOT_UUID}" ]]; then
+  echo "error: unable to resolve root UUID for ${ROOT_DEV}" >&2
+  exit 1
+fi
+
+KERNEL_NAME="linux"
+if [[ -f "/boot/vmlinuz-linux-cachyos" ]]; then
+  KERNEL_NAME="linux-cachyos"
+fi
+
+# Install Limine UEFI binary
+install -Dm644 "${LIMINE_EFI_SRC}" "${EFI_BOOT_DIR}/BOOTX64.EFI"
+
+# Register UEFI boot entry when booted under UEFI
+if [[ -d /sys/firmware/efi/efivars ]] && command -v efibootmgr >/dev/null 2>&1; then
+  EFI_DEV="$(findmnt -n -o SOURCE "${EFI_MOUNT}")"
+  EFI_DISK="$(lsblk -no PKNAME "${EFI_DEV}")"
+  EFI_PART="$(lsblk -no PARTN "${EFI_DEV}")"
+  if [[ -n "${EFI_DISK}" && -n "${EFI_PART}" ]]; then
+    efibootmgr --create       --disk "/dev/${EFI_DISK}"       --part "${EFI_PART}"       --label "DankOS (Limine)"       --loader '\EFI\BOOT\BOOTX64.EFI'       --unicode || true
+  fi
+fi
+
+# Write Limine configuration
+cat > "${LIMINE_CONF}" <<EOF
+timeout: 5
+graphics: yes
+interface_branding: DankOS
+wallpaper_style: stretched
+
+/DankOS
+    protocol: linux
+    kernel_path: boot():/vmlinuz-${KERNEL_NAME}
+    cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=/@ rw quiet splash
+    module_path: boot():/initramfs-${KERNEL_NAME}.img
+
+//Snapshots
+EOF
+
+# Initialize Snapper for root Btrfs subvolume if snapper is installed
+if command -v snapper >/dev/null 2>&1 && [[ ! -f /etc/snapper/configs/root ]]; then
+  if mountpoint -q /.snapshots; then
+    umount /.snapshots
+  fi
+  rmdir /.snapshots 2>/dev/null || true
+  snapper --no-dbus -c root create-config /
+  btrfs subvolume delete /.snapshots 2>/dev/null || true
+  mkdir -p /.snapshots
+  mount -a || true
+  chmod 750 /.snapshots
+fi
+
+# Enable limine-snapper-sync service when present
+if systemctl list-unit-files limine-snapper-sync.service >/dev/null 2>&1; then
+  systemctl enable limine-snapper-sync.service || true
+fi
+
+echo "DankOS Limine + Btrfs Snapper setup completed (kernel: ${KERNEL_NAME})."

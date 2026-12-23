@@ -1,0 +1,16 @@
+# Core standalone Arch Linux base packages
+base
+base-devel
+linux-firmware
+btrfs-progs
+networkmanager
+pipewire
+pipewire-pulse
+pipewire-alsa
+pipewire-jack
+wireplumber
+flatpak
+git
+curl
+sudo
+zram-generator

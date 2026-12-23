@@ -1,0 +1,23 @@
+# Arkdep declarative image builder configuration (Edition B)
+[arkdep]
+bootloader = "limine"
+boot_entry_hook = "scripts/arkdep-limine-sync.sh"
+initramfs = "dracut"
+filesystem = "btrfs"
+min_boot_partition_mib = 1024
+keep_deployments = 3
+
+[shared_manifests]
+base = "../../packages/base.txt"
+desktop = "../../packages/desktop-kde-omarchy.txt"
+gaming = "../../packages/gaming-mode.txt"
+
+[targets.nvidia]
+env_file = "targets/nvidia.env"
+gpu_manifest = "../../packages/gpu-nvidia.txt"
+kernel_variant = "linux-cachyos"
+
+[targets.amd]
+env_file = "targets/amd.env"
+gpu_manifest = "../../packages/gpu-amd.txt"
+kernel_variant = "linux-cachyos-deckify"

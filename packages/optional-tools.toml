@@ -1,0 +1,273 @@
+# Optional Tool Picker Manifest
+# Verified package sources (Arch extra/multilib, AUR, Flathub, Web App, External, Planned).
+# Nothing here except default_selected = true (Steam) is installed unless the user checks it.
+
+[[tools]]
+id = "godot"
+name = "Godot Engine"
+category = "game_dev"
+method = "pacman"
+package = "godot"
+default_selected = false
+status = "available"
+description = "Lightweight open-source 2D/3D game engine (Arch extra)."
+
+[[tools]]
+id = "trenchbroom"
+name = "TrenchBroom"
+category = "game_dev"
+method = "aur"
+package = "trenchbroom-bin"
+default_selected = false
+status = "available"
+description = "Fast cross-platform 3D level editor."
+
+[[tools]]
+id = "talos-engine"
+name = "Talos Engine"
+category = "game_dev"
+method = "external"
+package = "https://talosengine.ai"
+default_selected = false
+status = "waitlist"
+description = "AI-native game engine (currently free beta/waitlist; no Arch/AUR package yet)."
+
+[[tools]]
+id = "spawn"
+name = "Spawn (Web App)"
+category = "game_dev"
+method = "webapp"
+package = "https://spawn.co"
+default_selected = false
+status = "available"
+description = "Browser-based multiplayer game creation platform (launches as a Brave web app)."
+
+[[tools]]
+id = "blender"
+name = "Blender"
+category = "art_3d_2d"
+method = "pacman"
+package = "blender"
+default_selected = false
+status = "available"
+description = "Full 3D modeling, sculpting, rigging, animation, and rendering suite."
+
+[[tools]]
+id = "blockbench"
+name = "Blockbench"
+category = "art_3d_2d"
+method = "flatpak"
+package = "net.blockbench.Blockbench"
+default_selected = false
+status = "available"
+description = "Low-poly 3D model editor (also available via AUR blockbench-bin)."
+
+[[tools]]
+id = "material-maker"
+name = "Material Maker"
+category = "art_3d_2d"
+method = "aur"
+package = "material-maker-bin"
+default_selected = false
+status = "available"
+description = "Procedural PBR texture authoring tool built on Godot."
+
+[[tools]]
+id = "krita"
+name = "Krita"
+category = "art_3d_2d"
+method = "pacman"
+package = "krita"
+default_selected = false
+status = "available"
+description = "Digital painting, illustration, and texture art tool."
+
+[[tools]]
+id = "gimp"
+name = "GIMP"
+category = "art_3d_2d"
+method = "pacman"
+package = "gimp"
+default_selected = false
+status = "available"
+description = "Open-source raster image editor."
+
+[[tools]]
+id = "inkscape"
+name = "Inkscape"
+category = "art_3d_2d"
+method = "pacman"
+package = "inkscape"
+default_selected = false
+status = "available"
+description = "Vector graphics editor for UI, logos, and icons."
+
+[[tools]]
+id = "ardour"
+name = "Ardour"
+category = "audio_video_streaming"
+method = "pacman"
+package = "ardour"
+default_selected = false
+status = "available"
+description = "Professional open-source digital audio workstation (DAW)."
+
+[[tools]]
+id = "lmms"
+name = "LMMS"
+category = "audio_video_streaming"
+method = "pacman"
+package = "lmms"
+default_selected = false
+status = "available"
+description = "Lightweight music production and beat-making workstation."
+
+[[tools]]
+id = "audacity"
+name = "Audacity"
+category = "audio_video_streaming"
+method = "pacman"
+package = "audacity"
+default_selected = false
+status = "available"
+description = "Fast multi-track audio recorder and editor."
+
+[[tools]]
+id = "kdenlive"
+name = "Kdenlive"
+category = "audio_video_streaming"
+method = "pacman"
+package = "kdenlive"
+default_selected = false
+status = "available"
+description = "KDE non-linear video editor."
+
+[[tools]]
+id = "shotcut"
+name = "Shotcut"
+category = "audio_video_streaming"
+method = "pacman"
+package = "shotcut"
+default_selected = false
+status = "available"
+description = "Cross-platform lightweight video editor."
+
+[[tools]]
+id = "obs-studio"
+name = "OBS Studio"
+category = "audio_video_streaming"
+method = "pacman"
+package = "obs-studio"
+default_selected = false
+status = "available"
+description = "Open-source screen recording and livestreaming studio."
+
+[[tools]]
+id = "obst"
+name = "OBST (Off-Brand Studio)"
+category = "audio_video_streaming"
+method = "planned"
+package = "obst"
+default_selected = false
+status = "planned"
+description = "Reserved slot for Matt's custom Off-Brand Studio streaming app once published."
+
+[[tools]]
+id = "steam"
+name = "Steam"
+category = "gaming_launchers"
+method = "pacman"
+package = "steam"
+default_selected = true
+status = "available"
+description = "Primary PC & SteamOS Gaming Mode client (Arch multilib)."
+
+[[tools]]
+id = "heroic"
+name = "Heroic Games Launcher"
+category = "gaming_launchers"
+method = "flatpak"
+package = "com.heroicgameslauncher.hgl"
+default_selected = false
+status = "available"
+description = "Open-source launcher for Epic, GOG, and Amazon Games (AUR heroic-games-launcher-bin also available)."
+
+[[tools]]
+id = "lutris"
+name = "Lutris"
+category = "gaming_launchers"
+method = "pacman"
+package = "lutris"
+default_selected = false
+status = "available"
+description = "Unified open-source gaming platform for Linux."
+
+[[tools]]
+id = "bottles"
+name = "Bottles"
+category = "gaming_launchers"
+method = "flatpak"
+package = "com.usebottles.bottles"
+default_selected = false
+status = "available"
+description = "Run Windows apps and games in isolated Wine/Proton prefixes (Flathub recommended)."
+
+[[tools]]
+id = "retroarch"
+name = "RetroArch"
+category = "gaming_launchers"
+method = "pacman"
+package = "retroarch"
+default_selected = false
+status = "available"
+description = "Frontend for classic console emulators and libretro cores."
+
+[[tools]]
+id = "protonplus"
+name = "ProtonPlus"
+category = "gaming_launchers"
+method = "flatpak"
+package = "com.vysp3r.ProtonPlus"
+default_selected = false
+status = "available"
+description = "Manage GE-Proton and Wine compatibility tools (AUR protonplus also available)."
+
+[[tools]]
+id = "ollama"
+name = "Ollama (Local LLMs)"
+category = "local_ai"
+method = "pacman"
+package = "ollama"
+default_selected = false
+status = "available"
+description = "Run local chat/coding/vision models; pair with ollama-cuda (NVIDIA) or ollama-rocm/ollama-vulkan (AMD)."
+
+[[tools]]
+id = "comfyui"
+name = "ComfyUI"
+category = "local_ai"
+method = "aur"
+package = "comfyui"
+default_selected = false
+status = "available"
+description = "Node-based local AI image, texture, and video generation (AUR comfy-desktop-bin also available)."
+
+[[tools]]
+id = "krita-ai-diffusion"
+name = "Krita AI Diffusion"
+category = "local_ai"
+method = "aur"
+package = "krita-ai-diffusion"
+default_selected = false
+status = "available"
+description = "Local AI image generation plugin integrated directly inside Krita."
+
+[[tools]]
+id = "dankprinter"
+name = "DankPrinter"
+category = "local_ai"
+method = "planned"
+package = "dankprinter"
+default_selected = false
+status = "planned"
+description = "Reserved slot for Matt's custom local text-to-2D-to-3D model generation tool."

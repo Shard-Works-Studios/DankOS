@@ -1,0 +1,10 @@
+NAME="DankOS"
+PRETTY_NAME="DankOS"
+ID=dank-os
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;124;92;255"
+HOME_URL="https://github.com/MattDank3eyes/DankOS"
+DOCUMENTATION_URL="https://github.com/MattDank3eyes/DankOS"
+BUG_REPORT_URL="https://github.com/MattDank3eyes/DankOS/issues"
+VENDOR_NAME="Shard Works Studios"

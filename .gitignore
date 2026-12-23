@@ -1,0 +1,7 @@
+# Build artifacts (never commit)
+/tools/welcome-picker/target/
+*.iso
+*.img
+*.tar.zst
+work/
+out/

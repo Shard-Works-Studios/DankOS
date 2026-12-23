@@ -1,0 +1,10 @@
+[package]
+name = "welcome-picker"
+version = "0.1.0"
+edition = "2021"
+description = "Core manifest validator, install planner, and CLI for the custom gaming OS Welcome & Optional Tool Picker (UI-ready for iced)."
+
+[dependencies]
+# Zero external dependencies for the core/CLI crate so headless validation
+# and ISO chroot builds compile offline in <1s. The future iced Wayland GUI
+# crate layers directly on top of this library.

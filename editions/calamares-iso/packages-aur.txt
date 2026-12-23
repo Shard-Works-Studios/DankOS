@@ -1,0 +1,10 @@
+# AUR and source-built packages compiled locally during the custom repo build stage.
+# Never pulled from CachyOS binary repositories.
+calamares
+limine-snapper-sync
+brave-bin
+gamescope-session-steam-git
+# Source-built from upstream open-source PKGBUILDs/repos (unofficial community builds):
+# linux-cachyos
+# linux-cachyos-deckify
+# chwd
