@@ -32,8 +32,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ inputs.packages_run_id }}
         run: |
-          mkdir -p out/dankos-repo
-          gh run download "${RUN_ID}" --name dankos-repo --dir out/dankos-repo
+          mkdir -p out/dankos-repo-download
+          gh run download "${RUN_ID}" --name dankos-repo --dir out/dankos-repo-download
+          tar -xf out/dankos-repo-download/dankos-repo.tar -C out
+          ls -la out/dankos-repo
 
       - name: Build dankos-welcome inline if no prebuilt repo was supplied
         if: ${{ inputs.packages_run_id == '' }}

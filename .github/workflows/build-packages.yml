@@ -31,10 +31,15 @@ jobs:
         run: |
           docker run --rm             -v "${GITHUB_WORKSPACE}:/build"             -w /build             -e "BUILD_PACKAGES=${INPUT_PACKAGES}"             archlinux:latest             bash -euo pipefail -c './scripts/build-dankos-repo.sh'
 
+      # Package filenames may contain an epoch colon (e.g. brave-bin-1:1.2-1), which
+      # upload-artifact rejects, so ship the repo as a single tar archive.
+      - name: Archive dankos-repo for upload
+        run: tar -cf out/dankos-repo.tar -C out dankos-repo
+
       - name: Upload dankos-repo workflow artifact (no public release)
         uses: actions/upload-artifact@v4
         with:
           name: dankos-repo
-          path: out/dankos-repo/
+          path: out/dankos-repo.tar
           retention-days: 7
           if-no-files-found: error
