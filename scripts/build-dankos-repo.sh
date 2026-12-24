@@ -46,7 +46,9 @@ else
 fi
 
 setup_builder() {
-  sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
+  if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
+  fi
   pacman -Syu --noconfirm --needed base-devel git sudo rust cargo
   if ! id -u "${BUILDER_USER}" >/dev/null 2>&1; then
     useradd -m -G wheel -s /bin/bash "${BUILDER_USER}"
