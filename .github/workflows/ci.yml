@@ -81,12 +81,15 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update
           )
           bash -n "${SCRIPTS[@]}"
           bash -n packaging/dankos-welcome/PKGBUILD packaging/chwd/PKGBUILD
           if command -v shellcheck >/dev/null 2>&1; then
             shellcheck "${SCRIPTS[@]}"
           fi
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
 
       - name: Verify policy compliance (no CachyOS repos, no Firefox)
         run: |

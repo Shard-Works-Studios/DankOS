@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# dankos-update — CachyOS-style system updater for DankOS (Shard Works Studios).
+# Checks and applies Arch repo, AUR, and Flatpak updates with an automatic
+# pre/post Btrfs Snapper snapshot and Limine boot-menu sync for safe rollback.
+set -euo pipefail
+
+APP_NAME="DankOS Updater"
+ICON_NAME="dankos-logo"
+DRY_RUN=0
+MODE="update"
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-update [OPTIONS]
+
+CachyOS-style updater for DankOS with automatic Btrfs Snapper snapshots.
+
+Options:
+  --check     Quietly check pending official, AUR, and Flatpak updates.
+  --notify    Check pending updates and send a KDE desktop notification
+              with a one-click "Update Now" action when updates exist.
+  --dry-run   Print planned update actions without modifying the system.
+  -h, --help  Show this help message and exit.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --check)
+      MODE="check"
+      shift
+      ;;
+    --notify)
+      MODE="notify"
+      shift
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "error: unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+run_priv() {
+  if [[ "$EUID" -eq 0 ]]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
+
+count_lines() {
+  local text="$1"
+  if [[ -z "$text" ]]; then
+    echo 0
+  else
+    printf '%s\n' "$text" | wc -l | tr -d ' '
+  fi
+}
+
+check_pending_updates() {
+  local repo_list="" aur_list="" flatpak_list=""
+  local repo_count=0 aur_count=0 flatpak_count=0 total=0
+
+  if command -v checkupdates >/dev/null 2>&1; then
+    repo_list="$(checkupdates 2>/dev/null || true)"
+    repo_count="$(count_lines "$repo_list")"
+  fi
+
+  if command -v paru >/dev/null 2>&1; then
+    aur_list="$(paru -Qua 2>/dev/null || true)"
+    aur_count="$(count_lines "$aur_list")"
+  elif command -v yay >/dev/null 2>&1; then
+    aur_list="$(yay -Qua 2>/dev/null || true)"
+    aur_count="$(count_lines "$aur_list")"
+  fi
+
+  if command -v flatpak >/dev/null 2>&1; then
+    flatpak_list="$(flatpak remote-ls --updates --app --columns=application 2>/dev/null || true)"
+    flatpak_count="$(count_lines "$flatpak_list")"
+  fi
+
+  total=$((repo_count + aur_count + flatpak_count))
+  printf '%s %s %s %s\n' "$total" "$repo_count" "$aur_count" "$flatpak_count"
+}
+
+cmd_check() {
+  local total repo_count aur_count flatpak_count
+  read -r total repo_count aur_count flatpak_count < <(check_pending_updates)
+
+  if [[ "$total" -eq 0 ]]; then
+    echo "DankOS is up to date (0 pending updates)."
+  else
+    echo "Pending updates: ${total} total (Arch: ${repo_count}, AUR: ${aur_count}, Flatpak: ${flatpak_count})"
+  fi
+}
+
+cmd_notify() {
+  local total repo_count aur_count flatpak_count summary action=""
+  read -r total repo_count aur_count flatpak_count < <(check_pending_updates)
+
+  if [[ "$total" -eq 0 ]]; then
+    return 0
+  fi
+
+  summary="${total} update(s) available (Arch: ${repo_count}, AUR: ${aur_count}, Flatpak: ${flatpak_count})"
+  if ! command -v notify-send >/dev/null 2>&1; then
+    echo "$summary"
+    return 0
+  fi
+
+  # Wait briefly for a one-click "Update Now" response without stalling the timer.
+  if command -v timeout >/dev/null 2>&1; then
+    action="$(timeout 25 notify-send \
+      --app-name="$APP_NAME" \
+      --icon="$ICON_NAME" \
+      --expire-time=20000 \
+      --action="update=Update Now" \
+      "$APP_NAME" \
+      "$summary" 2>/dev/null || true)"
+  else
+    notify-send \
+      --app-name="$APP_NAME" \
+      --icon="$ICON_NAME" \
+      "$APP_NAME" \
+      "$summary" 2>/dev/null || true
+  fi
+
+  if [[ "$action" == "update" ]]; then
+    if command -v konsole >/dev/null 2>&1; then
+      setsid -f konsole -e env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-update >/dev/null 2>&1 || true
+    elif command -v xdg-terminal-exec >/dev/null 2>&1; then
+      setsid -f xdg-terminal-exec env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-update >/dev/null 2>&1 || true
+    fi
+  fi
+}
+
+pause_if_requested() {
+  if [[ "${DANKOS_UPDATE_PAUSE:-0}" == "1" && -t 0 ]]; then
+    echo ""
+    read -r -p "Press Enter to close..." _
+  fi
+}
+
+cmd_update() {
+  local pre_snap="" pkg_mgr="pacman" orphans=""
+  if command -v paru >/dev/null 2>&1; then
+    pkg_mgr="paru"
+  elif command -v yay >/dev/null 2>&1; then
+    pkg_mgr="yay"
+  fi
+
+  echo "=== ${APP_NAME} ==="
+
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "[dry-run] 1. Check Btrfs + Snapper root config and create pre-update snapshot (if active)"
+    echo "[dry-run] 2. Run system upgrade via: ${pkg_mgr} -Syu"
+    if command -v flatpak >/dev/null 2>&1; then
+      echo "[dry-run] 3. Run Flatpak upgrade: flatpak update -y"
+    else
+      echo "[dry-run] 3. Flatpak not installed; skipping Flatpak upgrade"
+    fi
+    echo "[dry-run] 4. Close paired post-update Snapper snapshot and run limine-snapper-sync (if active)"
+    echo "[dry-run] 5. Check for orphan packages (pacman -Qtdq)"
+    return 0
+  fi
+
+  # 1. Pre-update Btrfs Snapper snapshot (rollback safety net for Limine)
+  if command -v snapper >/dev/null 2>&1 && run_priv snapper -c root list >/dev/null 2>&1; then
+    echo "-> Creating pre-update Btrfs Snapper snapshot..."
+    pre_snap="$(run_priv snapper -c root create \
+      --type pre \
+      --cleanup-algorithm number \
+      --print-number \
+      --description "dankos-update" || true)"
+    if [[ -n "$pre_snap" ]]; then
+      echo "   Created pre-snapshot #${pre_snap}"
+    fi
+  else
+    echo "-> Snapper root config not active; continuing without snapshot."
+  fi
+
+  # 2. System + AUR update
+  echo "-> Updating system packages (${pkg_mgr})..."
+  case "$pkg_mgr" in
+    paru)
+      paru -Syu
+      ;;
+    yay)
+      yay -Syu
+      ;;
+    *)
+      run_priv pacman -Syu
+      ;;
+  esac
+
+  # 3. Flatpak updates
+  if command -v flatpak >/dev/null 2>&1; then
+    echo "-> Updating Flatpak applications..."
+    flatpak update -y || true
+  fi
+
+  # 4. Close paired post-update snapshot & sync Limine boot entries
+  if [[ -n "$pre_snap" ]]; then
+    echo "-> Creating paired post-update Btrfs Snapper snapshot..."
+    run_priv snapper -c root create \
+      --type post \
+      --pre-number "$pre_snap" \
+      --cleanup-algorithm number \
+      --description "dankos-update" >/dev/null || true
+    if command -v limine-snapper-sync >/dev/null 2>&1; then
+      echo "-> Syncing Limine snapshot boot entries..."
+      run_priv limine-snapper-sync || true
+    fi
+  fi
+
+  # 5. Optional orphan cleanup
+  if command -v pacman >/dev/null 2>&1; then
+    orphans="$(pacman -Qtdq 2>/dev/null || true)"
+    if [[ -n "$orphans" ]]; then
+      echo ""
+      echo "Unused orphan packages found:"
+      printf '%s\n' "$orphans"
+      if [[ -t 0 ]]; then
+        local answer=""
+        read -r -p "Remove these orphan packages? [y/N] " answer
+        if [[ "$answer" =~ ^[Yy]$ ]]; then
+          mapfile -t orphan_arr <<< "$orphans"
+          run_priv pacman -Rns "${orphan_arr[@]}"
+        fi
+      fi
+    fi
+  fi
+
+  echo ""
+  echo "DankOS update complete."
+  pause_if_requested
+}
+
+case "$MODE" in
+  check)
+    cmd_check
+    ;;
+  notify)
+    cmd_notify
+    ;;
+  update)
+    cmd_update
+    ;;
+esac

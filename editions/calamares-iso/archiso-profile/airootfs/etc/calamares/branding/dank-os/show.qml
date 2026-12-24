@@ -1,4 +1,4 @@
-// DankOS Edition A — Calamares install slideshow (Spawn palette).
+// DankOS Edition A — Calamares install slideshow (Spawn game app palette).
 import QtQuick 2.0
 
 Rectangle {
@@ -12,7 +12,7 @@ Rectangle {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Installing DankOS"
-            color: "#F4EDE1"
+            color: "#FAFAFA"
             font.pixelSize: 32
             font.bold: true
         }
@@ -20,7 +20,7 @@ Rectangle {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Shard Works Studios — Limine + Btrfs + KDE Plasma 6"
-            color: "#FFD9A0"
+            color: "#719DEF"
             font.pixelSize: 15
         }
     }
@@ -30,6 +30,6 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         height: 4
-        color: "#FF47A2"
+        color: "#3CC8D2"
     }
 }

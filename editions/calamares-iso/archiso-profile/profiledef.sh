@@ -35,4 +35,5 @@ file_permissions=(
   ["/usr/local/bin/dankos-install-limine"]="0:0:755"
   ["/usr/local/bin/dankos-krohnkite-toggle"]="0:0:755"
   ["/usr/local/bin/dankos-setup-gpu"]="0:0:755"
+  ["/usr/local/bin/dankos-update"]="0:0:755"
 )

@@ -34,9 +34,9 @@ images:
 
 style:
   SidebarBackground: "#070708"
-  SidebarText: "#F4EDE1"
+  SidebarText: "#FAFAFA"
   SidebarTextCurrent: "#070708"
-  SidebarBackgroundCurrent: "#FF47A2"
+  SidebarBackgroundCurrent: "#3CC8D2"
 
 slideshow: "show.qml"
 slideshowAPI: 2

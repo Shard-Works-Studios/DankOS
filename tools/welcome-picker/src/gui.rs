@@ -1,7 +1,7 @@
 //! Native Wayland/X11 GUI for the DankOS Welcome & Optional Tool Picker.
 //!
 //! Built with `iced` 0.13 in a clean Elm-style MVU architecture using the
-//! Spawn-matched dark obsidian palette (`#070708`, `#F4EDE1`, `#FF47A2`, `#FFD9A0`).
+//! Spawn game app dark obsidian palette (`#070708`, `#131314`, `#FAFAFA`, `#3CC8D2`, `#719DEF`).
 
 use crate::distro::DistroConfig;
 use crate::executor::{self, Elevation, ExecutionReport, GpuVendor};
@@ -105,8 +105,8 @@ impl WelcomeApp {
             "DankOS Spawn".to_string(),
             Palette {
                 background: SPAWN_OBSIDIAN,
-                text: SPAWN_CREAM,
-                primary: SPAWN_PINK,
+                text: SPAWN_TEXT,
+                primary: SPAWN_CYAN,
                 success: color_rgb(0x3D, 0xDC, 0x97),
                 danger: color_rgb(0xFF, 0x5C, 0x7C),
             },
@@ -248,9 +248,9 @@ impl WelcomeApp {
             row![
                 column![
                     row![
-                        text(&self.distro.display_name).size(28).color(SPAWN_CREAM),
+                        text(&self.distro.display_name).size(28).color(SPAWN_TEXT),
                         Space::with_width(10),
-                        badge(format!("v{}", self.distro.version), SPAWN_PINK),
+                        badge(format!("v{}", self.distro.version), SPAWN_CYAN),
                         Space::with_width(8),
                         badge(format!("GPU: {}", self.gpu.label()), SPAWN_SURFACE_ALT),
                     ]
@@ -260,7 +260,7 @@ impl WelcomeApp {
                         self.distro.tagline, self.distro.vendor
                     ))
                     .size(14)
-                    .color(SPAWN_CREAM_MUTED),
+                    .color(SPAWN_TEXT_MUTED),
                 ]
                 .spacing(4),
                 Space::with_width(Length::Fill),
@@ -304,7 +304,7 @@ impl WelcomeApp {
             Space::with_width(Length::Fill),
             text(format!("{} selected", self.selected.len()))
                 .size(13)
-                .color(SPAWN_CREAM_MUTED),
+                .color(SPAWN_TEXT_MUTED),
         ]
         .spacing(8)
         .align_y(Alignment::Center);
@@ -337,15 +337,15 @@ impl WelcomeApp {
             plan_preview = plan_preview.push(
                 text("No tools selected yet.")
                     .size(13)
-                    .color(SPAWN_CREAM_MUTED),
+                    .color(SPAWN_TEXT_MUTED),
             );
         } else {
             for step in &steps {
                 plan_preview = plan_preview.push(
                     container(
                         column![
-                            text(step.label.clone()).size(12).color(SPAWN_GOLD),
-                            text(step.display_command()).size(12).color(SPAWN_CREAM),
+                            text(step.label.clone()).size(12).color(SPAWN_BLUE),
+                            text(step.display_command()).size(12).color(SPAWN_TEXT),
                         ]
                         .spacing(2),
                     )
@@ -361,11 +361,11 @@ impl WelcomeApp {
             log_col = log_col.push(
                 text("Command output will appear here.")
                     .size(12)
-                    .color(SPAWN_CREAM_MUTED),
+                    .color(SPAWN_TEXT_MUTED),
             );
         } else {
             for line in &self.log_lines {
-                log_col = log_col.push(text(line.clone()).size(12).color(SPAWN_CREAM));
+                log_col = log_col.push(text(line.clone()).size(12).color(SPAWN_TEXT));
             }
         }
 
@@ -379,7 +379,7 @@ impl WelcomeApp {
 
         let right_panel = container(
             column![
-                text("Live Install Plan").size(16).color(SPAWN_CREAM),
+                text("Live Install Plan").size(16).color(SPAWN_TEXT),
                 scrollable(plan_preview).height(Length::FillPortion(2)),
                 horizontal_rule(1),
                 row![
@@ -399,7 +399,7 @@ impl WelcomeApp {
                     .size(12)
                     .color(color_rgb(0x3D, 0xDC, 0x97)),
                 horizontal_rule(1),
-                text("Execution Output").size(14).color(SPAWN_CREAM),
+                text("Execution Output").size(14).color(SPAWN_TEXT),
                 container(scrollable(log_col).height(Length::Fill))
                     .padding(8)
                     .width(Length::Fill)
@@ -451,14 +451,14 @@ impl WelcomeApp {
                     .into()
             }
             ToolStatus::Waitlist => row![
-                text(&tool.name).size(15).color(SPAWN_CREAM_MUTED),
+                text(&tool.name).size(15).color(SPAWN_TEXT_MUTED),
                 Space::with_width(8),
                 badge("Waitlist", color_rgb(0x7A, 0x5C, 0x1E)),
             ]
             .align_y(Alignment::Center)
             .into(),
             ToolStatus::Planned => row![
-                text(&tool.name).size(15).color(SPAWN_CREAM_MUTED),
+                text(&tool.name).size(15).color(SPAWN_TEXT_MUTED),
                 Space::with_width(8),
                 badge("Planned", color_rgb(0x43, 0x4B, 0x5E)),
             ]
@@ -470,7 +470,7 @@ impl WelcomeApp {
             column![
                 row![left_control, Space::with_width(Length::Fill), method_badge]
                     .align_y(Alignment::Center),
-                text(&tool.description).size(12).color(SPAWN_CREAM_MUTED),
+                text(&tool.description).size(12).color(SPAWN_TEXT_MUTED),
             ]
             .spacing(5),
         )
@@ -483,27 +483,32 @@ impl WelcomeApp {
 
 /// Spawn-matched obsidian background (`#070708`).
 const SPAWN_OBSIDIAN: Color = Color::from_rgb(7.0 / 255.0, 7.0 / 255.0, 8.0 / 255.0);
-/// Spawn-matched primary card/surface (`#111114`).
-const SPAWN_SURFACE: Color = Color::from_rgb(17.0 / 255.0, 17.0 / 255.0, 20.0 / 255.0);
-/// Spawn-matched elevated surface (`#18181D`).
-const SPAWN_SURFACE_ALT: Color = Color::from_rgb(24.0 / 255.0, 24.0 / 255.0, 29.0 / 255.0);
-/// Spawn-matched border (`#27272F`).
-const SPAWN_BORDER: Color = Color::from_rgb(39.0 / 255.0, 39.0 / 255.0, 47.0 / 255.0);
-/// Spawn-matched warm cream primary text (`#F4EDE1`).
-const SPAWN_CREAM: Color = Color::from_rgb(244.0 / 255.0, 237.0 / 255.0, 225.0 / 255.0);
-/// Spawn-matched secondary text (`#B8B0A4`).
-const SPAWN_CREAM_MUTED: Color = Color::from_rgb(184.0 / 255.0, 176.0 / 255.0, 164.0 / 255.0);
-/// Spawn-matched signature pink accent (`#FF47A2`).
-const SPAWN_PINK: Color = Color::from_rgb(1.0, 71.0 / 255.0, 162.0 / 255.0);
-/// Spawn-matched warm gold highlight (`#FFD9A0`).
-const SPAWN_GOLD: Color = Color::from_rgb(1.0, 217.0 / 255.0, 160.0 / 255.0);
+/// Spawn game app raised surface (`#131314`).
+const SPAWN_SURFACE: Color = Color::from_rgb(19.0 / 255.0, 19.0 / 255.0, 20.0 / 255.0);
+/// Spawn game app secondary surface (`#202021`).
+const SPAWN_SURFACE_ALT: Color = Color::from_rgb(32.0 / 255.0, 32.0 / 255.0, 33.0 / 255.0);
+/// Spawn game app border (`#262626`).
+const SPAWN_BORDER: Color = Color::from_rgb(38.0 / 255.0, 38.0 / 255.0, 38.0 / 255.0);
+/// Spawn game app crisp white primary text (`#FAFAFA`).
+const SPAWN_TEXT: Color = Color::from_rgb(250.0 / 255.0, 250.0 / 255.0, 250.0 / 255.0);
+/// Spawn game app muted secondary text (`#9CA3AF`).
+const SPAWN_TEXT_MUTED: Color = Color::from_rgb(156.0 / 255.0, 163.0 / 255.0, 175.0 / 255.0);
+/// Spawn game app primary cyan-teal accent (`#3CC8D2`).
+const SPAWN_CYAN: Color = Color::from_rgb(60.0 / 255.0, 200.0 / 255.0, 210.0 / 255.0);
+/// Spawn game app electric blue secondary accent (`#719DEF`).
+const SPAWN_BLUE: Color = Color::from_rgb(113.0 / 255.0, 157.0 / 255.0, 239.0 / 255.0);
 
 fn color_rgb(r: u8, g: u8, b: u8) -> Color {
     Color::from_rgb8(r, g, b)
 }
 
 fn badge<'a>(label: impl Into<String>, bg: Color) -> Element<'a, Message> {
-    container(text(label.into()).size(11).color(SPAWN_CREAM))
+    let fg = if bg == SPAWN_CYAN {
+        SPAWN_OBSIDIAN
+    } else {
+        SPAWN_TEXT
+    };
+    container(text(label.into()).size(11).color(fg))
         .padding([3, 8])
         .style(move |_theme| container::Style {
             background: Some(bg.into()),

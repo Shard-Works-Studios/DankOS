@@ -22,6 +22,7 @@ konsole
 kwin
 lib32-gamemode
 lib32-mangohud
+libnotify
 limine
 linux
 linux-firmware
@@ -32,6 +33,7 @@ networkmanager
 noto-fonts
 noto-fonts-emoji
 os-prober
+pacman-contrib
 parted
 pipewire
 pipewire-alsa

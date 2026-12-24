@@ -14,3 +14,5 @@ git
 curl
 sudo
 zram-generator
+pacman-contrib
+libnotify

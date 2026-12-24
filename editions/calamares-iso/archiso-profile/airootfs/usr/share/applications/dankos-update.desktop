@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Updater
+GenericName=System Updater
+Comment=Update Arch, AUR, and Flatpak packages with automatic Btrfs rollback snapshot
+Exec=konsole -e env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-update
+Icon=dankos-logo
+Terminal=false
+Categories=System;Settings;PackageManager;
+Keywords=update;upgrade;pacman;flatpak;snapper;dankos;

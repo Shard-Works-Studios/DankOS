@@ -3,7 +3,7 @@ widgetStyle=Breeze
 
 [kdeglobals][General]
 ColorScheme=DankOSSpawn
-AccentColor=255,71,162
+AccentColor=60,200,210
 
 [kdeglobals][Icons]
 Theme=breeze-dark
