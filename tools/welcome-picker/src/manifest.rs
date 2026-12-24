@@ -42,7 +42,7 @@ pub enum InstallMethod {
     Pacman,
     Aur,
     Flatpak,
-    WebApp,
+    AppImage,
     External,
     Planned,
 }
@@ -53,7 +53,7 @@ impl InstallMethod {
             "pacman" => Ok(Self::Pacman),
             "aur" => Ok(Self::Aur),
             "flatpak" => Ok(Self::Flatpak),
-            "webapp" => Ok(Self::WebApp),
+            "appimage" => Ok(Self::AppImage),
             "external" => Ok(Self::External),
             "planned" => Ok(Self::Planned),
             other => Err(format!("unknown install method '{other}'")),
@@ -126,7 +126,7 @@ impl ToolCatalog {
             }
             if matches!(
                 entry.method,
-                InstallMethod::WebApp | InstallMethod::External
+                InstallMethod::AppImage | InstallMethod::External
             ) && !entry.package.starts_with("https://")
             {
                 return Err(format!(

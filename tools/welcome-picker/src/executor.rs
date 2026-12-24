@@ -1,8 +1,9 @@
 //! Shared execution engine for DankOS Welcome & Optional Tool Picker.
 //!
 //! Used by both the CLI (`apply`) and the native `iced` GUI so command
-//! generation, GPU-aware Ollama package selection, Brave `.desktop` shortcut
-//! creation, and first-boot autostart markers live in a single clean place.
+//! generation, GPU-aware Ollama package selection, AppImage installs with
+//! their `.desktop` entries, and first-boot autostart markers live in one
+//! clean place.
 
 use crate::planner::InstallPlan;
 use std::env;
@@ -50,11 +51,10 @@ pub enum StepKind {
         program: String,
         args: Vec<String>,
     },
-    WebAppShortcut {
-        name: String,
-        url: String,
-        desktop_path: PathBuf,
-        contents: String,
+    /// Runs a user-level shell script (no elevation), e.g. an AppImage install.
+    Shell {
+        script: String,
+        args: Vec<String>,
     },
 }
 
@@ -74,11 +74,14 @@ impl ExecutionStep {
                     format!("{program} {}", args.join(" "))
                 }
             }
-            StepKind::WebAppShortcut {
-                desktop_path, url, ..
-            } => {
-                format!("write {} (brave --app={url})", desktop_path.display())
-            }
+            // Show the user-facing summary instead of the full install script.
+            StepKind::Shell { args, .. } => match args.as_slice() {
+                [url, file, id, apps] => format!(
+                    "{} && write ~/.local/bin/{id}-desktop + {apps}/{id}-desktop.desktop",
+                    appimage_install_command_for_file(file, url)
+                ),
+                _ => "sh -c <appimage install script>".to_string(),
+            },
         }
     }
 }
@@ -161,29 +164,42 @@ pub fn resolve_plan_for_gpu(plan: &InstallPlan, gpu: GpuVendor) -> InstallPlan {
     resolved
 }
 
-/// Converts a human-readable app name into a safe XDG `.desktop` filename.
-pub fn desktop_filename(name: &str) -> String {
-    let mut slug = String::new();
-    let mut last_dash = false;
-    for ch in name.chars() {
-        if ch.is_ascii_alphanumeric() {
-            slug.push(ch.to_ascii_lowercase());
-            last_dash = false;
-        } else if !last_dash && !slug.is_empty() {
-            slug.push('-');
-            last_dash = true;
-        }
+/// Per-user AppImage install script. Arguments: `$1` = download URL,
+/// `$2` = AppImage file name, `$3` = app id, `$4` = applications directory.
+///
+/// Installs the AppImage to `~/.local/bin/<file>`, writes a small launcher
+/// `~/.local/bin/<id>-desktop` (runs the AppImage directly when FUSE and
+/// libfuse2 are available, otherwise falls back to
+/// `--appimage-extract-and-run`), and writes
+/// `<applications>/<id>-desktop.desktop` so the app shows in the KDE menu.
+const APPIMAGE_INSTALL_SCRIPT: &str = r#"set -eu
+bin="$HOME/.local/bin"
+launcher="$bin/$3-desktop"
+mkdir -p "$bin" "$4"
+curl -fSL -o "$bin/$2.part" "$1"
+chmod +x "$bin/$2.part"
+mv -f "$bin/$2.part" "$bin/$2"
+printf '#!/bin/sh\nif [ -e /dev/fuse ] && [ -e /usr/lib/libfuse.so.2 ]; then\n  exec "$HOME/.local/bin/%s" "$@"\nfi\nexec "$HOME/.local/bin/%s" --appimage-extract-and-run "$@"\n' "$2" "$2" > "$launcher"
+chmod +x "$launcher"
+printf '[Desktop Entry]\nType=Application\nName=Spawn\nComment=Official Spawn desktop app (https://www.spawn.co/download)\nExec="%s"\nIcon=applications-games\nTerminal=false\nCategories=Game;Development;\n' "$launcher" > "$4/$3-desktop.desktop"
+"#;
+
+/// AppImage file name for a tool id (`spawn` -> `Spawn.AppImage`).
+pub fn appimage_file_name(id: &str) -> String {
+    let mut chars = id.chars();
+    match chars.next() {
+        Some(first) => format!("{}{}.AppImage", first.to_ascii_uppercase(), chars.as_str()),
+        None => "App.AppImage".to_string(),
     }
-    let slug = slug.trim_end_matches('-');
-    let final_slug = if slug.is_empty() { "app" } else { slug };
-    format!("dankos-webapp-{final_slug}.desktop")
 }
 
-/// Renders an XDG `.desktop` file that launches a Web App in Brave.
-pub fn render_brave_desktop_entry(name: &str, url: &str) -> String {
-    format!(
-        "[Desktop Entry]\nType=Application\nName={name}\nComment=DankOS Web App (Brave)\nExec=brave --app={url}\nIcon=web-browser\nTerminal=false\nCategories=Network;Game;\nStartupNotify=true\n"
-    )
+/// Human-readable install command for an AppImage tool (plan previews).
+pub fn appimage_install_command(id: &str, url: &str) -> String {
+    appimage_install_command_for_file(&appimage_file_name(id), url)
+}
+
+fn appimage_install_command_for_file(file: &str, url: &str) -> String {
+    format!("curl -fSL -o ~/.local/bin/{file} {url} && chmod +x ~/.local/bin/{file}")
 }
 
 /// Default user XDG applications directory (`~/.local/share/applications`).
@@ -286,16 +302,21 @@ pub fn build_steps(
         });
     }
 
-    for (name, url) in &resolved.webapps {
-        let desktop_path = applications_dir.join(desktop_filename(name));
-        let contents = render_brave_desktop_entry(name, url);
+    for (id, url) in &resolved.appimages {
         steps.push(ExecutionStep {
-            label: format!("Create Brave web app shortcut for {name}"),
-            kind: StepKind::WebAppShortcut {
-                name: name.clone(),
-                url: url.clone(),
-                desktop_path,
-                contents,
+            label: format!(
+                "Install AppImage {} to ~/.local/bin/{}",
+                id,
+                appimage_file_name(id)
+            ),
+            kind: StepKind::Shell {
+                script: APPIMAGE_INSTALL_SCRIPT.to_string(),
+                args: vec![
+                    url.clone(),
+                    appimage_file_name(id),
+                    id.clone(),
+                    applications_dir.display().to_string(),
+                ],
             },
         });
     }
@@ -347,28 +368,32 @@ pub fn execute_steps(steps: &[ExecutionStep], gpu: GpuVendor, dry_run: bool) -> 
                     },
                 }
             }
-            StepKind::WebAppShortcut {
-                desktop_path,
-                contents,
-                ..
-            } => {
-                let write_res = desktop_path
-                    .parent()
-                    .map(fs::create_dir_all)
-                    .transpose()
-                    .and_then(|_| fs::write(desktop_path, contents));
-                match write_res {
-                    Ok(()) => StepOutcome {
-                        label: step.label.clone(),
-                        command: cmd_text,
-                        success: true,
-                        output: format!("Created {}", desktop_path.display()),
-                    },
+            StepKind::Shell { script, args } => {
+                match Command::new("sh")
+                    .arg("-c")
+                    .arg(script)
+                    .arg("sh")
+                    .args(args)
+                    .output()
+                {
+                    Ok(out) => {
+                        let stdout = String::from_utf8_lossy(&out.stdout);
+                        let stderr = String::from_utf8_lossy(&out.stderr);
+                        let combined = format!("{}\n{}", stdout.trim(), stderr.trim())
+                            .trim()
+                            .to_string();
+                        StepOutcome {
+                            label: step.label.clone(),
+                            command: cmd_text,
+                            success: out.status.success(),
+                            output: combined,
+                        }
+                    }
                     Err(err) => StepOutcome {
                         label: step.label.clone(),
                         command: cmd_text,
                         success: false,
-                        output: format!("failed to write {}: {err}", desktop_path.display()),
+                        output: format!("failed to launch 'sh': {err}"),
                     },
                 }
             }
@@ -415,16 +440,71 @@ mod tests {
     }
 
     #[test]
-    fn generates_brave_desktop_shortcut() {
-        assert_eq!(
-            desktop_filename("Spawn (Browser Game Engine)"),
-            "dankos-webapp-spawn-browser-game-engine.desktop"
+    fn appimage_names_and_preview_command() {
+        assert_eq!(appimage_file_name("spawn"), "Spawn.AppImage");
+        let cmd = appimage_install_command(
+            "spawn",
+            "https://spawnfile.io/desktop/releases/Spawn-latest.AppImage",
         );
-        let entry = render_brave_desktop_entry("Spawn", "https://spawn.co");
-        assert!(entry.contains("[Desktop Entry]"));
-        assert!(entry.contains("Name=Spawn"));
-        assert!(entry.contains("Exec=brave --app=https://spawn.co"));
-        assert!(!entry.to_ascii_lowercase().contains("firefox"));
+        assert!(cmd.starts_with("curl -fSL -o ~/.local/bin/Spawn.AppImage "));
+        assert!(!cmd.to_ascii_lowercase().contains("brave"));
+    }
+
+    #[test]
+    fn appimage_install_script_writes_launcher_and_desktop_entry() {
+        let home = env::temp_dir().join(format!("dankos-appimage-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let fake_bin = home.join("fakebin");
+        fs::create_dir_all(&fake_bin).unwrap();
+        // Fake curl writes a stub AppImage instead of downloading.
+        let curl = fake_bin.join("curl");
+        fs::write(
+            &curl,
+            r#"#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+echo stub > "$out"
+"#,
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&curl, fs::Permissions::from_mode(0o755)).unwrap();
+        let apps = home.join("applications");
+        let path = format!("{}:{}", fake_bin.display(), env::var("PATH").unwrap());
+
+        let out = Command::new("sh")
+            .arg("-c")
+            .arg(APPIMAGE_INSTALL_SCRIPT)
+            .arg("sh")
+            .args([
+                "https://example.invalid/Spawn-latest.AppImage",
+                "Spawn.AppImage",
+                "spawn",
+                &apps.display().to_string(),
+            ])
+            .env("HOME", &home)
+            .env("PATH", path)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+
+        let app = home.join(".local/bin/Spawn.AppImage");
+        assert!(app.is_file());
+        assert_ne!(fs::metadata(&app).unwrap().permissions().mode() & 0o111, 0);
+        let launcher = fs::read_to_string(home.join(".local/bin/spawn-desktop")).unwrap();
+        assert!(launcher.contains("--appimage-extract-and-run"));
+        let entry = fs::read_to_string(apps.join("spawn-desktop.desktop")).unwrap();
+        assert!(entry.contains("Name=Spawn\n"));
+        assert!(entry.contains("Type=Application"));
+        assert!(entry.contains("Categories=Game;Development;"));
+        assert!(entry.contains(&format!(
+            "Exec=\"{}\"",
+            home.join(".local/bin/spawn-desktop").display()
+        )));
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]
@@ -456,9 +536,10 @@ mod tests {
             steps[2].display_command(),
             "flatpak install -y flathub com.usebottles.bottles"
         );
-        assert!(steps[3]
-            .display_command()
-            .contains("brave --app=https://spawn.co"));
+        assert_eq!(
+            steps[3].display_command(),
+            "curl -fSL -o ~/.local/bin/Spawn.AppImage https://spawnfile.io/desktop/releases/Spawn-latest.AppImage && chmod +x ~/.local/bin/Spawn.AppImage && write ~/.local/bin/spawn-desktop + /tmp/dankos-test-apps/spawn-desktop.desktop"
+        );
 
         let report = execute_steps(&steps, GpuVendor::Nvidia, true);
         assert!(report.succeeded);

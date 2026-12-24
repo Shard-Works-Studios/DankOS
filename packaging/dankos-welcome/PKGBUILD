@@ -11,7 +11,8 @@ makedepends=('cargo' 'rust')
 optdepends=(
   'paru: install optional AUR packages'
   'flatpak: install optional Flathub applications'
-  'brave-bin: launch browser-based Web Apps such as Spawn'
+  'curl: download AppImage apps such as Spawn Desktop'
+  'fuse2: run AppImages such as Spawn Desktop directly (falls back to --appimage-extract-and-run)'
 )
 options=('!lto')
 

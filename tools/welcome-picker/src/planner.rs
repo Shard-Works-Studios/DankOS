@@ -7,7 +7,7 @@ pub struct InstallPlan {
     pub pacman: Vec<String>,
     pub aur: Vec<String>,
     pub flatpak: Vec<String>,
-    pub webapps: Vec<(String, String)>,
+    pub appimages: Vec<(String, String)>,
     pub skipped_notices: Vec<String>,
 }
 
@@ -31,8 +31,8 @@ impl InstallPlan {
                 InstallMethod::Pacman => plan.pacman.push(tool.package.clone()),
                 InstallMethod::Aur => plan.aur.push(tool.package.clone()),
                 InstallMethod::Flatpak => plan.flatpak.push(tool.package.clone()),
-                InstallMethod::WebApp => {
-                    plan.webapps.push((tool.name.clone(), tool.package.clone()));
+                InstallMethod::AppImage => {
+                    plan.appimages.push((tool.id.clone(), tool.package.clone()));
                 }
                 InstallMethod::External | InstallMethod::Planned => {
                     plan.skipped_notices.push(format!(
@@ -59,8 +59,11 @@ impl InstallPlan {
                 self.flatpak.join(" ")
             ));
         }
-        for (name, url) in &self.webapps {
-            cmds.push(format!("# Web App shortcut ({name}): brave --app={url}"));
+        for (id, url) in &self.appimages {
+            cmds.push(format!(
+                "# AppImage ({id}): {}",
+                crate::executor::appimage_install_command(id, url)
+            ));
         }
         cmds
     }

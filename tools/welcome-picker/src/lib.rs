@@ -55,9 +55,15 @@ mod tests {
             assert!(!ai_tool.default_selected, "{} must be opt-in", ai_tool.id);
         }
 
-        // Verify Spawn is a Brave web app and Talos Engine is marked waitlist
+        // Verify Spawn is the official desktop AppImage and Talos Engine is marked waitlist
         let spawn = cat.find("spawn").unwrap();
-        assert_eq!(spawn.method, InstallMethod::WebApp);
+        assert_eq!(spawn.method, InstallMethod::AppImage);
+        assert_eq!(spawn.name, "Spawn Desktop");
+        assert_eq!(
+            spawn.package,
+            "https://spawnfile.io/desktop/releases/Spawn-latest.AppImage"
+        );
+        assert!(spawn.description.contains("https://www.spawn.co/download"));
         let talos = cat.find("talos-engine").unwrap();
         assert_eq!(talos.status, ToolStatus::Waitlist);
     }
@@ -83,7 +89,7 @@ mod tests {
         assert_eq!(plan.pacman, vec!["steam", "godot"]);
         assert_eq!(plan.aur, vec!["trenchbroom-bin"]);
         assert_eq!(plan.flatpak, vec!["com.usebottles.bottles"]);
-        assert_eq!(plan.webapps.len(), 1);
+        assert_eq!(plan.appimages.len(), 1);
         assert_eq!(plan.skipped_notices.len(), 2);
 
         let cmds = plan.render_commands();
@@ -92,7 +98,7 @@ mod tests {
             .any(|c| c.contains("pacman -S --needed steam godot")));
         assert!(cmds
             .iter()
-            .any(|c| c.contains("brave --app=https://spawn.co")));
+            .any(|c| c.contains("curl -fSL -o ~/.local/bin/Spawn.AppImage ")));
     }
 
     #[test]

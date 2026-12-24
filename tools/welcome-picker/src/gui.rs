@@ -287,11 +287,11 @@ impl WelcomeApp {
         .style(surface_box);
 
         // Category filter tabs
-        let mut tabs = row![].spacing(8);
+        let mut tabs = row![].spacing(6);
         for filter in CategoryFilter::ALL_TABS {
             let is_active = self.active_filter == filter;
             let tab_btn = button(text(filter.label()).size(13))
-                .padding([7, 12])
+                .padding([7, 8])
                 .style(if is_active {
                     button::primary
                 } else {
@@ -455,7 +455,7 @@ impl WelcomeApp {
             InstallMethod::Pacman => badge("pacman", color_rgb(0x27, 0x4C, 0x77)),
             InstallMethod::Aur => badge("AUR", color_rgb(0x52, 0x3B, 0x7A)),
             InstallMethod::Flatpak => badge("Flatpak", color_rgb(0x24, 0x5B, 0x5B)),
-            InstallMethod::WebApp => badge("Web App (Brave)", color_rgb(0x8C, 0x4A, 0x1F)),
+            InstallMethod::AppImage => badge("AppImage", color_rgb(0x8C, 0x4A, 0x1F)),
             InstallMethod::External => badge("External", color_rgb(0x47, 0x4B, 0x59)),
             InstallMethod::Planned => badge("Planned", color_rgb(0x47, 0x4B, 0x59)),
         };

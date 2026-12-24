@@ -1,5 +1,5 @@
 # Optional Tool Picker Manifest
-# Verified package sources (Arch extra/multilib, AUR, Flathub, Web App, External, Planned).
+# Verified package sources (Arch extra/multilib, AUR, Flathub, AppImage, External, Planned).
 # Nothing here except default_selected = true (Steam) is installed unless the user checks it.
 
 [[tools]]
@@ -34,13 +34,13 @@ description = "AI-native game engine (currently free beta/waitlist; no Arch/AUR 
 
 [[tools]]
 id = "spawn"
-name = "Spawn (Web App)"
+name = "Spawn Desktop"
 category = "game_dev"
-method = "webapp"
-package = "https://spawn.co"
+method = "appimage"
+package = "https://spawnfile.io/desktop/releases/Spawn-latest.AppImage"
 default_selected = false
 status = "available"
-description = "Browser-based multiplayer game creation platform (launches as a Brave web app)."
+description = "Official Spawn desktop app for Linux (self-updating AppImage). Download page: https://www.spawn.co/download"
 
 [[tools]]
 id = "blender"
