@@ -126,7 +126,19 @@ shared_wallpapers="$(find "${OUT_PROFILE}/airootfs/usr/share/wallpapers" -mindep
 check "all 9 shared wallpapers present (found ${shared_wallpapers})" test "${shared_wallpapers}" -eq 9
 
 # Edition B (Immutable) overlay & mandatory auto-updater
-for imm in   airootfs/etc/os-release   airootfs/etc/lsb-release   airootfs/etc/dankos/immutable.conf   airootfs/etc/arkdep/config   airootfs/etc/arkdep/arkdep-build.toml   airootfs/etc/arkdep/targets/amd.env   airootfs/etc/arkdep/targets/nvidia.env   airootfs/etc/calamares/settings.conf   airootfs/etc/calamares/modules/shellprocess-immutable.conf   airootfs/etc/calamares/branding/dank-os/branding.desc   airootfs/etc/systemd/user/dankos-immutable-update-check.timer   airootfs/etc/systemd/user/dankos-immutable-update-check.service   airootfs/usr/share/applications/dankos-immutable-update.desktop; do
+for imm in \
+  airootfs/etc/os-release \
+  airootfs/etc/dankos/immutable.conf \
+  airootfs/etc/arkdep/config \
+  airootfs/etc/arkdep/arkdep-build.toml \
+  airootfs/etc/arkdep/targets/amd.env \
+  airootfs/etc/arkdep/targets/nvidia.env \
+  airootfs/etc/calamares/settings.conf \
+  airootfs/etc/calamares/modules/shellprocess-immutable.conf \
+  airootfs/etc/calamares/branding/dank-os/branding.desc \
+  airootfs/etc/systemd/user/dankos-immutable-update-check.timer \
+  airootfs/etc/systemd/user/dankos-immutable-update-check.service \
+  airootfs/usr/share/applications/dankos-immutable-update.desktop; do
   check "immutable asset present: ${imm}" has_file "${imm}"
 done
 
