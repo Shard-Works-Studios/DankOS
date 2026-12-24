@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankBot Setup
+Comment=Choose local, LAN or cloud DankBot and download the vision model
+Exec=konsole -e bash -c "/usr/local/bin/dankos-dankbot-setup --status; echo; read -rp 'Press Enter to close... ' _"
+Icon=dankos-logo
+Terminal=false
+Categories=Settings;
+Keywords=dankbot;freefall;setup;ollama;
+StartupNotify=false

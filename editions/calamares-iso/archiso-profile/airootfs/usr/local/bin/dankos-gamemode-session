@@ -1,24 +1,11 @@
 #!/usr/bin/env bash
-# DankOS Steam Game Mode session (Gamescope + Steam Gamepad UI).
-#
-# Started by SDDM from /usr/share/wayland-sessions/dankos-gamemode.desktop,
-# or from the KDE Plasma desktop through "Switch to Game Mode" (dankos-gamemode).
-#
-#   - Uses the ChimeraOS/OpenGamingCollective gamescope-session-plus Steam
-#     session when it is installed (full Steam Deck style session).
-#   - Otherwise runs: gamescope -e [--steam] -- steam -gamepadui
-#   - Applies NVIDIA and AMD specific settings.
-#   - Installs the Spawn charcoal Steam theme for this user (never touches
-#     Steam binaries).
-#   - When Game Mode ends and no Plasma desktop is running, starts KDE Plasma
-#     in the same login session, so "Switch to Desktop" lands on the desktop
-#     without typing the password again. Set DANKOS_GAMEMODE_END=logout to
-#     return to the SDDM login screen instead.
 set -uo pipefail
 
 readonly STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/dankos"
 readonly LOG_FILE="${STATE_DIR}/gamemode-session.log"
 readonly THEME_HELPER="/usr/local/bin/dankos-apply-steam-theme"
+readonly HANDHELD_HELPER="/usr/local/bin/dankos-setup-handheld"
+readonly HANDHELD_CONF="/etc/dankos/handheld.conf"
 
 mkdir -p "${STATE_DIR}"
 exec > >(tee -a "${LOG_FILE}") 2>&1
@@ -46,14 +33,20 @@ if ! command -v steam >/dev/null 2>&1; then
   exit 1
 fi
 
-# Apply the Spawn charcoal theme and startup movie for this user (best effort).
 if [[ -x "${THEME_HELPER}" ]]; then
   "${THEME_HELPER}" --quiet || log "warning: Steam theme helper failed; continuing."
 fi
 
-# Common session environment (same defaults gamescope-session-plus uses).
 export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
 export QT_QPA_PLATFORM=xcb
+
+if [[ -r "${HANDHELD_CONF}" ]]; then
+  while IFS='=' read -r key value; do
+    [[ "${key}" =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
+    export "${key}=${value}"
+  done < "${HANDHELD_CONF}"
+  log "Loaded handheld settings from ${HANDHELD_CONF} (${DANKOS_DEVICE:-unknown})."
+fi
 
 if has_pci_vendor '0x10de'; then
   log "NVIDIA GPU detected; applying NVIDIA Game Mode settings."
@@ -71,7 +64,11 @@ else
   log "No NVIDIA or AMD GPU detected; using default Mesa drivers."
 fi
 
-# Remember whether this was launched from inside a running Plasma desktop.
+handheld_args=()
+if [[ -x "${HANDHELD_HELPER}" ]]; then
+  mapfile -t handheld_args < <("${HANDHELD_HELPER}" --print-gamescope-args)
+fi
+
 started_from_plasma=0
 if plasma_running; then
   started_from_plasma=1
@@ -90,8 +87,21 @@ else
   if gamescope --help 2>&1 | grep -q -- '--steam'; then
     gamescope_args+=(--steam)
   fi
-  log "Starting: gamescope ${gamescope_args[*]} -- steam -gamepadui"
-  gamescope "${gamescope_args[@]}" -- steam -gamepadui "$@"
+  if [[ "${#handheld_args[@]}" -gt 0 ]]; then
+    if [[ " ${handheld_args[*]} " == *" --hdr-enabled "* ]] && ! gamescope --help 2>&1 | grep -q -- '--hdr-enabled'; then
+      filtered=()
+      for arg in "${handheld_args[@]}"; do
+        [[ "${arg}" == "--hdr-enabled" ]] || filtered+=("${arg}")
+      done
+      handheld_args=("${filtered[@]}")
+    fi
+    gamescope_args+=("${handheld_args[@]}")
+    steam_args=(-gamepadui -steamos3 -steampal -steamdeck)
+  else
+    steam_args=(-gamepadui)
+  fi
+  log "Starting: gamescope ${gamescope_args[*]} -- steam ${steam_args[*]}"
+  gamescope "${gamescope_args[@]}" -- steam "${steam_args[@]}" "$@"
   status=$?
 fi
 

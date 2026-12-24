@@ -1,0 +1,12 @@
+[Unit]
+Description=DankOS handheld and Steam Deck setup
+ConditionPathExists=/usr/local/bin/dankos-setup-handheld
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dankos-setup-handheld --apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -80,11 +80,14 @@ jobs:
             scripts/build-cinnamon-iso.sh
             scripts/build-immutable-profile.sh
             scripts/build-immutable-iso.sh
+            scripts/fetch-freefall.sh
             packaging/kernels/build-kernels.sh
             editions/calamares-iso/archiso-profile/profiledef.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-eac-check
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode-session
@@ -93,6 +96,7 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-return-to-desktop
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update
             editions/cinnamon-iso/overlay/airootfs/usr/local/bin/dankos-cinnamon-live-defaults
@@ -109,6 +113,16 @@ jobs:
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --detect >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --detect-gpu >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run >/dev/null
+          grep -qx ollama packages/dankbot.txt
+          grep -qx ollama-vulkan packages/dankbot.txt
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --status >/dev/null

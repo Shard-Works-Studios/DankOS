@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Builds the DankOS Edition A (Calamares + Limine + Btrfs) live ISO.
-# Uses mkarchiso (netboot buildmode) to produce the live squashfs + kernel/initramfs,
-# then packages a hybrid UEFI + BIOS ISO booted by Limine via xorriso + limine bios-install.
-#
-# When out/dankos-repo/dankos.db.tar.zst is present, automatically stages a temporary
-# profile copy with the local [dankos] repository enabled and bakes those custom
-# packages into the ISO without mutating git-tracked files.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,7 +8,6 @@ OUT_DIR="${OUT_DIR:-${REPO_ROOT}/out}"
 LOCAL_REPO_DIR="${LOCAL_REPO_DIR:-${OUT_DIR}/dankos-repo}"
 LIMINE_SHARE="/usr/share/limine"
 
-# Ensure packages.x86_64 matches the shared manifests before building
 if [[ -z "${SKIP_KDE_PACKAGE_SYNC_CHECK:-}" ]]; then
   "${REPO_ROOT}/scripts/sync-iso-packages.sh" --check
 fi
@@ -53,14 +45,12 @@ SigLevel = Optional TrustAll
 Server = file://${LOCAL_REPO_DIR}
 EOF
 
-  # Append every package name present in the local dankos repo database
   tar -tf "${LOCAL_REPO_DIR}/dankos.db.tar.zst" \
     | awk -F/ 'NF >= 2 && $2 == "desc" { print $1 }' \
     | sed -E 's/-[^-]+-[^-]+$//' \
     | LC_ALL=C sort -u >> "${BUILD_PROFILE}/packages.x86_64"
 fi
 
-# Load ISO metadata from profiledef.sh
 iso_name=""
 iso_version=""
 iso_label=""
@@ -70,6 +60,8 @@ install_dir=""
 arch=""
 # shellcheck source=/dev/null
 source "${BUILD_PROFILE}/profiledef.sh"
+
+"${REPO_ROOT}/scripts/fetch-freefall.sh" "${BUILD_PROFILE}/airootfs"
 
 echo "Building DankOS ${EDITION_LABEL:-Edition A} rootfs & kernel via mkarchiso from ${BUILD_PROFILE}..."
 mkarchiso -v -m netboot -w "${WORK_DIR}/archiso" -o "${WORK_DIR}/netboot-out" "${BUILD_PROFILE}"
@@ -90,7 +82,6 @@ if [[ -f "${LIMINE_SHARE}/BOOTIA32.EFI" ]]; then
   install -m 0644 "${LIMINE_SHARE}/BOOTIA32.EFI" "${ISO_STAGE_DIR}/EFI/BOOT/"
 fi
 
-# Stage Spawn charcoal Limine boot wallpaper for the live ISO menu
 LIMINE_WALLPAPER="${BUILD_PROFILE}/airootfs/usr/share/dankos/boot/limine-dankos-spawn-1920x1080.png"
 if [[ -f "${LIMINE_WALLPAPER}" ]]; then
   install -Dm644 "${LIMINE_WALLPAPER}" "${ISO_STAGE_DIR}/boot/dankos/limine-dankos-spawn-1920x1080.png"

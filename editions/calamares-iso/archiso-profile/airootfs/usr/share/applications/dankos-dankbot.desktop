@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DankBot (Freefall Vision)
+GenericName=Voice and Screen Assistant
+Comment=Talk to DankBot and let it see your screen with Freefall
+Exec=/usr/local/bin/dankos-dankbot
+Icon=dankos-logo
+Terminal=true
+Categories=Utility;
+Keywords=dankbot;freefall;ai;assistant;vision;ollama;
+StartupNotify=false

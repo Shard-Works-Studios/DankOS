@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034
-# DankOS Edition A (Calamares ISO) — archiso profile definition
-# mkarchiso builds the live squashfs + kernel/initramfs (netboot mode), and
-# scripts/build-iso.sh packages the hybrid UEFI + BIOS ISO using Limine.
-# The installed system also uses Limine + Btrfs + Snapper + limine-snapper-sync.
 
 iso_name="dank-os"
 iso_label="DANKOS_01"
@@ -28,10 +24,13 @@ file_permissions=(
   ["/home/liveuser/.config/powerdevilrc"]="1000:1000:644"
   ["/home/liveuser/Desktop"]="1000:1000:755"
   ["/home/liveuser/Desktop/calamares.desktop"]="1000:1000:755"
+  ["/opt/dankos/freefall/AppRun"]="0:0:755"
   ["/root"]="0:0:750"
   ["/usr/lib/os-session-select"]="0:0:755"
   ["/usr/local/bin/dankos-apply-steam-theme"]="0:0:755"
   ["/usr/local/bin/dankos-cleanup-live"]="0:0:755"
+  ["/usr/local/bin/dankos-dankbot"]="0:0:755"
+  ["/usr/local/bin/dankos-dankbot-setup"]="0:0:755"
   ["/usr/local/bin/dankos-eac-check"]="0:0:755"
   ["/usr/local/bin/dankos-gamemode"]="0:0:755"
   ["/usr/local/bin/dankos-gamemode-session"]="0:0:755"
@@ -40,6 +39,7 @@ file_permissions=(
   ["/usr/local/bin/dankos-krohnkite-toggle"]="0:0:755"
   ["/usr/local/bin/dankos-return-to-desktop"]="0:0:755"
   ["/usr/local/bin/dankos-setup-gpu"]="0:0:755"
+  ["/usr/local/bin/dankos-setup-handheld"]="0:0:755"
   ["/usr/local/bin/dankos-setup-hyprland"]="0:0:755"
   ["/usr/local/bin/dankos-update"]="0:0:755"
 )

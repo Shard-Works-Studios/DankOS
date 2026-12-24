@@ -1,0 +1,15 @@
+[Unit]
+Description=DankOS on-demand Ollama for DankBot (started only when DankBot asks)
+ConditionPathExists=/usr/bin/ollama
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ollama serve
+Environment=OLLAMA_HOST=127.0.0.1:11434
+Environment=OLLAMA_KEEP_ALIVE=2m
+Environment=OLLAMA_MODELS=%h/.ollama/models
+Environment=OLLAMA_MAX_LOADED_MODELS=1
+Environment=OLLAMA_NUM_PARALLEL=1
+Restart=on-failure
+RestartSec=3
+Nice=10

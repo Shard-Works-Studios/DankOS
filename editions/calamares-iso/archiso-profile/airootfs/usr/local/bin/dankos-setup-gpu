@@ -1,27 +1,65 @@
 #!/usr/bin/env bash
-# DankOS automatic GPU setup script (runs inside Calamares target chroot).
-# Uses source-built chwd when available; otherwise falls back cleanly to
-# PCI vendor detection for NVIDIA (RTX 3060 / Turing+) and AMD (Steam Deck / Radeon).
 set -euo pipefail
 
+log() { printf 'DankOS GPU setup: %s\n' "$*"; }
+
 if command -v chwd >/dev/null 2>&1; then
-  echo "DankOS GPU setup: running source-built chwd -a..."
+  log "running source-built chwd -a..."
   chwd -a || echo "warning: chwd -a returned non-zero; falling back to PCI vendor detection" >&2
 fi
 
-if ! command -v lspci >/dev/null 2>&1; then
-  echo "warning: lspci not available; skipping fallback GPU driver install." >&2
-  exit 0
+has_pci_vendor() {
+  local vendor="$1" vendor_file
+  for vendor_file in /sys/bus/pci/devices/*/vendor; do
+    [[ -r "${vendor_file}" ]] || continue
+    if grep -qi "^${vendor}$" "${vendor_file}"; then
+      return 0
+    fi
+  done
+  if command -v lspci >/dev/null 2>&1 && lspci -nn | grep -qi "${vendor#0x}:"; then
+    return 0
+  fi
+  return 1
+}
+
+install_missing() {
+  local missing=() pkg
+  for pkg in "$@"; do
+    pacman -Q "${pkg}" >/dev/null 2>&1 || missing+=("${pkg}")
+  done
+  if [[ "${#missing[@]}" -eq 0 ]]; then
+    log "already installed: $*"
+    return 0
+  fi
+  log "installing: ${missing[*]}"
+  if ! pacman -S --needed --noconfirm "${missing[@]}"; then
+    echo "warning: could not install ${missing[*]} (offline install?); continuing" >&2
+  fi
+}
+
+common=(mesa lib32-mesa vulkan-icd-loader lib32-vulkan-icd-loader)
+
+if has_pci_vendor '0x10de'; then
+  log "NVIDIA GPU detected."
+  install_missing "${common[@]}" nvidia-open nvidia-utils lib32-nvidia-utils libva-nvidia-driver
 fi
 
-PCI_DEVICES="$(lspci -nn | grep -iE 'VGA|3D|Display' || true)"
-
-if echo "${PCI_DEVICES}" | grep -qi '10de:'; then
-  echo "DankOS GPU setup: NVIDIA GPU detected — installing nvidia-open stack..."
-  pacman -S --needed --noconfirm     nvidia-open     nvidia-utils     lib32-nvidia-utils     egl-wayland     libva-nvidia-driver
-elif echo "${PCI_DEVICES}" | grep -qi '1002:'; then
-  echo "DankOS GPU setup: AMD GPU detected — installing Mesa + RADV Vulkan stack..."
-  pacman -S --needed --noconfirm     mesa     lib32-mesa     vulkan-radeon     lib32-vulkan-radeon
-else
-  echo "DankOS GPU setup: generic/integrated GPU detected — using default Mesa stack."
+if has_pci_vendor '0x1002'; then
+  log "AMD GPU detected."
+  install_missing "${common[@]}" vulkan-radeon lib32-vulkan-radeon
 fi
+
+intel_gpu=0
+for class_file in /sys/bus/pci/devices/*/class; do
+  [[ -r "${class_file}" ]] || continue
+  grep -q '^0x03' "${class_file}" || continue
+  if grep -qi '^0x8086$' "${class_file%/class}/vendor"; then
+    intel_gpu=1
+  fi
+done
+if [[ "${intel_gpu}" -eq 1 ]]; then
+  log "Intel GPU detected."
+  install_missing "${common[@]}" vulkan-intel lib32-vulkan-intel
+fi
+
+install_missing "${common[@]}"

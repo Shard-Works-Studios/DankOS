@@ -1,0 +1,385 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly DMI_DIR="${DANKOS_DMI_DIR:-/sys/class/dmi/id}"
+readonly SYSTEM_ENV_FILE="/etc/dankos/handheld.conf"
+readonly THEME_HELPER="/usr/local/bin/dankos-apply-steam-theme"
+readonly DECKY_RELEASE_API="https://api.github.com/repos/SteamDeckHomebrew/decky-loader/releases/latest"
+readonly CSS_LOADER_STORE_API="https://plugins.deckbrew.xyz/plugins"
+readonly CSS_LOADER_CDN="https://cdn.tzatzikiweeb.moe/file/steam-deck-homebrew/versions"
+
+action="detect"
+with_decky=0
+target_user=""
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-setup-handheld [OPTION]
+
+Detect Steam Deck and other PC handhelds and apply DankOS handheld defaults.
+
+Options:
+  --detect            Print the detected device and Game Mode display settings (default)
+  --apply             Apply handheld defaults for this machine
+  --dry-run           Show what --apply would change without changing anything
+  --with-decky        With --apply or --dry-run: also install Decky Loader and CSS Loader
+  --user NAME         Only this user receives the Steam theme, Decky Loader and CSS Loader
+                      (default: the calling user, or every regular user when run as root)
+  --print-gamescope-args
+                      Print the Gamescope arguments for this device, one per line
+  -h, --help          Show this help
+
+Environment:
+  DANKOS_DMI_DIR      Override /sys/class/dmi/id (testing)
+EOF
+}
+
+read_dmi() {
+  local file="${DMI_DIR}/$1"
+  if [[ -r "${file}" ]]; then
+    tr -d '\n' < "${file}"
+  fi
+}
+
+device_kind="desktop"
+device_label="Desktop or laptop PC"
+panel_width=""
+panel_height=""
+panel_refresh=""
+hdr_enabled=0
+refresh_limits=""
+generate_drm_mode=""
+
+detect_device() {
+  local product board vendor sys_id
+  product="$(read_dmi product_name)"
+  board="$(read_dmi board_name)"
+  vendor="$(read_dmi sys_vendor)"
+  sys_id=":${product}:${board}:"
+
+  if [[ "${vendor}" == "Valve" && "${sys_id}" == *":Jupiter:"* ]]; then
+    device_kind="steam-deck-lcd"
+    device_label="Steam Deck LCD"
+    panel_width=1280 panel_height=800 panel_refresh=60
+    refresh_limits="40,60"
+    generate_drm_mode="fixed"
+  elif [[ "${vendor}" == "Valve" && "${sys_id}" == *":Galileo:"* ]]; then
+    device_kind="steam-deck-oled"
+    device_label="Steam Deck OLED"
+    panel_width=1280 panel_height=800 panel_refresh=90
+    hdr_enabled=1
+    refresh_limits="45,90"
+    generate_drm_mode="fixed"
+  elif [[ "${sys_id}" == *":ROG Ally RC71L"* || "${sys_id}" == *":ROG Ally X RC72LA"* ]]; then
+    device_kind="handheld"
+    device_label="ASUS ROG Ally"
+    refresh_limits="40,120"
+  elif [[ "${vendor}" == "LENOVO" && "${sys_id}" == *":83E1:"* ]]; then
+    device_kind="handheld"
+    device_label="Lenovo Legion Go"
+    refresh_limits="60,144"
+  elif [[ "${sys_id}" == *":ONEXPLAYER"* || "${sys_id}" == *":ONE XPLAYER"* || "${sys_id}" == *":AOKZOE"* ]]; then
+    device_kind="handheld"
+    device_label="OneXPlayer / AOKZOE handheld"
+  elif [[ "${sys_id}" == *":G1617-"* || "${sys_id}" == *":G1618-"* || "${sys_id}" == *":G1619-"* || "${sys_id}" == *":G1621-"* ]]; then
+    device_kind="handheld"
+    device_label="GPD handheld"
+  elif [[ "${vendor}" == "AYANEO" || "${vendor}" == "AYN" ]]; then
+    device_kind="handheld"
+    device_label="AYANEO / AYN handheld"
+  fi
+
+  detected_product="${product}"
+  detected_board="${board}"
+  detected_vendor="${vendor}"
+}
+
+gamescope_args() {
+  if [[ -n "${panel_width}" ]]; then
+    printf '%s\n' -W "${panel_width}" -H "${panel_height}" -r "${panel_refresh}"
+    printf '%s\n' --generate-drm-mode "${generate_drm_mode}"
+  fi
+  if [[ "${hdr_enabled}" -eq 1 ]]; then
+    printf '%s\n' --hdr-enabled
+  fi
+}
+
+print_detection() {
+  printf 'vendor=%s\n' "${detected_vendor}"
+  printf 'product_name=%s\n' "${detected_product}"
+  printf 'board_name=%s\n' "${detected_board}"
+  printf 'device=%s\n' "${device_kind}"
+  printf 'device_label=%s\n' "${device_label}"
+  printf 'panel=%s\n' "${panel_width:+${panel_width}x${panel_height}@${panel_refresh}}"
+  printf 'hdr=%s\n' "$([[ "${hdr_enabled}" -eq 1 ]] && echo yes || echo no)"
+  printf 'gamescope_args=%s\n' "$(gamescope_args | tr '\n' ' ' | sed 's/ $//')"
+}
+
+render_system_env() {
+  printf 'DANKOS_DEVICE=%s\n' "${device_kind}"
+  if [[ -n "${refresh_limits}" ]]; then
+    printf 'STEAM_DISPLAY_REFRESH_LIMITS=%s\n' "${refresh_limits}"
+  fi
+  if [[ "${device_kind}" == steam-deck-* ]]; then
+    printf 'STEAM_ENABLE_DYNAMIC_BACKLIGHT=1\n'
+    printf 'WINE_CPU_TOPOLOGY=8:0,1,2,3,4,5,6,7\n'
+  fi
+  if [[ "${hdr_enabled}" -eq 1 ]]; then
+    printf 'STEAM_GAMESCOPE_HDR_SUPPORTED=1\n'
+  fi
+}
+
+resolve_target_users() {
+  target_users=()
+  if [[ -n "${target_user}" ]]; then
+    target_users=("${target_user}")
+    return 0
+  fi
+  if [[ "$(id -u)" -ne 0 ]]; then
+    target_users=("$(id -un)")
+    return 0
+  fi
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    target_users=("${SUDO_USER}")
+    return 0
+  fi
+  local name uid
+  while IFS=: read -r name _ uid _ _ _ _; do
+    if [[ "${uid}" -ge 1000 && "${uid}" -lt 65534 ]]; then
+      target_users+=("${name}")
+    fi
+  done < <(getent passwd)
+}
+
+user_home() {
+  getent passwd "$1" | cut -d: -f6
+}
+
+run_as_user() {
+  if [[ "$(id -u)" -eq 0 ]]; then
+    runuser -u "${target_user}" -- "$@"
+  else
+    "$@"
+  fi
+}
+
+write_system_env() {
+  local content
+  content="$(render_system_env)"
+  if [[ "${device_kind}" == "desktop" ]]; then
+    if [[ -f "${SYSTEM_ENV_FILE}" ]]; then
+      if [[ "${dry}" -eq 1 ]]; then
+        echo "would remove ${SYSTEM_ENV_FILE}"
+      else
+        rm -f "${SYSTEM_ENV_FILE}"
+        echo "removed ${SYSTEM_ENV_FILE}"
+      fi
+    fi
+    return 0
+  fi
+  if [[ -f "${SYSTEM_ENV_FILE}" ]] && [[ "$(cat "${SYSTEM_ENV_FILE}")" == "${content}" ]]; then
+    echo "${SYSTEM_ENV_FILE} already up to date"
+    return 0
+  fi
+  if [[ "${dry}" -eq 1 ]]; then
+    echo "would write ${SYSTEM_ENV_FILE}:"
+    printf '%s\n' "${content}" | sed 's/^/  /'
+    return 0
+  fi
+  install -d -m 0755 "$(dirname "${SYSTEM_ENV_FILE}")"
+  printf '%s\n' "${content}" > "${SYSTEM_ENV_FILE}"
+  chmod 0644 "${SYSTEM_ENV_FILE}"
+  echo "wrote ${SYSTEM_ENV_FILE}"
+}
+
+apply_theme_for() {
+  local target_user="$1"
+
+  if [[ ! -x "${THEME_HELPER}" ]]; then
+    echo "${THEME_HELPER} not found; skipping Steam theme"
+    return 0
+  fi
+  if [[ "${dry}" -eq 1 ]]; then
+    echo "would install the Spawn charcoal Steam theme for ${target_user}"
+    return 0
+  fi
+  if ! run_as_user "${THEME_HELPER}" --quiet; then
+    echo "warning: Steam theme helper failed" >&2
+    return 0
+  fi
+  echo "Spawn charcoal Steam theme installed for ${target_user}"
+}
+
+apply_theme() {
+  local user
+  if [[ "${#target_users[@]}" -eq 0 ]]; then
+    echo "no target user found; skipping Steam theme"
+    return 0
+  fi
+  for user in "${target_users[@]}"; do
+    apply_theme_for "${user}"
+  done
+}
+
+download() {
+  curl -fsSL --retry 3 --connect-timeout 15 -o "$2" "$1"
+}
+
+install_decky() {
+  local target_user home brew release url digest tmp
+  if [[ "${#target_users[@]}" -eq 0 ]]; then
+    echo "no target user found; skipping Decky Loader"
+    return 0
+  fi
+  target_user="${target_users[0]}"
+  if [[ "${#target_users[@]}" -gt 1 ]]; then
+    echo "multiple users found (${target_users[*]}); installing Decky Loader for ${target_user} (use --user NAME to choose)"
+  fi
+  home="$(user_home "${target_user}")"
+  brew="${home}/homebrew"
+
+  if [[ "${dry}" -eq 1 ]]; then
+    echo "would install Decky Loader (latest release, SHA256 checked) to ${brew}/services/PluginLoader"
+    echo "would install /etc/systemd/system/plugin_loader.service and enable plugin_loader.service"
+    echo "would enable Steam CEF remote debugging (${home}/.steam/steam/.cef-enable-remote-debugging)"
+    install_css_loader
+    return 0
+  fi
+
+  if [[ "$(id -u)" -ne 0 ]]; then
+    echo "dankos-setup-handheld: --with-decky needs root (sudo dankos-setup-handheld --apply --with-decky)" >&2
+    return 1
+  fi
+
+  if [[ ! -x "${brew}/services/PluginLoader" ]]; then
+    tmp="$(mktemp -d)"
+    release="$(curl -fsSL --retry 3 "${DECKY_RELEASE_API}")"
+    url="$(jq -r 'first(.assets[] | select(.name == "PluginLoader")) | .browser_download_url' <<< "${release}")"
+    digest="$(jq -r 'first(.assets[] | select(.name == "PluginLoader")) | .digest // empty' <<< "${release}")"
+    digest="${digest#sha256:}"
+    if [[ -z "${url}" || "${url}" == "null" || -z "${digest}" ]]; then
+      echo "dankos-setup-handheld: could not find a Decky Loader release download" >&2
+      rm -rf "${tmp}"
+      return 1
+    fi
+    download "${url}" "${tmp}/PluginLoader"
+    if [[ "$(sha256sum "${tmp}/PluginLoader" | cut -d' ' -f1)" != "${digest}" ]]; then
+      echo "dankos-setup-handheld: Decky Loader download failed its SHA256 check" >&2
+      rm -rf "${tmp}"
+      return 1
+    fi
+    install -d -m 0755 -o "${target_user}" -g "${target_user}" "${brew}" "${brew}/plugins"
+    install -d -m 0755 "${brew}/services"
+    install -m 0755 "${tmp}/PluginLoader" "${brew}/services/PluginLoader"
+    jq -r '.tag_name' <<< "${release}" > "${brew}/services/.loader.version"
+    rm -rf "${tmp}"
+    echo "Decky Loader $(cat "${brew}/services/.loader.version") installed for ${target_user}"
+  else
+    echo "Decky Loader already installed for ${target_user}"
+  fi
+
+  install -d -m 0755 -o "${target_user}" -g "${target_user}" "${home}/.steam/steam"
+  run_as_user touch "${home}/.steam/steam/.cef-enable-remote-debugging"
+
+  cat > /etc/systemd/system/plugin_loader.service <<EOF
+[Unit]
+Description=Steam Homebrew Plugin Loader (Decky Loader)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Restart=always
+KillMode=process
+TimeoutStopSec=15
+ExecStart=${brew}/services/PluginLoader
+WorkingDirectory=${brew}/services
+Environment=UNPRIVILEGED_PATH=${brew}
+Environment=PRIVILEGED_PATH=${brew}
+Environment=LOG_LEVEL=INFO
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  chmod 0644 /etc/systemd/system/plugin_loader.service
+  systemctl daemon-reload
+  systemctl enable --now plugin_loader.service
+  echo "plugin_loader.service enabled"
+
+  install_css_loader
+}
+
+install_css_loader() {
+  local home plugins store hash version tmp
+  home="$(user_home "${target_user}")"
+  plugins="${home}/homebrew/plugins"
+
+  store="$(curl -fsSL --retry 3 "${CSS_LOADER_STORE_API}")"
+  hash="$(jq -r 'first(.[] | select(.name == "CSS Loader")) | .versions[0].hash' <<< "${store}")"
+  version="$(jq -r 'first(.[] | select(.name == "CSS Loader")) | .versions[0].name' <<< "${store}")"
+  if [[ -z "${hash}" || "${hash}" == "null" ]]; then
+    echo "dankos-setup-handheld: could not find CSS Loader in the Decky plugin store" >&2
+    return 1
+  fi
+
+  if [[ "${dry}" -eq 1 ]]; then
+    echo "would install CSS Loader ${version} (SHA256 ${hash}) to ${plugins}/SDH-CssLoader"
+    return 0
+  fi
+
+  tmp="$(mktemp -d)"
+  download "${CSS_LOADER_CDN}/${hash}.zip" "${tmp}/css.zip"
+  if [[ "$(sha256sum "${tmp}/css.zip" | cut -d' ' -f1)" != "${hash}" ]]; then
+    echo "dankos-setup-handheld: CSS Loader download failed its SHA256 check" >&2
+    rm -rf "${tmp}"
+    return 1
+  fi
+  install -d -m 0755 "${plugins}"
+  rm -rf "${plugins}/SDH-CssLoader"
+  python3 -m zipfile -e "${tmp}/css.zip" "${plugins}/"
+  chown -R "${target_user}:${target_user}" "${plugins}/SDH-CssLoader"
+  rm -rf "${tmp}"
+  echo "CSS Loader ${version} installed for ${target_user}"
+}
+
+dry=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --detect) action="detect" ;;
+    --apply) action="apply" ;;
+    --dry-run) action="apply"; dry=1 ;;
+    --with-decky) with_decky=1 ;;
+    --user) shift; target_user="${1:-}" ;;
+    --print-gamescope-args) action="gamescope-args" ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "dankos-setup-handheld: unknown option '$1'" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+detect_device
+
+case "${action}" in
+  detect)
+    print_detection
+    ;;
+  gamescope-args)
+    gamescope_args
+    ;;
+  apply)
+    resolve_target_users
+    if [[ "${dry}" -eq 0 && "$(id -u)" -ne 0 ]]; then
+      echo "dankos-setup-handheld: --apply needs root (sudo dankos-setup-handheld --apply)" >&2
+      exit 1
+    fi
+    echo "Detected: ${device_label} (${device_kind})"
+    write_system_env
+    apply_theme
+    if [[ "${with_decky}" -eq 1 ]]; then
+      install_decky
+    elif [[ "${#target_users[@]}" -gt 0 && ! -d "$(user_home "${target_users[0]}")/homebrew/plugins/SDH-CssLoader" ]]; then
+      echo "Decky CSS Loader is not installed; run: sudo dankos-setup-handheld --apply --with-decky"
+    fi
+    ;;
+esac

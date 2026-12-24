@@ -1,6 +1,6 @@
-# Build artifacts (never commit)
 /tools/welcome-picker/target/
 /tools/dankos-copilotd/target/
+editions/calamares-iso/archiso-profile/airootfs/opt/dankos/freefall/
 *.iso
 *.img
 *.tar.zst

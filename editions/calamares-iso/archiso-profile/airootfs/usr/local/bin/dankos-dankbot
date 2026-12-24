@@ -1,0 +1,281 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DANKBOT_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/dankos/dankbot.toml"
+DANKBOT_FREEFALL_DIR="${DANKBOT_FREEFALL_DIR:-/opt/dankos/freefall}"
+DANKBOT_OLLAMA_UNIT="dankos-ollama.service"
+DANKBOT_LOCAL_OLLAMA_URL="http://127.0.0.1:11434"
+DANKBOT_DEFAULT_LAN_URL="http://dankbot.local:8765"
+DANKBOT_MODEL_LARGE="qwen2.5vl:7b"
+DANKBOT_MODEL_SMALL="qwen2.5vl:3b"
+DANKBOT_LARGE_VRAM_MIB=7680
+
+dankbot_die() {
+  echo "dankbot: $*" >&2
+  exit 1
+}
+
+dankbot_toml_get() {
+  local file="$1" section="$2" key="$3"
+  [[ -f "$file" ]] || return 0
+  awk -v want_section="$section" -v want_key="$key" '
+    /^[[:space:]]*\[/ {
+      line = $0
+      sub(/^[[:space:]]*\[[[:space:]]*/, "", line)
+      sub(/[[:space:]]*\].*$/, "", line)
+      current = line
+      next
+    }
+    {
+      line = $0
+      sub(/^[[:space:]]*/, "", line)
+      if (current != want_section) next
+      eq = index(line, "=")
+      if (eq == 0) next
+      k = substr(line, 1, eq - 1)
+      gsub(/[[:space:]]/, "", k)
+      if (k != want_key) next
+      v = substr(line, eq + 1)
+      sub(/^[[:space:]]*/, "", v)
+      if (v ~ /^"/) {
+        sub(/^"/, "", v)
+        sub(/".*$/, "", v)
+      } else {
+        sub(/[[:space:]]*#.*$/, "", v)
+        sub(/[[:space:]]*$/, "", v)
+      }
+      print v
+      exit
+    }
+  ' "$file"
+}
+
+dankbot_load_config() {
+  DANKBOT_MODE="$(dankbot_toml_get "$DANKBOT_CONFIG" "" mode)"
+  DANKBOT_MODEL="$(dankbot_toml_get "$DANKBOT_CONFIG" "" model)"
+  DANKBOT_LAN_URL="$(dankbot_toml_get "$DANKBOT_CONFIG" lan url)"
+  DANKBOT_CLOUD_URL="$(dankbot_toml_get "$DANKBOT_CONFIG" cloud url)"
+  [[ -n "$DANKBOT_MODE" ]] || DANKBOT_MODE="local"
+  [[ -n "$DANKBOT_LAN_URL" ]] || DANKBOT_LAN_URL="$DANKBOT_DEFAULT_LAN_URL"
+}
+
+dankbot_gpu_vendor() {
+  local card vendor
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+    echo nvidia
+    return
+  fi
+  for card in /sys/class/drm/card[0-9]*; do
+    [[ -r "$card/device/vendor" ]] || continue
+    vendor="$(cat "$card/device/vendor")"
+    case "$vendor" in
+      0x10de) echo nvidia; return ;;
+      0x1002) echo amd; return ;;
+    esac
+  done
+  for card in /sys/class/drm/card[0-9]*; do
+    [[ -r "$card/device/vendor" ]] || continue
+    [[ "$(cat "$card/device/vendor")" == "0x8086" ]] && { echo intel; return; }
+  done
+  echo none
+}
+
+dankbot_gpu_vram_mib() {
+  local best=0 card bytes mib value
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    while read -r value; do
+      [[ "$value" =~ ^[0-9]+$ ]] || continue
+      (( value > best )) && best=$value
+    done < <(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null || true)
+  fi
+  for card in /sys/class/drm/card[0-9]*; do
+    [[ -r "$card/device/mem_info_vram_total" ]] || continue
+    bytes="$(cat "$card/device/mem_info_vram_total")"
+    [[ "$bytes" =~ ^[0-9]+$ ]] || continue
+    mib=$(( bytes / 1048576 ))
+    (( mib > best )) && best=$mib
+  done
+  echo "$best"
+}
+
+dankbot_recommended_model() {
+  local vram
+  vram="$(dankbot_gpu_vram_mib)"
+  if (( vram >= DANKBOT_LARGE_VRAM_MIB )); then
+    echo "$DANKBOT_MODEL_LARGE"
+  else
+    echo "$DANKBOT_MODEL_SMALL"
+  fi
+}
+
+dankbot_effective_model() {
+  if [[ -n "${DANKBOT_MODEL:-}" ]]; then
+    echo "$DANKBOT_MODEL"
+  else
+    dankbot_recommended_model
+  fi
+}
+
+dankbot_ollama_models_dir() {
+  echo "${OLLAMA_MODELS:-$HOME/.ollama/models}"
+}
+
+dankbot_model_pulled() {
+  local model="$1" name tag
+  name="${model%%:*}"
+  tag="${model#*:}"
+  [[ "$tag" != "$model" ]] || tag="latest"
+  [[ -f "$(dankbot_ollama_models_dir)/manifests/registry.ollama.ai/library/$name/$tag" ]]
+}
+
+dankbot_ollama_running() {
+  curl -fsS -m 2 "$DANKBOT_LOCAL_OLLAMA_URL/api/version" >/dev/null 2>&1
+}
+
+dankbot_start_ollama() {
+  dankbot_ollama_running && return 0
+  systemctl --user start "$DANKBOT_OLLAMA_UNIT" >/dev/null 2>&1 || return 1
+  local i
+  for (( i = 0; i < 50; i++ )); do
+    dankbot_ollama_running && return 0
+    sleep 0.2
+  done
+  return 1
+}
+
+dankbot_notify() {
+  if command -v notify-send >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    notify-send -a DankBot -i dankos-logo "DankBot" "$1" || true
+  fi
+  echo "dankbot: $1" >&2
+}
+
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-dankbot [OPTIONS] [-- FREEFALL_ARGS...]
+
+Start DankBot (Freefall vision). In local mode the on-demand Ollama service is
+started first. In lan or cloud mode Ollama is never started on this PC.
+
+Options:
+  --mode local|lan|cloud  Override the configured mode for this launch.
+  --status                Show the current DankBot configuration.
+  --stop-ollama           Stop the on-demand local Ollama service and exit.
+  --dry-run               Show what would run without starting anything.
+  -h, --help              Show this help message and exit.
+
+Setup: dankos-dankbot-setup --help
+EOF
+}
+
+MODE_OVERRIDE=""
+DRY_RUN=0
+ACTION="launch"
+FREEFALL_ARGS=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --mode)
+      [[ $# -ge 2 ]] || dankbot_die "--mode needs local, lan or cloud"
+      MODE_OVERRIDE="$2"
+      shift 2
+      ;;
+    --mode=*)
+      MODE_OVERRIDE="${1#--mode=}"
+      shift
+      ;;
+    --status) ACTION="status"; shift ;;
+    --stop-ollama) ACTION="stop-ollama"; shift ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --)
+      shift
+      FREEFALL_ARGS+=("$@")
+      break
+      ;;
+    *)
+      FREEFALL_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [[ -n "$MODE_OVERRIDE" && ! "$MODE_OVERRIDE" =~ ^(local|lan|cloud)$ ]]; then
+  dankbot_die "--mode must be local, lan or cloud"
+fi
+
+if [[ "$ACTION" == "status" ]]; then
+  exec "$(dirname "$(readlink -f "$0")")/dankos-dankbot-setup" --status
+fi
+
+if [[ "$ACTION" == "stop-ollama" ]]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "[dry-run] would run: systemctl --user stop $DANKBOT_OLLAMA_UNIT"
+    exit 0
+  fi
+  systemctl --user stop "$DANKBOT_OLLAMA_UNIT"
+  echo "Stopped $DANKBOT_OLLAMA_UNIT"
+  exit 0
+fi
+
+dankbot_load_config
+[[ -z "$MODE_OVERRIDE" ]] || DANKBOT_MODE="$MODE_OVERRIDE"
+MODEL="$(dankbot_effective_model)"
+
+FREEFALL="$DANKBOT_FREEFALL_DIR/AppRun"
+if [[ ! -x "$FREEFALL" ]]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "[dry-run] Freefall is missing at $FREEFALL"
+  else
+    dankbot_die "Freefall is missing at $FREEFALL"
+  fi
+fi
+
+case "$DANKBOT_MODE" in
+  local)
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo "[dry-run] mode: local"
+      echo "[dry-run] would start $DANKBOT_OLLAMA_UNIT ($DANKBOT_LOCAL_OLLAMA_URL) unless it is already running"
+      if dankbot_model_pulled "$MODEL"; then
+        echo "[dry-run] model $MODEL is pulled"
+      else
+        echo "[dry-run] model $MODEL is not pulled; would tell the user to run: dankos-dankbot-setup --pull-model"
+      fi
+    else
+      dankbot_start_ollama || dankbot_die "could not start $DANKBOT_OLLAMA_UNIT"
+      if ! dankbot_model_pulled "$MODEL"; then
+        dankbot_notify "The local vision model $MODEL is not downloaded yet. Run: dankos-dankbot-setup --pull-model"
+      fi
+    fi
+    ;;
+  lan)
+    LAN_OLLAMA="${DANKBOT_LAN_URL%/}"
+    LAN_OLLAMA="${LAN_OLLAMA%/v1}"
+    if [[ "$LAN_OLLAMA" =~ ^(https?://[^/:]+):8765$ ]]; then
+      LAN_OLLAMA="${BASH_REMATCH[1]}:11434"
+    fi
+    export FREEFALL_OLLAMA_BASE_URL="$LAN_OLLAMA/v1"
+    if [[ "$FREEFALL_OLLAMA_BASE_URL" == http://* ]] && ! [[ "$FREEFALL_OLLAMA_BASE_URL" =~ ^http://(127\.|localhost) ]]; then
+      export FREEFALL_ALLOW_CLEARTEXT_BASE_URL=1
+    fi
+    [[ "$DRY_RUN" -eq 0 ]] || echo "[dry-run] mode: lan, Freefall Ollama endpoint $FREEFALL_OLLAMA_BASE_URL, local Ollama stays off"
+    ;;
+  cloud)
+    if [[ -z "$DANKBOT_CLOUD_URL" ]]; then
+      if [[ "$DRY_RUN" -eq 1 ]]; then
+        echo "[dry-run] mode: cloud, but no cloud endpoint is configured"
+      else
+        dankbot_die "cloud mode has no endpoint; run: dankos-dankbot-setup --mode cloud --endpoint https://..."
+      fi
+    fi
+    [[ "$DRY_RUN" -eq 0 ]] || echo "[dry-run] mode: cloud, endpoint ${DANKBOT_CLOUD_URL:-<not set>}, local Ollama stays off"
+    ;;
+esac
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  echo "[dry-run] would exec: $FREEFALL ${FREEFALL_ARGS[*]:-}"
+  exit 0
+fi
+
+exec "$FREEFALL" "${FREEFALL_ARGS[@]}"
