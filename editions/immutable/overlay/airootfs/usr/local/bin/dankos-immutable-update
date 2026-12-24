@@ -1,0 +1,352 @@
+#!/usr/bin/env bash
+# dankos-immutable-update — Atomic image & user-layer auto-updater for DankOS Immutable.
+# Checks and applies atomic Btrfs deployments (Arkdep / signed image stream) and
+# Flatpak user-layer updates without mutating the running root, then runs
+# dankos-arkdep-limine-sync so every deployment and rollback appears in Limine.
+set -euo pipefail
+
+CONF_FILE="${DANKOS_IMMUTABLE_CONF:-/etc/dankos/immutable.conf}"
+if [[ -f "${CONF_FILE}" ]]; then
+  # shellcheck source=/dev/null
+  source "${CONF_FILE}"
+fi
+
+APP_NAME="DankOS Immutable Updater"
+ICON_NAME="dankos-logo"
+DEPLOYMENTS_DIR="${ARKDEP_DEPLOYMENTS_DIR:-/arkdep/deployments}"
+STREAM="${DANKOS_IMMUTABLE_STREAM:-auto}"
+LIMINE_SYNC_BIN="/usr/local/bin/dankos-arkdep-limine-sync"
+DRY_RUN=0
+MODE="update"
+ROLLBACK_TARGET=""
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-immutable-update [OPTIONS]
+
+Atomic image + Flatpak updater for DankOS Immutable with automatic Limine rollback sync.
+
+Options:
+  --check           Quietly check for pending atomic image & Flatpak updates.
+  --notify          Check pending updates and send a KDE desktop notification
+                    with a one-click "Update Now" action when updates exist.
+  --status          Show current immutable edition, GPU stream, deployments, and timer state.
+  --rollback [ID]   Switch default boot target to the previous (or named) deployment
+                    and resync Limine boot entries.
+  --dry-run         Print planned update or rollback actions without modifying the system.
+  -h, --help        Show this help message and exit.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --check)
+      MODE="check"
+      shift
+      ;;
+    --notify)
+      MODE="notify"
+      shift
+      ;;
+    --status)
+      MODE="status"
+      shift
+      ;;
+    --rollback)
+      MODE="rollback"
+      if [[ $# -ge 2 && "$2" != -* ]]; then
+        ROLLBACK_TARGET="$2"
+        shift 2
+      else
+        shift
+      fi
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "error: unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+run_priv() {
+  if [[ "$EUID" -eq 0 ]]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
+
+detect_stream() {
+  if [[ "${STREAM}" != "auto" && -n "${STREAM}" ]]; then
+    printf '%s\n' "${STREAM}"
+    return 0
+  fi
+  if command -v lspci >/dev/null 2>&1; then
+    local gpu_info=""
+    gpu_info="$(lspci 2>/dev/null | grep -iE 'vga|3d|display' || true)"
+    if grep -qi 'nvidia' <<< "${gpu_info}"; then
+      echo "dank-os-nvidia"
+      return 0
+    elif grep -qiE 'amd|ati|radeon' <<< "${gpu_info}"; then
+      echo "dank-os-amd"
+      return 0
+    fi
+  fi
+  echo "dank-os-nvidia"
+}
+
+count_lines() {
+  local text="$1"
+  if [[ -z "${text}" ]]; then
+    echo 0
+  else
+    printf '%s\n' "${text}" | wc -l | tr -d ' '
+  fi
+}
+
+discover_deployments() {
+  if [[ ! -d "${DEPLOYMENTS_DIR}" ]]; then
+    return 0
+  fi
+  find "${DEPLOYMENTS_DIR}" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' 2>/dev/null     | sort -rn     | awk '{ print $2 }'
+}
+
+check_pending_updates() {
+  local image_updates=0 flatpak_count=0 total=0 flatpak_list=""
+  local active_stream=""
+  active_stream="$(detect_stream)"
+
+  if command -v arkdep >/dev/null 2>&1; then
+    # arkdep healthcheck/update check when configured against a live stream
+    local ark_out=""
+    ark_out="$(arkdep diff "${active_stream}" 2>/dev/null || true)"
+    if [[ -n "${ark_out}" ]] && ! grep -qiE 'up to date|no updates|identical' <<< "${ark_out}"; then
+      image_updates=1
+    fi
+  fi
+
+  if command -v flatpak >/dev/null 2>&1; then
+    flatpak_list="$(flatpak remote-ls --updates --app --columns=application 2>/dev/null || true)"
+    flatpak_count="$(count_lines "${flatpak_list}")"
+  fi
+
+  total=$((image_updates + flatpak_count))
+  printf '%s %s %s %s\n' "${total}" "${image_updates}" "${flatpak_count}" "${active_stream}"
+}
+
+cmd_status() {
+  local active_stream="" root_opts="unknown" timer_state="inactive"
+  active_stream="$(detect_stream)"
+
+  if command -v findmnt >/dev/null 2>&1; then
+    root_opts="$(findmnt -n -o OPTIONS / 2>/dev/null || echo unknown)"
+  fi
+  if command -v systemctl >/dev/null 2>&1; then
+    timer_state="$(systemctl --user is-active dankos-immutable-update-check.timer 2>/dev/null || echo inactive)"
+  fi
+
+  mapfile -t deps < <(discover_deployments)
+
+  echo "=== ${APP_NAME} Status ==="
+  echo "  Edition            : DankOS Immutable (Edition B)"
+  echo "  Image stream       : ${active_stream}"
+  echo "  Arkdep CLI         : $(command -v arkdep >/dev/null 2>&1 && echo installed || echo 'not installed (local Btrfs atomic mode)')"
+  echo "  Limine sync hook   : $([[ -x "${LIMINE_SYNC_BIN}" ]] && echo ready || echo missing)"
+  echo "  Root mount options : ${root_opts}"
+  echo "  Auto-update timer  : ${timer_state}"
+  echo "  Deployments (${#deps[@]}) :"
+  if [[ "${#deps[@]}" -eq 0 ]]; then
+    echo "    (none staged yet)"
+  else
+    local i=0
+    for dep in "${deps[@]}"; do
+      if [[ "${i}" -eq 0 ]]; then
+        echo "    * ${dep} (active)"
+      else
+        echo "    - ${dep} (rollback)"
+      fi
+      i=$((i + 1))
+    done
+  fi
+}
+
+cmd_check() {
+  local total image_updates flatpak_count active_stream
+  read -r total image_updates flatpak_count active_stream < <(check_pending_updates)
+
+  if [[ "${total}" -eq 0 ]]; then
+    echo "DankOS Immutable (${active_stream}) is up to date (0 pending updates)."
+  else
+    echo "Pending updates (${active_stream}): ${total} total (Atomic image: ${image_updates}, Flatpak: ${flatpak_count})"
+  fi
+}
+
+cmd_notify() {
+  local total image_updates flatpak_count active_stream summary action=""
+  read -r total image_updates flatpak_count active_stream < <(check_pending_updates)
+
+  if [[ "${total}" -eq 0 ]]; then
+    return 0
+  fi
+
+  summary="${total} update(s) available for ${active_stream} (Atomic image: ${image_updates}, Flatpak: ${flatpak_count})"
+  if ! command -v notify-send >/dev/null 2>&1; then
+    echo "${summary}"
+    return 0
+  fi
+
+  if command -v timeout >/dev/null 2>&1; then
+    action="$(timeout 25 notify-send       --app-name="${APP_NAME}"       --icon="${ICON_NAME}"       --expire-time=20000       --action="update=Update Now"       "${APP_NAME}"       "${summary}" 2>/dev/null || true)"
+  else
+    notify-send       --app-name="${APP_NAME}"       --icon="${ICON_NAME}"       --expire-time=20000       "${APP_NAME}"       "${summary}" 2>/dev/null || true
+  fi
+
+  if [[ "${action}" == "update" ]]; then
+    if command -v konsole >/dev/null 2>&1; then
+      setsid -f konsole -e env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-immutable-update >/dev/null 2>&1 || true
+    elif command -v xdg-terminal-exec >/dev/null 2>&1; then
+      setsid -f xdg-terminal-exec env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-immutable-update >/dev/null 2>&1 || true
+    fi
+  fi
+}
+
+pause_if_requested() {
+  if [[ "${DANKOS_UPDATE_PAUSE:-0}" == "1" && -t 0 ]]; then
+    echo ""
+    read -r -p "Press Enter to close..." _
+  fi
+}
+
+sync_limine() {
+  if [[ -x "${LIMINE_SYNC_BIN}" ]]; then
+    echo "-> Running Limine post-deploy boot sync..."
+    run_priv "${LIMINE_SYNC_BIN}"
+  elif command -v limine-snapper-sync >/dev/null 2>&1; then
+    echo "-> Syncing Limine snapshot entries..."
+    run_priv limine-snapper-sync || true
+  fi
+}
+
+cmd_rollback() {
+  mapfile -t deps < <(discover_deployments)
+  local target="${ROLLBACK_TARGET}"
+
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    echo "=== ${APP_NAME} (Rollback Dry Run) ==="
+    if [[ -n "${target}" ]]; then
+      echo "[dry-run] 1. Promote deployment '${target}' as default boot entry"
+    else
+      echo "[dry-run] 1. Promote previous retained deployment in ${DEPLOYMENTS_DIR} as default boot entry"
+    fi
+    echo "[dry-run] 2. Run ${LIMINE_SYNC_BIN} to update Spawn charcoal-gray Limine boot menu"
+    echo "[dry-run] 3. Prompt user to reboot into the rollback deployment"
+    return 0
+  fi
+
+  if [[ "${#deps[@]}" -lt 2 && -z "${target}" ]]; then
+    echo "error: fewer than 2 deployments found in ${DEPLOYMENTS_DIR}; nothing to roll back to." >&2
+    exit 1
+  fi
+
+  if [[ -z "${target}" ]]; then
+    target="${deps[1]}"
+  fi
+
+  if [[ ! -d "${DEPLOYMENTS_DIR}/${target}" ]]; then
+    echo "error: deployment '${target}' not found in ${DEPLOYMENTS_DIR}" >&2
+    exit 1
+  fi
+
+  echo "=== ${APP_NAME} Rollback ==="
+  echo "-> Promoting rollback deployment: ${target}"
+  if command -v arkdep >/dev/null 2>&1; then
+    run_priv arkdep set-default "${target}" || run_priv touch "${DEPLOYMENTS_DIR}/${target}"
+  else
+    run_priv touch "${DEPLOYMENTS_DIR}/${target}"
+  fi
+
+  sync_limine
+  echo "Rollback staged for '${target}'. Reboot to boot into it."
+  pause_if_requested
+}
+
+cmd_update() {
+  local active_stream=""
+  active_stream="$(detect_stream)"
+
+  echo "=== ${APP_NAME} ==="
+  echo "Active stream: ${active_stream}"
+
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    echo "[dry-run] 1. Verify immutable Btrfs deployment root without modifying live running root"
+    if command -v arkdep >/dev/null 2>&1; then
+      echo "[dry-run] 2. Stage atomic deployment via: arkdep deploy ${active_stream}"
+    else
+      echo "[dry-run] 2. Create read-only Btrfs rollback snapshot in ${DEPLOYMENTS_DIR} (local atomic mode)"
+    fi
+    if command -v flatpak >/dev/null 2>&1; then
+      echo "[dry-run] 3. Update user-layer Flatpak apps: flatpak update -y"
+    else
+      echo "[dry-run] 3. Flatpak not installed; skipping Flatpak user-layer update"
+    fi
+    echo "[dry-run] 4. Run Limine post-deploy hook: ${LIMINE_SYNC_BIN}"
+    return 0
+  fi
+
+  # 1. Stage atomic OS image deployment cleanly (never mutating live running root in-place)
+  if command -v arkdep >/dev/null 2>&1; then
+    echo "-> Staging new atomic image deployment (${active_stream}) via Arkdep..."
+    run_priv arkdep deploy "${active_stream}"
+  else
+    echo "-> Arkdep CLI not installed; preserving live root and creating read-only Btrfs checkpoint..."
+    if command -v btrfs >/dev/null 2>&1 && [[ "$(stat -f -c %T / 2>/dev/null || true)" == "btrfs" ]]; then
+      local snap_id=""
+      snap_id="dankos-$(date +%Y%m%d-%H%M%S)"
+      run_priv mkdir -p "${DEPLOYMENTS_DIR}/${snap_id}"
+      run_priv btrfs subvolume snapshot -r / "${DEPLOYMENTS_DIR}/${snap_id}/rootfs" || true
+      echo "   Created read-only Btrfs checkpoint: ${snap_id}"
+    else
+      echo "   Non-Btrfs root detected; skipping local Btrfs checkpoint."
+    fi
+  fi
+
+  # 2. Update Flatpak user-layer apps
+  if command -v flatpak >/dev/null 2>&1; then
+    echo "-> Updating Flatpak applications..."
+    flatpak update -y || true
+  fi
+
+  # 3. Sync Limine boot menu so new deployment + rollbacks are bootable immediately
+  sync_limine
+
+  echo ""
+  echo "DankOS Immutable update complete. Reboot to enter the latest atomic deployment."
+  pause_if_requested
+}
+
+case "${MODE}" in
+  check)
+    cmd_check
+    ;;
+  notify)
+    cmd_notify
+    ;;
+  status)
+    cmd_status
+    ;;
+  rollback)
+    cmd_rollback
+    ;;
+  update)
+    cmd_update
+    ;;
+esac

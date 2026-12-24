@@ -1,0 +1,14 @@
+# Arkdep configuration for DankOS Edition B (Immutable Atomic Edition)
+# Bootloader entries are managed by /usr/local/bin/dankos-arkdep-limine-sync.
+repo_url="https://github.com/Shard-Works-Studios/DankOS/releases/latest/download"
+repo_default_image="dank-os-nvidia"
+deploy_keep=3
+clean_cache_on_remove=1
+always_healthcheck=1
+remove_tar_after_deployment=1
+update_cpu_microcode=1
+backup_user_accounts=1
+sync_dracut=0
+update_diff_style="list"
+migrate_files=('var/usrlocal' 'var/opt' 'var/srv' 'var/lib/AccountsService' 'var/lib/bluetooth' 'var/lib/NetworkManager' 'var/lib/flatpak' 'etc/localtime' 'etc/locale.gen' 'etc/locale.conf' 'etc/hostname' 'etc/hosts' 'etc/fstab' 'etc/crypttab' 'etc/vconsole.conf' 'etc/dankos/immutable.conf')
+load_extensions=1

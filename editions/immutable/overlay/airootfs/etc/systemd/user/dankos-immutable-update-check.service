@@ -1,0 +1,10 @@
+[Unit]
+Description=DankOS Immutable background update check & desktop notification
+After=graphical-session.target network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dankos-immutable-update --notify
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=90

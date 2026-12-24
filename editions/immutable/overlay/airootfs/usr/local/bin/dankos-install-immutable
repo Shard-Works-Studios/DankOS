@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# dankos-install-immutable — Configures the installed Edition B (Immutable DankOS)
+# target inside the Calamares chroot: creates /arkdep layout, detects GPU stream,
+# captures initial read-only Btrfs baseline deployment, enables the immutable
+# auto-updater timer, and syncs the Spawn charcoal-gray Limine boot menu.
+set -euo pipefail
+
+DRY_RUN=0
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-install-immutable [OPTIONS]
+
+Post-install configurator for DankOS Immutable (called by Calamares).
+
+Options:
+  --dry-run   Print planned immutable setup actions without modifying the system.
+  -h, --help  Show this help message and exit.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "error: unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+detect_gpu_stream() {
+  if command -v lspci >/dev/null 2>&1; then
+    local gpu_info=""
+    gpu_info="$(lspci 2>/dev/null | grep -iE 'vga|3d|display' || true)"
+    if grep -qi 'nvidia' <<< "${gpu_info}"; then
+      echo "dank-os-nvidia"
+      return 0
+    elif grep -qiE 'amd|ati|radeon' <<< "${gpu_info}"; then
+      echo "dank-os-amd"
+      return 0
+    fi
+  fi
+  echo "dank-os-nvidia"
+}
+
+STREAM="$(detect_gpu_stream)"
+
+if [[ "${DRY_RUN}" -eq 1 ]]; then
+  echo "[dry-run] 1. Create /arkdep/{deployments,overlay,shared} layout"
+  echo "[dry-run] 2. Set DANKOS_IMMUTABLE_STREAM=${STREAM} in /etc/dankos/immutable.conf"
+  echo "[dry-run] 3. Capture initial read-only Btrfs baseline snapshot under /arkdep/deployments/dankos-initial/rootfs"
+  echo "[dry-run] 4. Ensure /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer is enabled"
+  echo "[dry-run] 5. Run /usr/local/bin/dankos-arkdep-limine-sync to register Limine entries"
+  exit 0
+fi
+
+# 1. Create Arkdep immutable layout
+install -d -m 0755 /arkdep/deployments /arkdep/overlay/etc /arkdep/shared /etc/dankos
+
+# 2. Record detected GPU stream in /etc/dankos/immutable.conf
+if [[ -f /etc/dankos/immutable.conf ]]; then
+  sed -i "s|^DANKOS_IMMUTABLE_STREAM=.*|DANKOS_IMMUTABLE_STREAM=\"${STREAM}\"|" /etc/dankos/immutable.conf
+else
+  cat > /etc/dankos/immutable.conf <<EOF
+DANKOS_EDITION="immutable"
+DANKOS_IMMUTABLE_STREAM="${STREAM}"
+ARKDEP_DIR="/arkdep"
+ARKDEP_DEPLOYMENTS_DIR="/arkdep/deployments"
+ARKDEP_BOOT_DIR="/boot"
+ARKDEP_KEEP_DEPLOYMENTS="3"
+DANKOS_LIMINE_CONF="/boot/limine.conf"
+DANKOS_IMMUTABLE_REPO_URL="https://github.com/Shard-Works-Studios/DankOS/releases/latest/download"
+EOF
+fi
+
+# 3. Capture initial read-only Btrfs baseline snapshot for instant rollback
+if command -v btrfs >/dev/null 2>&1 && [[ "$(stat -f -c %T / 2>/dev/null || true)" == "btrfs" ]]; then
+  if [[ ! -d /arkdep/deployments/dankos-initial/rootfs ]]; then
+    install -d -m 0755 /arkdep/deployments/dankos-initial
+    btrfs subvolume snapshot -r / /arkdep/deployments/dankos-initial/rootfs || true
+  fi
+fi
+
+# 4. Ensure immutable auto-updater timer is enabled for all users (and mutable timer disabled)
+install -d -m 0755 /etc/systemd/user/timers.target.wants
+rm -f /etc/systemd/user/timers.target.wants/dankos-update-check.timer
+ln -sfn ../dankos-immutable-update-check.timer /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer
+
+# 5. Sync Limine boot entries with Spawn charcoal-gray theme & rollback section
+if [[ -x /usr/local/bin/dankos-arkdep-limine-sync ]]; then
+  /usr/local/bin/dankos-arkdep-limine-sync || true
+fi
+
+echo "DankOS Immutable post-install setup complete (stream: ${STREAM})."

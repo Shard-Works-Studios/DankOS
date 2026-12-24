@@ -1,0 +1,13 @@
+NAME="DankOS Immutable"
+PRETTY_NAME="DankOS Immutable (Atomic)"
+ID=dank-os
+ID_LIKE=arch
+VARIANT="Immutable"
+VARIANT_ID=immutable
+BUILD_ID=atomic
+ANSI_COLOR="38;2;60;200;210"
+LOGO=dankos-logo
+HOME_URL="https://github.com/Shard-Works-Studios/DankOS"
+DOCUMENTATION_URL="https://github.com/Shard-Works-Studios/DankOS"
+BUG_REPORT_URL="https://github.com/Shard-Works-Studios/DankOS/issues"
+VENDOR_NAME="Shard Works Studios"

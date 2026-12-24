@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Immutable Updater
+GenericName=Atomic System Updater
+Comment=Check and apply atomic DankOS Immutable image and Flatpak updates with Limine rollback
+Exec=konsole -e env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-immutable-update
+Icon=dankos-logo
+Terminal=false
+Categories=System;Settings;PackageManager;
+Keywords=update;upgrade;atomic;immutable;arkdep;flatpak;limine;dankos;

@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# dankos-arkdep-limine-sync — Limine post-deploy hook for DankOS Immutable (Edition B).
+# Generates a clean Spawn charcoal-gray /boot/limine.conf with the active atomic
+# deployment at the top and all retained rollback deployments under //Rollback Deployments.
+# Supports both full Arkdep image deployments (boot/arkdep/<id>/vmlinuz) and
+# Calamares-installed Btrfs roots with read-only rollback checkpoints.
+set -euo pipefail
+
+CONF_FILE="${DANKOS_IMMUTABLE_CONF:-/etc/dankos/immutable.conf}"
+if [[ -f "${CONF_FILE}" ]]; then
+  # shellcheck source=/dev/null
+  source "${CONF_FILE}"
+fi
+
+BOOT_DIR="${ARKDEP_BOOT_DIR:-/boot}"
+DEPLOYMENTS_DIR="${ARKDEP_DEPLOYMENTS_DIR:-/arkdep/deployments}"
+LIMINE_CONF="${DANKOS_LIMINE_CONF:-${BOOT_DIR}/limine.conf}"
+LIMINE_WALLPAPER_SRC="/usr/share/dankos/boot/limine-dankos-spawn-1920x1080.png"
+LIMINE_WALLPAPER_DST="${BOOT_DIR}/dankos/limine-dankos-spawn-1920x1080.png"
+ROOT_UUID_OVERRIDE=""
+KERNEL_OVERRIDE=""
+DRY_RUN=0
+STATUS_ONLY=0
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-arkdep-limine-sync [OPTIONS]
+
+Limine post-deploy boot menu sync for DankOS Immutable (Arkdep + Btrfs).
+
+Options:
+  --boot-dir DIR         Override boot partition mount point (default: /boot)
+  --deployments-dir DIR  Override deployments directory (default: /arkdep/deployments)
+  --limine-conf FILE     Override output limine.conf path (default: /boot/limine.conf)
+  --root-uuid UUID       Override root filesystem UUID (useful for testing/chroot)
+  --kernel NAME          Override kernel name (e.g. linux-cachyos, linux)
+  --status               Print detected deployments and active Limine config path
+  --dry-run              Render limine.conf to stdout without writing to disk
+  -h, --help             Show this help message and exit
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --boot-dir)
+      [[ $# -ge 2 ]] || { echo "error: --boot-dir requires an argument" >&2; exit 2; }
+      BOOT_DIR="$2"
+      LIMINE_CONF="${BOOT_DIR}/limine.conf"
+      LIMINE_WALLPAPER_DST="${BOOT_DIR}/dankos/limine-dankos-spawn-1920x1080.png"
+      shift 2
+      ;;
+    --deployments-dir)
+      [[ $# -ge 2 ]] || { echo "error: --deployments-dir requires an argument" >&2; exit 2; }
+      DEPLOYMENTS_DIR="$2"
+      shift 2
+      ;;
+    --limine-conf)
+      [[ $# -ge 2 ]] || { echo "error: --limine-conf requires an argument" >&2; exit 2; }
+      LIMINE_CONF="$2"
+      shift 2
+      ;;
+    --root-uuid)
+      [[ $# -ge 2 ]] || { echo "error: --root-uuid requires an argument" >&2; exit 2; }
+      ROOT_UUID_OVERRIDE="$2"
+      shift 2
+      ;;
+    --kernel)
+      [[ $# -ge 2 ]] || { echo "error: --kernel requires an argument" >&2; exit 2; }
+      KERNEL_OVERRIDE="$2"
+      shift 2
+      ;;
+    --status)
+      STATUS_ONLY=1
+      shift
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "error: unknown option: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+resolve_root_uuid() {
+  if [[ -n "${ROOT_UUID_OVERRIDE}" ]]; then
+    printf '%s\n' "${ROOT_UUID_OVERRIDE}"
+    return 0
+  fi
+  local root_dev="" uuid=""
+  if command -v findmnt >/dev/null 2>&1; then
+    root_dev="$(findmnt -n -o SOURCE / 2>/dev/null | sed 's/\[.*\]//' || true)"
+  fi
+  if [[ -n "${root_dev}" ]] && command -v blkid >/dev/null 2>&1; then
+    uuid="$(blkid -s UUID -o value "${root_dev}" 2>/dev/null || true)"
+  fi
+  if [[ -n "${uuid}" ]]; then
+    printf '%s\n' "${uuid}"
+  elif [[ "${DRY_RUN}" -eq 1 || "${STATUS_ONLY}" -eq 1 ]]; then
+    printf '%s\n' "00000000-0000-0000-0000-000000000000"
+  else
+    echo "error: unable to resolve root filesystem UUID" >&2
+    exit 1
+  fi
+}
+
+resolve_kernel() {
+  if [[ -n "${KERNEL_OVERRIDE}" ]]; then
+    printf '%s\n' "${KERNEL_OVERRIDE}"
+    return 0
+  fi
+  local candidate=""
+  for candidate in linux-cachyos-deckify linux-cachyos linux; do
+    if [[ -f "${BOOT_DIR}/vmlinuz-${candidate}" ]] || compgen -G "/usr/lib/modules/*-${candidate}/vmlinuz" >/dev/null; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+  if [[ "${DRY_RUN}" -eq 1 || "${STATUS_ONLY}" -eq 1 ]]; then
+    printf '%s\n' "linux"
+    return 0
+  fi
+  echo "error: no supported kernel found in ${BOOT_DIR} or /usr/lib/modules" >&2
+  exit 1
+}
+
+resolve_subvol_path() {
+  local dep="$1"
+  local full_path="${DEPLOYMENTS_DIR}/${dep}/rootfs"
+  if command -v btrfs >/dev/null 2>&1 && [[ -d "${full_path}" ]]; then
+    local rel=""
+    rel="$(btrfs subvolume show "${full_path}" 2>/dev/null | awk -F': ' '/^[[:space:]]*Name:/{next} /^[[:space:]]*Subvolume ID:/{next} NR==1{print $1}' || true)"
+    if [[ -n "${rel}" && "${rel}" != "/" ]]; then
+      printf '/%s\n' "${rel#/}"
+      return 0
+    fi
+  fi
+  if [[ -f "${BOOT_DIR}/arkdep/${dep}/vmlinuz" ]]; then
+    printf '/arkdep/deployments/%s/rootfs\n' "${dep}"
+  else
+    printf '/@/arkdep/deployments/%s/rootfs\n' "${dep}"
+  fi
+}
+
+discover_deployments() {
+  if [[ ! -d "${DEPLOYMENTS_DIR}" ]]; then
+    return 0
+  fi
+  # List direct subdirectories sorted newest-first by mtime.
+  find "${DEPLOYMENTS_DIR}" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' 2>/dev/null     | sort -rn     | awk '{ print $2 }'
+}
+
+if [[ "${STATUS_ONLY}" -eq 1 ]]; then
+  echo "DankOS Immutable Limine Sync Status"
+  echo "  Boot directory     : ${BOOT_DIR}"
+  echo "  Limine config      : ${LIMINE_CONF} ($( [[ -f "${LIMINE_CONF}" ]] && echo present || echo missing ))"
+  echo "  Deployments dir    : ${DEPLOYMENTS_DIR}"
+  mapfile -t deps < <(discover_deployments)
+  echo "  Deployments found  : ${#deps[@]}"
+  for dep in "${deps[@]}"; do
+    echo "    - ${dep}"
+  done
+  exit 0
+fi
+
+ROOT_UUID="$(resolve_root_uuid)"
+KERNEL_NAME="$(resolve_kernel)"
+mapfile -t DEPLOYMENTS < <(discover_deployments)
+
+WALLPAPER_BLOCK=""
+if [[ -f "${LIMINE_WALLPAPER_DST}" ]] || [[ -f "${LIMINE_WALLPAPER_SRC}" ]]; then
+  WALLPAPER_BLOCK="wallpaper: boot():/dankos/limine-dankos-spawn-1920x1080.png
+wallpaper_style: stretched"
+fi
+
+EAC_LOADER="${BOOT_DIR}/EFI/dankos-eac/systemd-bootx64.efi"
+EAC_ENTRY_BLOCK=""
+if [[ -f "${EAC_LOADER}" && -f "${BOOT_DIR}/loader/entries/dankos-eac.conf" ]]    && command -v efibootmgr >/dev/null 2>&1    && efibootmgr 2>/dev/null | grep -q 'DankOS EAC'; then
+  EAC_ENTRY_BLOCK="
+/DankOS Immutable (EAC Anti-Cheat Mode)
+    comment: For Fortnite and other EAC v2 games. Restarts once, then boots the locked-down EAC kernel.
+    protocol: efi_boot_entry
+    entry: DankOS EAC
+"
+fi
+
+render_limine_conf() {
+  cat <<EOF
+timeout: 5
+graphics: yes
+# ---- DankOS Immutable Spawn charcoal-gray Limine theme ----
+# Generated by dankos-arkdep-limine-sync. Do not edit by hand.
+interface_branding: DankOS Immutable — Shard Works Studios
+interface_branding_colour: 6
+term_background: 070708
+term_foreground: fafafa
+term_palette: 070708;ef4444;34d399;fcd34d;719def;1e8c96;3cc8d2;9ca3af
+term_palette_bright: 202021;f87171;6ee7b7;fde68a;93b8f5;3cc8d2;7fe3ea;fafafa
+backdrop: 070708
+${WALLPAPER_BLOCK}
+
+EOF
+
+  local rollback_start=0
+  if [[ "${#DEPLOYMENTS[@]}" -gt 0 && -f "${BOOT_DIR}/arkdep/${DEPLOYMENTS[0]}/vmlinuz" ]]; then
+    # Full Arkdep atomic image deployment with its own kernel + initramfs
+    local active="${DEPLOYMENTS[0]}"
+    local active_subvol=""
+    active_subvol="$(resolve_subvol_path "${active}")"
+    rollback_start=1
+    cat <<EOF
+/DankOS Immutable (${active})
+    comment: Active Arkdep atomic deployment (read-only Btrfs root)
+    protocol: linux
+    kernel_path: boot():/arkdep/${active}/vmlinuz
+    cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=${active_subvol} ro quiet splash
+    module_path: boot():/arkdep/${active}/initramfs.img
+EOF
+  else
+    # Calamares-installed Btrfs root with read-only rollback snapshots under //Rollback Deployments
+    cat <<EOF
+/DankOS Immutable
+    comment: Primary DankOS Immutable system
+    protocol: linux
+    kernel_path: boot():/vmlinuz-${KERNEL_NAME}
+    cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=/@ rw quiet splash
+    module_path: boot():/initramfs-${KERNEL_NAME}.img
+EOF
+  fi
+
+  if [[ -n "${EAC_ENTRY_BLOCK}" ]]; then
+    printf '%s\n' "${EAC_ENTRY_BLOCK}"
+  fi
+
+  echo ""
+  echo "//Rollback Deployments"
+  if [[ "${#DEPLOYMENTS[@]}" -gt "${rollback_start}" ]]; then
+    local i=0 dep="" dep_kernel="" dep_initrd="" dep_subvol=""
+    for (( i = rollback_start; i < ${#DEPLOYMENTS[@]}; i++ )); do
+      dep="${DEPLOYMENTS[i]}"
+      dep_subvol="$(resolve_subvol_path "${dep}")"
+      dep_kernel="boot():/vmlinuz-${KERNEL_NAME}"
+      dep_initrd="boot():/initramfs-${KERNEL_NAME}.img"
+      if [[ -f "${BOOT_DIR}/arkdep/${dep}/vmlinuz" ]]; then
+        dep_kernel="boot():/arkdep/${dep}/vmlinuz"
+        dep_initrd="boot():/arkdep/${dep}/initramfs.img"
+      fi
+      cat <<EOF
+    /Rollback: ${dep}
+        comment: Retained immutable deployment (read-only Btrfs snapshot)
+        protocol: linux
+        kernel_path: ${dep_kernel}
+        cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=${dep_subvol} ro quiet splash
+        module_path: ${dep_initrd}
+EOF
+    done
+  fi
+}
+
+if [[ "${DRY_RUN}" -eq 1 ]]; then
+  render_limine_conf
+  exit 0
+fi
+
+if [[ -f "${LIMINE_WALLPAPER_SRC}" && ! -f "${LIMINE_WALLPAPER_DST}" ]]; then
+  install -Dm644 "${LIMINE_WALLPAPER_SRC}" "${LIMINE_WALLPAPER_DST}"
+fi
+
+mkdir -p "$(dirname "${LIMINE_CONF}")"
+TMP_CONF="$(mktemp "${LIMINE_CONF}.tmp.XXXXXX")"
+trap 'rm -f "${TMP_CONF}"' EXIT
+render_limine_conf > "${TMP_CONF}"
+chmod 0644 "${TMP_CONF}"
+mv -f "${TMP_CONF}" "${LIMINE_CONF}"
+trap - EXIT
+
+echo "Synced Limine boot entries at ${LIMINE_CONF} (${#DEPLOYMENTS[@]} deployment(s))."
