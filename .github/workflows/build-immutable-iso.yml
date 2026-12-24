@@ -43,7 +43,7 @@ jobs:
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/build" \
             -w /build \
-            -e "BUILD_PACKAGES=dankos-welcome,dankos-package-installer,brave-bin,calamares,heroic-games-launcher-bin,protonplus,mbpfan,openbattlenet" \
+            -e "BUILD_PACKAGES=dankos-welcome,dankos-package-installer,brave-bin,calamares,heroic-games-launcher-bin,protonplus,mbpfan,umu-launcher-git,openbattlenet" \
             archlinux:latest \
             bash -euo pipefail -c './scripts/build-dankos-repo.sh'
 

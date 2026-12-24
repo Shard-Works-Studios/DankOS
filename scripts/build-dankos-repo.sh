@@ -30,6 +30,7 @@ DEFAULT_PACKAGES=(
   heroic-games-launcher-bin
   protonplus
   mbpfan
+  umu-launcher-git
   openbattlenet
   gamescope-session-git
   gamescope-session-steam-git
@@ -45,6 +46,7 @@ else
 fi
 
 setup_builder() {
+  sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /etc/pacman.conf
   pacman -Syu --noconfirm --needed base-devel git sudo rust cargo
   if ! id -u "${BUILDER_USER}" >/dev/null 2>&1; then
     useradd -m -G wheel -s /bin/bash "${BUILDER_USER}"
@@ -103,7 +105,7 @@ build_aur_package() {
   copy_built_packages "${stage}"
 
   case "${pkg}" in
-    gamescope-session-git|holo-plymouth-themes)
+    gamescope-session-git|holo-plymouth-themes|umu-launcher-git)
       install_built_dep "${stage}"
       ;;
   esac
