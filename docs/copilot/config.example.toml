@@ -1,0 +1,32 @@
+# DankOS Copilot configuration
+# Copy to ~/.config/dankos/copilot.toml
+
+# How long Super must be held alone before push-to-talk starts (milliseconds).
+# Shorter = faster talk, but slow taps may count as holds.
+hold_ms = 400
+
+# Safety cap for one voice clip (seconds).
+max_record_secs = 30
+
+# Which bot answers hold-Super: "lan", "cloud", or "local".
+backend = "lan"
+
+# 1) LAN / self-hosted DankBot (e.g. Matt's RTX 2080 Ti laptop). 0% GPU/VRAM on the gaming PC.
+[lan]
+url = "http://dankbot.local:8765"          # or a Tailscale IP like http://100.x.y.z:8765
+token_file = "~/.config/dankos/copilot.token"
+
+# 2) Cloud bot with the same DankBot protocol (a DankBot server in the cloud or a webhook bridge).
+#    https:// URLs use the system curl. 0% local GPU hit.
+[cloud]
+url = ""
+token_file = "~/.config/dankos/copilot.token"
+
+# 3) Optional on-device local DankBot server. Unloads models when idle (server side keep_alive).
+[local]
+url = "http://127.0.0.1:8765"
+pause_when_busy = true
+
+# Apps that count as "busy" for the local backend auto-pause.
+[gaming]
+busy_processes = ["gamescope", "steam", "blender", "obs"]

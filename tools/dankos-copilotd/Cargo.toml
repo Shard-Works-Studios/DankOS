@@ -1,0 +1,22 @@
+[package]
+name = "dankos-copilotd"
+version = "0.1.0"
+edition = "2021"
+description = "DankOS Copilot: tiny hold-Super push-to-talk daemon for KDE Plasma 6 Wayland."
+license = "MIT"
+
+[dependencies]
+# Read-only evdev access + one virtual uinput keyboard. No async runtime (blocking I/O keeps RSS small).
+evdev = "0.13"
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+# HTTPS (cloud bots) goes through the system `curl` binary, so no TLS stack is linked in.
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

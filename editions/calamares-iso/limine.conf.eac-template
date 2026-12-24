@@ -1,0 +1,34 @@
+# /boot/limine.conf — DankOS dual-entry layout (SAMPLE TEMPLATE)
+#
+# Entry 1 is the normal, flexible DankOS boot (full dev/tinkering freedom).
+# Entry 2 is "DankOS (EAC Anti-Cheat Mode)". It does NOT boot the kernel with
+# Limine's own "linux" protocol. CachyOS documents that booting an EAC kernel
+# through Limine does not pass Easy Anti-Cheat Linux v2 checks, because Limine
+# verifies kernels with its own hashes instead of the firmware's Secure Boot
+# signature check. Instead, entry 2 uses Limine's "efi_boot_entry" protocol:
+# Limine sets the UEFI BootNext variable to the firmware entry "DankOS EAC"
+# and warm-reboots, so the firmware itself starts the trusted, signed
+# systemd-boot, which then boots the trusted, signed EAC kernel.
+#
+# STATUS: blueprint only. The EAC entry is only written by the installer when
+# the trusted EAC files exist (see dankos-install-limine patch). DankOS does
+# not have a key on Epic's well-known list yet, so this cannot pass EAC today.
+
+timeout: 5
+graphics: yes
+interface_branding: DankOS
+wallpaper_style: stretched
+
+/DankOS
+    comment: Normal boot. Full freedom for development and tinkering.
+    protocol: linux
+    kernel_path: boot():/vmlinuz-linux
+    cmdline: root=UUID={{ROOT_UUID}} rootflags=subvol=/@ rw quiet splash
+    module_path: boot():/initramfs-linux.img
+
+/DankOS (EAC Anti-Cheat Mode)
+    comment: For Fortnite and other EAC v2 games. Restarts once, then boots the locked-down EAC kernel.
+    protocol: efi_boot_entry
+    entry: DankOS EAC
+
+//Snapshots

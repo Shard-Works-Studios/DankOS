@@ -11,6 +11,15 @@ Window to Desktop 1=Meta+Shift+1,none,Window to Desktop 1
 Window to Desktop 2=Meta+Shift+2,none,Window to Desktop 2
 Window to Desktop 3=Meta+Shift+3,none,Window to Desktop 3
 Window to Desktop 4=Meta+Shift+4,none,Window to Desktop 4
+# KDE Plasma 6 Custom Tile Editor (default is already Meta+T; pinned explicitly)
+Edit Tiles=Meta+T,Meta+T,Toggle Tiles Editor
+# Krohnkite defaults that would collide with DankOS shortcuts — left unbound.
+# (Only active while Krohnkite is enabled.)
+KrohnkiteTileLayout=none,Meta+T,Krohnkite: Select Layout - Tile
+KrohnkiteSetMaster=none,Meta+Return,Krohnkite: Set master
+KrohnkiteToggleFloat=none,Meta+F,Krohnkite: Toggle Float
+KrohnkiteMonocleLayout=none,Meta+M,Krohnkite: Select Layout - Monocle
+KrohnkiteDecrease=none,Meta+D,Krohnkite: Decrease
 
 [org.kde.krunner.desktop]
 _launch=Meta+Space\tAlt+Space,Alt+Space\tAlt+F2\tSearch,KRunner

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs Limine bootloader, generates /boot/limine.conf, and initializes
 # Snapper Btrfs snapshots on the installed DankOS system.
+# Adds "DankOS (EAC Anti-Cheat Mode)" only when the trusted EAC boot files exist.
 set -euo pipefail
 
 EFI_MOUNT="/boot"
@@ -21,9 +22,37 @@ if [[ -z "${ROOT_UUID}" ]]; then
   exit 1
 fi
 
-KERNEL_NAME="linux"
-if [[ -f "/boot/vmlinuz-linux-cachyos" ]]; then
-  KERNEL_NAME="linux-cachyos"
+# Pick the first installed kernel from the DankOS preference list, checking
+# both /boot and /usr/lib/modules (kernel packages install the image to
+# /usr/lib/modules/<ver>/vmlinuz; it is copied to /boot by install hooks).
+KERNEL_NAME=""
+for candidate in linux-cachyos linux; do
+  if [[ -f "/boot/vmlinuz-${candidate}" ]] || compgen -G "/usr/lib/modules/*-${candidate}/vmlinuz" >/dev/null; then
+    KERNEL_NAME="${candidate}"
+    break
+  fi
+done
+if [[ -z "${KERNEL_NAME}" ]]; then
+  echo "error: no supported kernel found (looked for linux-cachyos, linux)" >&2
+  exit 1
+fi
+
+# Optional EAC Anti-Cheat Mode entry. Added ONLY when the trusted EAC boot
+# files and the "DankOS EAC" firmware entry exist, so a normal install never
+# shows a broken entry. It hands off to the trusted signed systemd-boot via
+# Limine's efi_boot_entry protocol (sets BootNext + warm reboot) instead of
+# booting the kernel through Limine, which does not pass EAC v2 checks.
+EAC_LOADER="/boot/EFI/dankos-eac/systemd-bootx64.efi"
+EAC_ENTRY_BLOCK=""
+if [[ -f "${EAC_LOADER}" && -f "/boot/loader/entries/dankos-eac.conf" ]] \
+   && command -v efibootmgr >/dev/null 2>&1 \
+   && efibootmgr 2>/dev/null | grep -q 'DankOS EAC'; then
+  EAC_ENTRY_BLOCK="
+/DankOS (EAC Anti-Cheat Mode)
+    comment: For Fortnite and other EAC v2 games. Restarts once, then boots the locked-down EAC kernel.
+    protocol: efi_boot_entry
+    entry: DankOS EAC
+"
 fi
 
 # Install Limine UEFI binary
@@ -51,7 +80,7 @@ wallpaper_style: stretched
     kernel_path: boot():/vmlinuz-${KERNEL_NAME}
     cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=/@ rw quiet splash
     module_path: boot():/initramfs-${KERNEL_NAME}.img
-
+${EAC_ENTRY_BLOCK}
 //Snapshots
 EOF
 

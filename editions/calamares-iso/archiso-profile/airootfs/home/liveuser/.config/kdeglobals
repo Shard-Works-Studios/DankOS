@@ -1,0 +1,10 @@
+[General]
+AccentColor=255,71,162
+BrowserApplication=brave-browser.desktop
+ColorScheme=DankOSSpawn
+font=Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[KDE]
+LookAndFeelPackage=org.dankos.desktop
+SingleClick=false

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# DankOS — toggle Krohnkite auto-tiling on/off (bound to Super+Shift+T).
+# Krohnkite has no built-in enable/disable shortcut; its upstream README toggles
+# the kwinrc key [Plugins] krohnkiteEnabled and asks KWin to reconfigure.
+set -euo pipefail
+
+current="$(kreadconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled --default false)"
+if [[ "$current" == "true" ]]; then
+  next=false
+  state="off"
+else
+  next=true
+  state="on"
+fi
+
+kwriteconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled "$next"
+qdbus6 org.kde.KWin /KWin reconfigure
+
+if command -v notify-send >/dev/null 2>&1; then
+  notify-send --app-name=DankOS "Krohnkite auto-tiling $state" || true
+fi

@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Rust (Core + GUI), Manifests & Shell Checks
+    name: Rust (Welcome Picker + Copilot Daemon), Manifests & Shell Checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,14 +22,15 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Cache Cargo registry & target
+      - name: Cache Cargo registry & targets
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             tools/welcome-picker/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock') }}
+            tools/dankos-copilotd/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -44,8 +45,27 @@ jobs:
           cargo run --no-default-features -- validate ../../distro.toml ../../packages/optional-tools.toml
           cargo run --no-default-features -- apply --dry-run ../../packages/optional-tools.toml steam godot spawn ollama
 
+      - name: Run dankos-copilotd format, lint & tests
+        working-directory: tools/dankos-copilotd
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
       - name: Verify ISO package manifest sync
         run: ./scripts/sync-iso-packages.sh --check
+
+      - name: Verify Calamares branding assets exist
+        run: |
+          BRAND_DIR="editions/calamares-iso/archiso-profile/airootfs/etc/calamares/branding/dank-os"
+          for key in productLogo productIcon productWelcome; do
+            file=$(awk -v k="$key:" '$1 == k { gsub(/"/, "", $2); print $2 }' "$BRAND_DIR/branding.desc")
+            if [[ -z "$file" || ! -f "$BRAND_DIR/$file" ]]; then
+              echo "error: Calamares branding.desc $key ('$file') is missing in $BRAND_DIR" >&2
+              exit 1
+            fi
+          done
+          echo "OK: Calamares branding assets verified."
 
       - name: Verify shell script syntax, PKGBUILD syntax & shellcheck
         run: |
@@ -56,9 +76,11 @@ jobs:
             packaging/kernels/build-kernels.sh
             editions/calamares-iso/archiso-profile/profiledef.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
-            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
-            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-eac-check
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
           )
           bash -n "${SCRIPTS[@]}"
           bash -n packaging/dankos-welcome/PKGBUILD packaging/chwd/PKGBUILD

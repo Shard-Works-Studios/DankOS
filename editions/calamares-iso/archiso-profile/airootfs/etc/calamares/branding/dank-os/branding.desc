@@ -1,5 +1,5 @@
 # DankOS Edition A — Calamares branding (referenced by settings.conf "branding: dank-os").
-# Calamares refuses to start if this descriptor is missing.
+# Calamares 3.4+ requires the images section and refuses to start if it is missing.
 ---
 componentName: dank-os
 
@@ -27,11 +27,16 @@ strings:
   releaseNotesUrl: https://github.com/Shard-Works-Studios/DankOS
   donateUrl: https://github.com/Shard-Works-Studios/DankOS
 
+images:
+  productLogo: "logo.png"
+  productIcon: "icon.png"
+  productWelcome: "welcome.png"
+
 style:
-  SidebarBackground: "#181C26"
-  SidebarText: "#E8ECF5"
-  SidebarTextCurrent: "#0F1117"
-  SidebarBackgroundCurrent: "#7C5CFF"
+  SidebarBackground: "#070708"
+  SidebarText: "#F4EDE1"
+  SidebarTextCurrent: "#070708"
+  SidebarBackgroundCurrent: "#FF47A2"
 
 slideshow: "show.qml"
 slideshowAPI: 2

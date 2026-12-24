@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Shard Works Studios"
+            }
+        ],
+        "Id": "DankOSStarlitRidge",
+        "License": "CC-BY-SA-4.0",
+        "Name": "DankOS Starlit Ridge"
+    }
+}

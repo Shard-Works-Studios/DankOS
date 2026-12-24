@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Shard Works Studios"
+            }
+        ],
+        "Id": "ShardscapeStarfallPortalGate",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Shardscape: Starfall Portal Gate"
+    }
+}

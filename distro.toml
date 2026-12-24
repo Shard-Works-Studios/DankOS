@@ -12,10 +12,10 @@ default_browser = "brave"
 homepage = "https://github.com/Shard-Works-Studios/DankOS"
 
 [branding]
-accent_hex = "#7C5CFF"
-background_hex = "#0F1117"
-surface_hex = "#181C26"
-text_hex = "#E8ECF5"
+accent_hex = "#FF47A2"
+background_hex = "#070708"
+surface_hex = "#111114"
+text_hex = "#F4EDE1"
 
 [editions]
 calamares_bootloader = "limine"

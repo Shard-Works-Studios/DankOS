@@ -12,33 +12,72 @@ on:
           - desktop
           - deckify
           - both
+      processor_opt:
+        description: "CPU level (generic_v3 runs on the RTX 3060 desktop and Steam Deck)"
+        required: true
+        default: "generic_v3"
+        type: choice
+        options:
+          - generic_v3
+          - generic_v2
+          - generic_v1
+      lto:
+        description: "Clang LTO mode (none is fastest and uses the least disk/RAM)"
+        required: true
+        default: "none"
+        type: choice
+        options:
+          - none
+          - thin
 
 permissions:
   contents: read
 
 jobs:
   build-kernels:
-    name: Compile Unofficial Community Gaming Kernel(s)
+    name: Compile unofficial community kernel (${{ matrix.kernel }})
     runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        kernel: ${{ inputs.target == 'both' && fromJSON('["desktop","deckify"]') || fromJSON(format('["{0}"]', inputs.target)) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Free runner disk space
         run: |
+          # Public-repo ubuntu-latest runner: 4 vCPU, 16 GB RAM, 14 GB SSD.
+          # Kernel builds need well over 14 GB, so remove unused preinstalled toolchains.
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h
+          sudo rm -rf /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /opt/microsoft /opt/google
+          sudo rm -rf /usr/local/share/boost /opt/pipx /usr/share/miniconda
+          sudo apt-get clean
+          docker system prune -af || true
+          df -h /
 
-      - name: Compile kernel(s) inside archlinux:latest
+      - name: Compile kernel inside archlinux:latest
         env:
-          KERNEL_TARGET: ${{ inputs.target }}
+          KERNEL_TARGET: ${{ matrix.kernel }}
+          PROCESSOR_OPT: ${{ inputs.processor_opt }}
+          LTO_MODE: ${{ inputs.lto }}
         run: |
-          docker run --rm             -v "${GITHUB_WORKSPACE}:/build"             -w /build             archlinux:latest             bash -euo pipefail -c "./packaging/kernels/build-kernels.sh --target '${KERNEL_TARGET}'"
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/build" \
+            -w /build \
+            -e PROCESSOR_OPT -e LTO_MODE \
+            archlinux:latest \
+            bash -euo pipefail -c "./packaging/kernels/build-kernels.sh --target '${KERNEL_TARGET}'"
+
+      - name: Show disk usage after build
+        if: always()
+        run: df -h / && du -sh out/dankos-kernels 2>/dev/null || true
 
       - name: Upload dankos-kernels workflow artifact (no public release)
         uses: actions/upload-artifact@v4
         with:
-          name: dankos-kernels-${{ inputs.target }}
+          name: dankos-kernels-${{ matrix.kernel }}
           path: out/dankos-kernels/
           retention-days: 7
           if-no-files-found: error

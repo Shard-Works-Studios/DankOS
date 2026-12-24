@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# dankos-eac-check — beginner-friendly readiness check for Epic's
+# Easy Anti-Cheat Linux v2 (used by the Fortnite Linux Beta since Dec 2, 2026).
+#
+# Checks the 8 requirements Epic lists at
+# https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2
+# plus 2 practical extras (every loaded module signed, kexec not possible).
+#
+# Read-only: this script never changes anything on the system.
+# Some checks need root to read firmware variables / the TPM log; run with sudo
+# for the full picture.
+#
+# Exit code: 0 = every check passed, 1 = at least one failed, 2 = usage error.
+set -uo pipefail
+
+EAC_CMDLINE_REQUIRED=(lockdown=integrity iommu.passthrough=0 module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1)
+
+# Epic's "well-known" Secure Boot key list as published on Oct 14, 2026.
+# Epic said the list will grow; CachyOS and Omarchy were reported as tested on
+# Dec 2, 2026, so their keys were presumably added later. Match by substring.
+WELL_KNOWN_DEFAULT="Canonical|Fedora|Universal Blue|Debian|openSUSE|SUSE Linux Enterprise|Rocky|Microsoft|AlmaLinux|CachyOS|Omarchy"
+WELL_KNOWN="${DANKOS_EAC_WELL_KNOWN_KEYS:-$WELL_KNOWN_DEFAULT}"
+
+# Test hooks (used only by the staged self-test; leave unset on real systems)
+PROC_CMDLINE="${DANKOS_EAC_PROC_CMDLINE:-/proc/cmdline}"
+LSM_FILE="${DANKOS_EAC_LSM_FILE:-/sys/kernel/security/lsm}"
+LOCKDOWN_FILE="${DANKOS_EAC_LOCKDOWN_FILE:-/sys/kernel/security/lockdown}"
+KEXEC_FILE="${DANKOS_EAC_KEXEC_FILE:-/proc/sys/kernel/kexec_load_disabled}"
+MODULES_FILE="${DANKOS_EAC_MODULES_FILE:-/proc/modules}"
+SIG_ENFORCE_FILE="${DANKOS_EAC_SIG_ENFORCE_FILE:-/sys/module/module/parameters/sig_enforce}"
+EFI_DIR="${DANKOS_EAC_EFI_DIR:-/sys/firmware/efi}"
+TPM_DIR="${DANKOS_EAC_TPM_DIR:-/sys/class/tpm}"
+IOMMU_DIR="${DANKOS_EAC_IOMMU_DIR:-/sys/kernel/iommu_groups}"
+
+PASS=0; FAIL=0; WARN=0
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  G=$'\e[32m'; R=$'\e[31m'; Y=$'\e[33m'; B=$'\e[1m'; N=$'\e[0m'
+else
+  G=""; R=""; Y=""; B=""; N=""
+fi
+
+pass() { PASS=$((PASS+1)); printf '%s[PASS]%s %s\n' "$G" "$N" "$1"; }
+fail() { FAIL=$((FAIL+1)); printf '%s[FAIL]%s %s\n' "$R" "$N" "$1"; [[ -n "${2:-}" ]] && printf '       Fix: %s\n' "$2"; }
+warn() { WARN=$((WARN+1)); printf '%s[WARN]%s %s\n' "$Y" "$N" "$1"; [[ -n "${2:-}" ]] && printf '       Note: %s\n' "$2"; }
+info() { printf '       %s\n' "$1"; }
+have_cmdline_opt() { tr ' ' '\n' < "$PROC_CMDLINE" | grep -qxF "$1"; }
+is_root() { [[ "$(id -u)" -eq 0 ]]; }
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+elif [[ $# -gt 0 ]]; then
+  echo "Unknown option: $1 (try --help)" >&2
+  exit 2
+fi
+
+printf '%sDankOS EAC Anti-Cheat Mode check%s\n' "$B" "$N"
+printf 'Running kernel: %s\n' "$(uname -r)"
+is_root || printf '%sTip:%s run "sudo dankos-eac-check" so every check can read the firmware and TPM info.\n' "$Y" "$N"
+echo
+
+# 1. Signed kernel -----------------------------------------------------------
+kern_signer=""
+if command -v sbverify >/dev/null 2>&1; then
+  for k in "/usr/lib/modules/$(uname -r)/vmlinuz" "/boot/vmlinuz-$(uname -r | sed 's/^[0-9.]*-//')" "/boot/vmlinuz-linux"; do
+    if [[ -r "$k" ]]; then
+      kern_signer="$(sbverify --list "$k" 2>/dev/null | grep -i 'signature' | head -n1)"
+      [[ -n "$kern_signer" ]] && break
+    fi
+  done
+fi
+if [[ -n "$kern_signer" ]]; then
+  if grep -qiE "$WELL_KNOWN" <<<"$kern_signer"; then
+    pass "1. Signed kernel: the running kernel image carries a signature from a key on Epic's well-known list ($kern_signer)"
+  else
+    fail "1. Signed kernel: the kernel is signed, but not by a key on Epic's well-known list ($kern_signer)" \
+         "Your own sbctl/MOK keys do not count. The EAC kernel must be signed by a distro key Epic trusts."
+  fi
+else
+  fail "1. Signed kernel: no Secure Boot signature found on the running kernel image" \
+       "Boot the EAC entry, which uses a kernel signed by a key Epic trusts. (Install sbsigntools for this check.)"
+fi
+
+# 1b. Signed kernel modules --------------------------------------------------
+unsigned=0; total=0
+if [[ -r "$MODULES_FILE" ]]; then
+  while read -r mod _; do
+    [[ -z "$mod" ]] && continue
+    total=$((total+1))
+    f="$(modinfo -n "$mod" 2>/dev/null || true)"
+    if [[ -n "$f" && -r "$f" ]]; then
+      case "$f" in
+        *.zst) sig="$(zstd -dc "$f" 2>/dev/null | tail -c 64 | grep -c 'Module signature appended' || true)" ;;
+        *.xz)  sig="$(xz -dc "$f" 2>/dev/null | tail -c 64 | grep -c 'Module signature appended' || true)" ;;
+        *)     sig="$(tail -c 64 "$f" | grep -c 'Module signature appended' || true)" ;;
+      esac
+      [[ "$sig" == "0" ]] && unsigned=$((unsigned+1))
+    fi
+  done < "$MODULES_FILE"
+fi
+sig_enforce="$(cat "$SIG_ENFORCE_FILE" 2>/dev/null || echo '?')"
+if [[ "$sig_enforce" == "Y" && "$unsigned" -eq 0 ]]; then
+  pass "1b. Signed modules: signature enforcement is on and all $total loaded modules are signed"
+elif [[ "$unsigned" -gt 0 ]]; then
+  fail "1b. Signed modules: $unsigned of $total loaded modules are unsigned (DKMS modules such as self-built NVIDIA drivers)" \
+       "In EAC Mode only modules signed at kernel build time load. Use the signed module packages built with the EAC kernel."
+else
+  fail "1b. Signed modules: the kernel is not forcing signed modules (sig_enforce=$sig_enforce)" \
+       "Boot the EAC entry (module.sig_enforce=1) with the EAC kernel."
+fi
+
+# 2. TPM 2.0 -----------------------------------------------------------------
+tpm_ok=0
+for t in "$TPM_DIR"/tpm*; do
+  [[ -e "$t" ]] || continue
+  ver="$(cat "$t/tpm_version_major" 2>/dev/null || echo '')"
+  [[ "$ver" == "2" ]] && tpm_ok=1
+done
+if [[ "$tpm_ok" -eq 1 ]]; then
+  pass "2. TPM 2.0: found and active"
+else
+  fail "2. TPM 2.0: no TPM 2.0 detected" "Turn on TPM in the firmware settings (AMD fTPM or Intel PTT)."
+fi
+
+# 3. Secure Boot -------------------------------------------------------------
+if [[ -d "$EFI_DIR/efivars" ]]; then
+  sb="$(od -An -t u1 "$EFI_DIR"/efivars/SecureBoot-* 2>/dev/null | awk '{print $NF}')"
+  setup="$(od -An -t u1 "$EFI_DIR"/efivars/SetupMode-* 2>/dev/null | awk '{print $NF}')"
+  if [[ "$sb" == "1" && "$setup" != "1" ]]; then
+    pass "3. Secure Boot: enabled"
+  else
+    fail "3. Secure Boot: not enabled (SecureBoot=${sb:-unknown})" "Enable Secure Boot in the firmware settings after the EAC keys are enrolled."
+  fi
+else
+  fail "3. Secure Boot: this system did not boot in UEFI mode" "EAC v2 needs UEFI + Secure Boot."
+fi
+
+# 4. Measured boot -----------------------------------------------------------
+if [[ -r "$EFI_DIR/tpm_eventlog" || -r /sys/kernel/security/tpm0/binary_bios_measurements ]]; then
+  pass "4. Measured boot: the TPM boot event log is present"
+else
+  fail "4. Measured boot: no TPM event log found" "Needs a TPM 2.0 and a boot path that measures what it loads."
+fi
+
+# 5. IOMMU -------------------------------------------------------------------
+groups=0
+[[ -d "$IOMMU_DIR" ]] && groups="$(find "$IOMMU_DIR" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)"
+pt="off"
+grep -qs 'iommu: Default domain type: Passthrough' /var/log/dmesg 2>/dev/null && pt="on"
+if command -v journalctl >/dev/null 2>&1 && journalctl -k -b --no-pager 2>/dev/null | grep -q 'Default domain type: Passthrough (set via kernel command line)'; then
+  pt="on"
+fi
+if [[ "$groups" -gt 0 && "$pt" == "off" ]] && ! have_cmdline_opt "iommu=pt"; then
+  pass "5. IOMMU: enabled ($groups IOMMU groups) and passthrough is off"
+else
+  fail "5. IOMMU: not fully enabled (groups=$groups, passthrough=$pt)" \
+       "Turn on IOMMU / AMD-Vi / VT-d in the firmware settings and boot the EAC entry (iommu.passthrough=0)."
+fi
+
+# 6. Lockdown integrity ------------------------------------------------------
+lockdown="$(cat "$LOCKDOWN_FILE" 2>/dev/null || echo '')"
+if grep -q '\[integrity\]' <<<"$lockdown"; then
+  pass "6. Kernel lockdown: integrity mode is active"
+else
+  fail "6. Kernel lockdown: integrity mode is not active (${lockdown:-lockdown not available})" \
+       "Boot the EAC entry, which adds lockdown=integrity."
+fi
+
+# 7. Kexec disabled ----------------------------------------------------------
+kexec="$(cat "$KEXEC_FILE" 2>/dev/null || echo '?')"
+if [[ "$kexec" == "1" ]]; then
+  pass "7. Kexec: disabled"
+else
+  fail "7. Kexec: still allowed (kexec_load_disabled=$kexec)" "Boot the EAC entry, which adds sysctl.kernel.kexec_load_disabled=1."
+fi
+
+# 8. BPF LSM -----------------------------------------------------------------
+lsms="$(cat "$LSM_FILE" 2>/dev/null || echo '')"
+if [[ ",$lsms," == *",bpf,"* ]]; then
+  pass "8. BPF LSM: active (active LSMs: $lsms)"
+else
+  fail "8. BPF LSM: not active (active LSMs: ${lsms:-unknown})" \
+       "Boot the EAC entry, which adds lsm=landlock,lockdown,yama,integrity,bpf."
+fi
+
+# Extra: kernel command line of this boot ------------------------------------
+missing=()
+for o in "${EAC_CMDLINE_REQUIRED[@]}"; do have_cmdline_opt "$o" || missing+=("$o"); done
+lsm_opt="$(tr ' ' '\n' < "$PROC_CMDLINE" | grep '^lsm=' || true)"
+[[ ",${lsm_opt#lsm=}," == *",bpf,"* && ",${lsm_opt#lsm=}," == *",lockdown,"* ]] || missing+=("lsm=...bpf")
+if [[ ${#missing[@]} -eq 0 ]]; then
+  pass "Extra. Command line: this boot has all the EAC options"
+else
+  fail "Extra. Command line: missing ${missing[*]}" "You are probably in the normal DankOS entry. Reboot and pick DankOS (EAC Anti-Cheat Mode)."
+fi
+info "Command line: $(cat "$PROC_CMDLINE")"
+
+# Extra: boot path -----------------------------------------------------------
+if [[ -d /sys/firmware/efi/efivars ]] && command -v bootctl >/dev/null 2>&1; then
+  loader="$(bootctl status 2>/dev/null | grep -i 'Product:' | head -n1 | sed 's/^[[:space:]]*//')"
+  if grep -qi 'limine' <<<"$loader"; then
+    warn "Extra. Boot path: this boot was started by Limine ($loader)" \
+         "CachyOS documents that booting the EAC kernel through Limine does not pass EAC's checks; the EAC entry must start through the trusted, signed systemd-boot."
+  elif [[ -n "$loader" ]]; then
+    info "Boot loader: $loader"
+  fi
+fi
+
+echo
+printf '%sResult:%s %d passed, %d failed, %d warnings.\n' "$B" "$N" "$PASS" "$FAIL" "$WARN"
+if [[ "$FAIL" -eq 0 ]]; then
+  echo "All checks passed. Whether Fortnite actually starts is still up to Easy Anti-Cheat and Epic."
+  exit 0
+fi
+echo "Not ready for EAC games yet. Fix the [FAIL] lines above, then run this again."
+exit 1

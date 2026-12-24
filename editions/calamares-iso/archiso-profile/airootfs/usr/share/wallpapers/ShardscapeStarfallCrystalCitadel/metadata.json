@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Shard Works Studios"
+            }
+        ],
+        "Id": "ShardscapeStarfallCrystalCitadel",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Shardscape: Starfall Crystal Citadel"
+    }
+}

@@ -1,5 +1,6 @@
 # Build artifacts (never commit)
 /tools/welcome-picker/target/
+/tools/dankos-copilotd/target/
 *.iso
 *.img
 *.tar.zst

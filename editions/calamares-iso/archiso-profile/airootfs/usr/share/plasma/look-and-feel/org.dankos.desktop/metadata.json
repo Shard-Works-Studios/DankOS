@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Shard Works Studios"
+            }
+        ],
+        "Description": "DankOS default look: Breeze Dark with the DankOS Cyber Shrine wallpaper",
+        "Id": "org.dankos.desktop",
+        "License": "GPLv2+",
+        "Name": "DankOS",
+        "Website": "https://github.com/Shard-Works-Studios/DankOS"
+    }
+}

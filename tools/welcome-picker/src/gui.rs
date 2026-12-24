@@ -1,7 +1,7 @@
 //! Native Wayland/X11 GUI for the DankOS Welcome & Optional Tool Picker.
 //!
-//! Built with `iced` 0.13 in a clean Elm-style MVU architecture using a dark
-//! Omarchy-inspired theme with the DankOS `#7C5CFF` accent.
+//! Built with `iced` 0.13 in a clean Elm-style MVU architecture using the
+//! Spawn-matched dark obsidian palette (`#070708`, `#F4EDE1`, `#FF47A2`, `#FFD9A0`).
 
 use crate::distro::DistroConfig;
 use crate::executor::{self, Elevation, ExecutionReport, GpuVendor};
@@ -102,11 +102,11 @@ impl WelcomeApp {
 
     fn theme(&self) -> Theme {
         Theme::custom(
-            "DankOS Dark".to_string(),
+            "DankOS Spawn".to_string(),
             Palette {
-                background: color_rgb(0x0F, 0x11, 0x17),
-                text: color_rgb(0xE8, 0xEC, 0xF5),
-                primary: color_rgb(0x7C, 0x5C, 0xFF),
+                background: SPAWN_OBSIDIAN,
+                text: SPAWN_CREAM,
+                primary: SPAWN_PINK,
                 success: color_rgb(0x3D, 0xDC, 0x97),
                 danger: color_rgb(0xFF, 0x5C, 0x7C),
             },
@@ -248,19 +248,11 @@ impl WelcomeApp {
             row![
                 column![
                     row![
-                        text(&self.distro.display_name)
-                            .size(28)
-                            .color(color_rgb(0xE8, 0xEC, 0xF5)),
+                        text(&self.distro.display_name).size(28).color(SPAWN_CREAM),
                         Space::with_width(10),
-                        badge(
-                            format!("v{}", self.distro.version),
-                            color_rgb(0x7C, 0x5C, 0xFF)
-                        ),
+                        badge(format!("v{}", self.distro.version), SPAWN_PINK),
                         Space::with_width(8),
-                        badge(
-                            format!("GPU: {}", self.gpu.label()),
-                            color_rgb(0x28, 0x31, 0x45)
-                        ),
+                        badge(format!("GPU: {}", self.gpu.label()), SPAWN_SURFACE_ALT),
                     ]
                     .align_y(Alignment::Center),
                     text(format!(
@@ -268,7 +260,7 @@ impl WelcomeApp {
                         self.distro.tagline, self.distro.vendor
                     ))
                     .size(14)
-                    .color(color_rgb(0xA3, 0xAE, 0xC4)),
+                    .color(SPAWN_CREAM_MUTED),
                 ]
                 .spacing(4),
                 Space::with_width(Length::Fill),
@@ -312,7 +304,7 @@ impl WelcomeApp {
             Space::with_width(Length::Fill),
             text(format!("{} selected", self.selected.len()))
                 .size(13)
-                .color(color_rgb(0xA3, 0xAE, 0xC4)),
+                .color(SPAWN_CREAM_MUTED),
         ]
         .spacing(8)
         .align_y(Alignment::Center);
@@ -345,19 +337,15 @@ impl WelcomeApp {
             plan_preview = plan_preview.push(
                 text("No tools selected yet.")
                     .size(13)
-                    .color(color_rgb(0x7E, 0x88, 0x9E)),
+                    .color(SPAWN_CREAM_MUTED),
             );
         } else {
             for step in &steps {
                 plan_preview = plan_preview.push(
                     container(
                         column![
-                            text(step.label.clone())
-                                .size(12)
-                                .color(color_rgb(0xB8, 0xA8, 0xFF)),
-                            text(step.display_command())
-                                .size(12)
-                                .color(color_rgb(0xD8, 0xDF, 0xEE)),
+                            text(step.label.clone()).size(12).color(SPAWN_GOLD),
+                            text(step.display_command()).size(12).color(SPAWN_CREAM),
                         ]
                         .spacing(2),
                     )
@@ -373,15 +361,11 @@ impl WelcomeApp {
             log_col = log_col.push(
                 text("Command output will appear here.")
                     .size(12)
-                    .color(color_rgb(0x7E, 0x88, 0x9E)),
+                    .color(SPAWN_CREAM_MUTED),
             );
         } else {
             for line in &self.log_lines {
-                log_col = log_col.push(
-                    text(line.clone())
-                        .size(12)
-                        .color(color_rgb(0xD8, 0xDF, 0xEE)),
-                );
+                log_col = log_col.push(text(line.clone()).size(12).color(SPAWN_CREAM));
             }
         }
 
@@ -395,9 +379,7 @@ impl WelcomeApp {
 
         let right_panel = container(
             column![
-                text("Live Install Plan")
-                    .size(16)
-                    .color(color_rgb(0xE8, 0xEC, 0xF5)),
+                text("Live Install Plan").size(16).color(SPAWN_CREAM),
                 scrollable(plan_preview).height(Length::FillPortion(2)),
                 horizontal_rule(1),
                 row![
@@ -417,9 +399,7 @@ impl WelcomeApp {
                     .size(12)
                     .color(color_rgb(0x3D, 0xDC, 0x97)),
                 horizontal_rule(1),
-                text("Execution Output")
-                    .size(14)
-                    .color(color_rgb(0xE8, 0xEC, 0xF5)),
+                text("Execution Output").size(14).color(SPAWN_CREAM),
                 container(scrollable(log_col).height(Length::Fill))
                     .padding(8)
                     .width(Length::Fill)
@@ -471,14 +451,14 @@ impl WelcomeApp {
                     .into()
             }
             ToolStatus::Waitlist => row![
-                text(&tool.name).size(15).color(color_rgb(0x8E, 0x97, 0xAA)),
+                text(&tool.name).size(15).color(SPAWN_CREAM_MUTED),
                 Space::with_width(8),
                 badge("Waitlist", color_rgb(0x7A, 0x5C, 0x1E)),
             ]
             .align_y(Alignment::Center)
             .into(),
             ToolStatus::Planned => row![
-                text(&tool.name).size(15).color(color_rgb(0x8E, 0x97, 0xAA)),
+                text(&tool.name).size(15).color(SPAWN_CREAM_MUTED),
                 Space::with_width(8),
                 badge("Planned", color_rgb(0x43, 0x4B, 0x5E)),
             ]
@@ -490,9 +470,7 @@ impl WelcomeApp {
             column![
                 row![left_control, Space::with_width(Length::Fill), method_badge]
                     .align_y(Alignment::Center),
-                text(&tool.description)
-                    .size(12)
-                    .color(color_rgb(0x9E, 0xA7, 0xBA)),
+                text(&tool.description).size(12).color(SPAWN_CREAM_MUTED),
             ]
             .spacing(5),
         )
@@ -503,33 +481,46 @@ impl WelcomeApp {
     }
 }
 
+/// Spawn-matched obsidian background (`#070708`).
+const SPAWN_OBSIDIAN: Color = Color::from_rgb(7.0 / 255.0, 7.0 / 255.0, 8.0 / 255.0);
+/// Spawn-matched primary card/surface (`#111114`).
+const SPAWN_SURFACE: Color = Color::from_rgb(17.0 / 255.0, 17.0 / 255.0, 20.0 / 255.0);
+/// Spawn-matched elevated surface (`#18181D`).
+const SPAWN_SURFACE_ALT: Color = Color::from_rgb(24.0 / 255.0, 24.0 / 255.0, 29.0 / 255.0);
+/// Spawn-matched border (`#27272F`).
+const SPAWN_BORDER: Color = Color::from_rgb(39.0 / 255.0, 39.0 / 255.0, 47.0 / 255.0);
+/// Spawn-matched warm cream primary text (`#F4EDE1`).
+const SPAWN_CREAM: Color = Color::from_rgb(244.0 / 255.0, 237.0 / 255.0, 225.0 / 255.0);
+/// Spawn-matched secondary text (`#B8B0A4`).
+const SPAWN_CREAM_MUTED: Color = Color::from_rgb(184.0 / 255.0, 176.0 / 255.0, 164.0 / 255.0);
+/// Spawn-matched signature pink accent (`#FF47A2`).
+const SPAWN_PINK: Color = Color::from_rgb(1.0, 71.0 / 255.0, 162.0 / 255.0);
+/// Spawn-matched warm gold highlight (`#FFD9A0`).
+const SPAWN_GOLD: Color = Color::from_rgb(1.0, 217.0 / 255.0, 160.0 / 255.0);
+
 fn color_rgb(r: u8, g: u8, b: u8) -> Color {
     Color::from_rgb8(r, g, b)
 }
 
 fn badge<'a>(label: impl Into<String>, bg: Color) -> Element<'a, Message> {
-    container(
-        text(label.into())
-            .size(11)
-            .color(color_rgb(0xF2, 0xF5, 0xFC)),
-    )
-    .padding([3, 8])
-    .style(move |_theme| container::Style {
-        background: Some(bg.into()),
-        border: Border {
-            radius: 6.0.into(),
+    container(text(label.into()).size(11).color(SPAWN_CREAM))
+        .padding([3, 8])
+        .style(move |_theme| container::Style {
+            background: Some(bg.into()),
+            border: Border {
+                radius: 6.0.into(),
+                ..Default::default()
+            },
             ..Default::default()
-        },
-        ..Default::default()
-    })
-    .into()
+        })
+        .into()
 }
 
 fn surface_box(_theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(color_rgb(0x18, 0x1C, 0x26).into()),
+        background: Some(SPAWN_SURFACE.into()),
         border: Border {
-            color: color_rgb(0x28, 0x2F, 0x40),
+            color: SPAWN_BORDER,
             width: 1.0,
             radius: 10.0.into(),
         },
@@ -539,9 +530,9 @@ fn surface_box(_theme: &Theme) -> container::Style {
 
 fn code_box(_theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(color_rgb(0x10, 0x13, 0x1B).into()),
+        background: Some(SPAWN_OBSIDIAN.into()),
         border: Border {
-            color: color_rgb(0x23, 0x29, 0x38),
+            color: SPAWN_BORDER,
             width: 1.0,
             radius: 6.0.into(),
         },
