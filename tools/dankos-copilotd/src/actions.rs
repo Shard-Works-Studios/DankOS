@@ -2,7 +2,7 @@
 //!
 //! - safe:    open things (launch app, open URL in Brave, focus/tile a window). Runs directly.
 //! - confirm: anything that changes the system, deletes, installs, deploys, sends, or uses sudo.
-//!            Never runs automatically; Matt must say yes first.
+//!   Never runs automatically; Matt must say yes first.
 //! - other:   refused.
 
 use crate::backend::Action;
