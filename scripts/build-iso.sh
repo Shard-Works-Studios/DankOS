@@ -32,11 +32,11 @@ fi
 rm -rf "${WORK_DIR}"
 mkdir -p "${WORK_DIR}" "${OUT_DIR}"
 
-BUILD_PROFILE="${PROFILE_DIR}"
+BUILD_PROFILE="${WORK_DIR}/staged-profile"
+cp -a "${PROFILE_DIR}" "${BUILD_PROFILE}"
+
 if [[ -f "${LOCAL_REPO_DIR}/dankos.db.tar.zst" ]]; then
   echo "Local DankOS repo detected at ${LOCAL_REPO_DIR} — enabling [dankos] in staged profile..."
-  BUILD_PROFILE="${WORK_DIR}/staged-profile"
-  cp -a "${PROFILE_DIR}" "${BUILD_PROFILE}"
 
   cat >> "${BUILD_PROFILE}/pacman.conf" <<EOF
 
@@ -62,6 +62,14 @@ arch=""
 source "${BUILD_PROFILE}/profiledef.sh"
 
 "${REPO_ROOT}/scripts/fetch-freefall.sh" "${BUILD_PROFILE}/airootfs"
+
+freefall_exec_count=0
+while IFS= read -r -d '' bin; do
+  rel="${bin#"${BUILD_PROFILE}/airootfs"}"
+  printf 'file_permissions[%q]="0:0:755"\n' "${rel}" >> "${BUILD_PROFILE}/profiledef.sh"
+  freefall_exec_count=$((freefall_exec_count + 1))
+done < <(find "${BUILD_PROFILE}/airootfs/opt/dankos/freefall" -type f -perm /111 -print0 | LC_ALL=C sort -z)
+echo "Registered ${freefall_exec_count} Freefall executable(s) in staged profiledef.sh."
 
 echo "Building DankOS ${EDITION_LABEL:-Edition A} rootfs & kernel via mkarchiso from ${BUILD_PROFILE}..."
 mkarchiso -v -m netboot -w "${WORK_DIR}/archiso" -o "${WORK_DIR}/netboot-out" "${BUILD_PROFILE}"

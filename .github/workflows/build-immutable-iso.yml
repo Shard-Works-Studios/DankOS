@@ -1,11 +1,10 @@
 name: Build DankOS Immutable ISO (Edition B)
 
-# Manual only, so Immutable ISO builds never burn CI minutes on every push.
 on:
   workflow_dispatch:
     inputs:
       packages_run_id:
-        description: "Optional build-packages.yml run ID to pull dankos-repo artifact from (leave empty to build dankos-welcome inline)"
+        description: "Optional build-packages.yml run ID to pull dankos-repo artifact from (leave empty to build dankos-welcome, brave-bin & calamares inline)"
         required: false
         default: ""
         type: string
@@ -38,13 +37,13 @@ jobs:
           tar -xf out/dankos-repo-download/dankos-repo.tar -C out
           ls -la out/dankos-repo
 
-      - name: Build dankos-welcome inline if no prebuilt repo was supplied
+      - name: Build dankos-welcome, brave-bin & calamares inline if no prebuilt repo was supplied
         if: ${{ inputs.packages_run_id == '' }}
         run: |
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/build" \
             -w /build \
-            -e "BUILD_PACKAGES=dankos-welcome" \
+            -e "BUILD_PACKAGES=dankos-welcome,brave-bin,calamares" \
             archlinux:latest \
             bash -euo pipefail -c './scripts/build-dankos-repo.sh'
 
