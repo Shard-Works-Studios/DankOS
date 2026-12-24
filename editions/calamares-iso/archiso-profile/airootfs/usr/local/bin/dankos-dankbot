@@ -55,7 +55,9 @@ dankbot_load_config() {
   DANKBOT_MODEL="$(dankbot_toml_get "$DANKBOT_CONFIG" "" model)"
   DANKBOT_LAN_URL="$(dankbot_toml_get "$DANKBOT_CONFIG" lan url)"
   DANKBOT_CLOUD_URL="$(dankbot_toml_get "$DANKBOT_CONFIG" cloud url)"
+  DANKBOT_ROUTING="$(dankbot_toml_get "$DANKBOT_CONFIG" "" routing)"
   [[ -n "$DANKBOT_MODE" ]] || DANKBOT_MODE="local"
+  [[ "$DANKBOT_ROUTING" =~ ^(auto|local|cloud)$ ]] || DANKBOT_ROUTING="auto"
   [[ -n "$DANKBOT_LAN_URL" ]] || DANKBOT_LAN_URL="$DANKBOT_DEFAULT_LAN_URL"
 }
 
@@ -159,7 +161,13 @@ Start DankBot (Freefall vision). In local mode the on-demand Ollama service is
 started first. In lan or cloud mode Ollama is never started on this PC.
 
 Options:
-  --mode local|lan|cloud  Override the configured mode for this launch.
+  --mode auto|local|cloud
+                          Save the routing mode and exit: auto tries the local
+                          model first and escalates to the paired cloud bot.
+  --mode lan              Use the LAN backend for this launch only.
+  --ask PROMPT            Answer a text prompt using the saved routing mode.
+  --route PROMPT          Show which route a text prompt would take.
+  --pick-mode             Open the manual routing mode picker.
   --status                Show the current DankBot configuration.
   --stop-ollama           Stop the on-demand local Ollama service and exit.
   --dry-run               Show what would run without starting anything.
@@ -172,6 +180,7 @@ EOF
 MODE_OVERRIDE=""
 DRY_RUN=0
 ACTION="launch"
+PROMPT=""
 FREEFALL_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -186,6 +195,19 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --status) ACTION="status"; shift ;;
+    --pick-mode) ACTION="pick-mode"; shift ;;
+    --ask)
+      [[ $# -ge 2 ]] || dankbot_die "--ask needs a prompt"
+      ACTION="ask"
+      PROMPT="$2"
+      shift 2
+      ;;
+    --route)
+      [[ $# -ge 2 ]] || dankbot_die "--route needs a prompt"
+      ACTION="route"
+      PROMPT="$2"
+      shift 2
+      ;;
     --stop-ollama) ACTION="stop-ollama"; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -201,12 +223,30 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -n "$MODE_OVERRIDE" && ! "$MODE_OVERRIDE" =~ ^(local|lan|cloud)$ ]]; then
-  dankbot_die "--mode must be local, lan or cloud"
+if [[ -n "$MODE_OVERRIDE" && ! "$MODE_OVERRIDE" =~ ^(auto|local|lan|cloud)$ ]]; then
+  dankbot_die "--mode must be auto, local, lan or cloud"
+fi
+
+DANKBOT_BIN_DIR="$(dirname "$(readlink -f "$0")")"
+
+if [[ "$ACTION" == "pick-mode" ]]; then
+  exec "$DANKBOT_BIN_DIR/dankos-dankbot-route" --pick
+fi
+
+if [[ "$ACTION" == "ask" ]]; then
+  exec "$DANKBOT_BIN_DIR/dankos-dankbot-route" --run --prompt "$PROMPT"
+fi
+
+if [[ "$ACTION" == "route" ]]; then
+  exec "$DANKBOT_BIN_DIR/dankos-dankbot-route" --decide --prompt "$PROMPT"
+fi
+
+if [[ "$MODE_OVERRIDE" =~ ^(auto|local|cloud)$ && "$DRY_RUN" -eq 0 && ${#FREEFALL_ARGS[@]} -eq 0 ]]; then
+  exec "$DANKBOT_BIN_DIR/dankos-dankbot-route" --set-mode "$MODE_OVERRIDE"
 fi
 
 if [[ "$ACTION" == "status" ]]; then
-  exec "$(dirname "$(readlink -f "$0")")/dankos-dankbot-setup" --status
+  exec "$DANKBOT_BIN_DIR/dankos-dankbot-setup" --status
 fi
 
 if [[ "$ACTION" == "stop-ollama" ]]; then
@@ -220,7 +260,17 @@ if [[ "$ACTION" == "stop-ollama" ]]; then
 fi
 
 dankbot_load_config
-[[ -z "$MODE_OVERRIDE" ]] || DANKBOT_MODE="$MODE_OVERRIDE"
+if [[ "$MODE_OVERRIDE" == "lan" ]]; then
+  DANKBOT_MODE="lan"
+elif [[ -n "$MODE_OVERRIDE" ]]; then
+  DANKBOT_ROUTING="$MODE_OVERRIDE"
+fi
+if [[ "$DANKBOT_MODE" != "lan" ]]; then
+  case "$DANKBOT_ROUTING" in
+    cloud) DANKBOT_MODE="cloud" ;;
+    auto|local) DANKBOT_MODE="local" ;;
+  esac
+fi
 MODEL="$(dankbot_effective_model)"
 
 FREEFALL="$DANKBOT_FREEFALL_DIR/AppRun"
@@ -262,6 +312,9 @@ case "$DANKBOT_MODE" in
     [[ "$DRY_RUN" -eq 0 ]] || echo "[dry-run] mode: lan, Freefall Ollama endpoint $FREEFALL_OLLAMA_BASE_URL, local Ollama stays off"
     ;;
   cloud)
+    if [[ -z "$DANKBOT_CLOUD_URL" ]]; then
+      DANKBOT_CLOUD_URL="$(dankbot_toml_get "${XDG_CONFIG_HOME:-$HOME/.config}/dankos/pairing.toml" cloud url)"
+    fi
     if [[ -z "$DANKBOT_CLOUD_URL" ]]; then
       if [[ "$DRY_RUN" -eq 1 ]]; then
         echo "[dry-run] mode: cloud, but no cloud endpoint is configured"

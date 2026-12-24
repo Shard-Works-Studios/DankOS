@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Rust (Welcome Picker + Copilot Daemon), Manifests & Shell Checks
+    name: Rust (Welcome Picker + Copilot Daemon + Package Installer), Manifests & Shell Checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -30,7 +30,8 @@ jobs:
             ~/.cargo/git
             tools/welcome-picker/target
             tools/dankos-copilotd/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock') }}
+            tools/package-installer/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -51,6 +52,11 @@ jobs:
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
           cargo test
+
+      - name: Run package-installer tests
+        working-directory: tools/package-installer
+        run: |
+          cargo test --locked
 
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
         run: |
@@ -87,13 +93,18 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-autostart
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-invite
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-route
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-eac-check
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode-session
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pkg-helper
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-return-to-desktop
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld
@@ -105,7 +116,7 @@ jobs:
             editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable
           )
           bash -n "${SCRIPTS[@]}"
-          bash -n packaging/dankos-welcome/PKGBUILD packaging/chwd/PKGBUILD
+          bash -n packaging/dankos-welcome/PKGBUILD packaging/dankos-package-installer/PKGBUILD packaging/openbattlenet/PKGBUILD packaging/chwd/PKGBUILD
           if command -v shellcheck >/dev/null 2>&1; then
             shellcheck "${SCRIPTS[@]}"
           fi
@@ -116,13 +127,19 @@ jobs:
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --detect >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup --dry-run >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot --dry-run >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --detect-gpu >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-invite --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-route --help >/dev/null
           grep -qx ollama packages/dankbot.txt
           grep -qx ollama-vulkan packages/dankbot.txt
+          grep -qx python packages/dankbot.txt
+          grep -qx wl-clipboard packages/dankbot.txt
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --status >/dev/null

@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Builds DankOS custom, AUR, and source-compiled packages into a local pacman
-# repository (out/dankos-repo/dankos.db.tar.zst).
-#
-# Designed to run inside an archlinux:latest container. Never pulls binary
-# packages from CachyOS repositories; chwd is compiled directly from upstream
-# source as an unofficial community build.
-#
-# Usage:
-#   ./scripts/build-dankos-repo.sh
-#   ./scripts/build-dankos-repo.sh --packages dankos-welcome,brave-bin,limine-snapper-sync
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,10 +22,15 @@ done
 
 DEFAULT_PACKAGES=(
   dankos-welcome
+  dankos-package-installer
   brave-bin
   limine-snapper-sync
   calamares
   chwd
+  heroic-games-launcher-bin
+  protonplus
+  mbpfan
+  openbattlenet
   gamescope-session-git
   gamescope-session-steam-git
   holo-plymouth-themes
@@ -83,11 +78,12 @@ install_built_dep() {
   fi
 }
 
-build_local_dankos_welcome() {
-  local stage="${WORK_DIR}/dankos-welcome"
+build_local_repo_pkg() {
+  local pkg="$1"
+  local stage="${WORK_DIR}/${pkg}"
   rm -rf "${stage}"
   mkdir -p "${stage}"
-  cp "${REPO_ROOT}/packaging/dankos-welcome/PKGBUILD" "${stage}/PKGBUILD"
+  cp "${REPO_ROOT}/packaging/${pkg}/PKGBUILD" "${stage}/PKGBUILD"
   if [[ "$(id -u)" -eq 0 ]]; then
     chown -R "${BUILDER_USER}:${BUILDER_USER}" "${stage}"
   fi
@@ -106,7 +102,6 @@ build_aur_package() {
   run_as_builder "cd '${stage}' && makepkg -s --noconfirm --needed --skippgpcheck"
   copy_built_packages "${stage}"
 
-  # Install AUR packages that later targets in this build depend on
   case "${pkg}" in
     gamescope-session-git|holo-plymouth-themes)
       install_built_dep "${stage}"
@@ -114,13 +109,12 @@ build_aur_package() {
   esac
 }
 
-build_chwd_from_source() {
-  # Unofficial community build compiled from upstream CachyOS/chwd source.
-  # Zero CachyOS binary repositories or branding are added to DankOS.
-  local stage="${WORK_DIR}/chwd"
+build_local_pkgbuild() {
+  local pkg="$1"
+  local stage="${WORK_DIR}/${pkg}"
   rm -rf "${stage}"
   mkdir -p "${stage}"
-  cp "${REPO_ROOT}/packaging/chwd/PKGBUILD" "${stage}/PKGBUILD"
+  cp "${REPO_ROOT}/packaging/${pkg}/PKGBUILD" "${stage}/PKGBUILD"
   if [[ "$(id -u)" -eq 0 ]]; then
     chown -R "${BUILDER_USER}:${BUILDER_USER}" "${stage}"
   fi
@@ -140,11 +134,11 @@ fi
 for pkg in "${TARGETS[@]}"; do
   echo "==> Building package: ${pkg}"
   case "${pkg}" in
-    dankos-welcome)
-      build_local_dankos_welcome
+    dankos-welcome|dankos-package-installer)
+      build_local_repo_pkg "${pkg}"
       ;;
-    chwd)
-      build_chwd_from_source
+    chwd|openbattlenet)
+      build_local_pkgbuild "${pkg}"
       ;;
     *)
       build_aur_package "${pkg}"

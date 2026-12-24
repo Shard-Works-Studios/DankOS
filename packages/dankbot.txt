@@ -1,2 +1,4 @@
 ollama
 ollama-vulkan
+python
+wl-clipboard

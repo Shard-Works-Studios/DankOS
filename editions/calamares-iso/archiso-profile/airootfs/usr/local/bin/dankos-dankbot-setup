@@ -57,7 +57,11 @@ dankbot_load_config() {
   DANKBOT_MODEL="$(dankbot_toml_get "$DANKBOT_CONFIG" "" model)"
   DANKBOT_LAN_URL="$(dankbot_toml_get "$DANKBOT_CONFIG" lan url)"
   DANKBOT_CLOUD_URL="$(dankbot_toml_get "$DANKBOT_CONFIG" cloud url)"
+  DANKBOT_ROUTING="$(dankbot_toml_get "$DANKBOT_CONFIG" "" routing)"
+  DANKBOT_MODEL_AUTO="$(dankbot_toml_get "$DANKBOT_CONFIG" "" model_auto)"
   [[ -n "$DANKBOT_MODE" ]] || DANKBOT_MODE="local"
+  [[ "$DANKBOT_ROUTING" =~ ^(auto|local|cloud)$ ]] || DANKBOT_ROUTING="auto"
+  [[ "$DANKBOT_MODEL_AUTO" == "false" ]] || DANKBOT_MODEL_AUTO="true"
   [[ -n "$DANKBOT_LAN_URL" ]] || DANKBOT_LAN_URL="$DANKBOT_DEFAULT_LAN_URL"
 }
 
@@ -160,13 +164,20 @@ Usage: dankos-dankbot-setup [OPTIONS]
 Configure DankBot (Freefall vision) and keep hold-Super copilotd on the same backend.
 
 Options:
-  --mode local|lan|cloud  Choose where DankBot runs:
+  --mode local|lan|cloud|auto  Choose where DankBot runs:
+                          auto  = routing auto (local first, cloud bot when needed)
                           local = Ollama on this PC (started only on demand)
                           lan   = DankBot on another computer on your network
                           cloud = a hosted OpenAI-compatible endpoint
   --endpoint URL          Backend URL for lan or cloud mode.
   --model NAME            Local vision model (default: picked from GPU VRAM).
   --detect-gpu            Print the GPU vendor, VRAM and recommended model.
+  --auto                  Re-detect the GPU and VRAM, switch the local model if
+                          the hardware changed, and default routing to auto.
+                          Never starts Ollama.
+  --routing auto|local|cloud
+                          Save the routing mode: auto tries the local model
+                          first and escalates to the paired cloud bot.
   --pull-model            Download the local vision model with Ollama.
   --status                Show the current DankBot configuration.
   --dry-run               Show what would be written without changing anything.
@@ -177,13 +188,14 @@ EOF
 MODE=""
 ENDPOINT=""
 MODEL_ARG=""
+ROUTING_ARG=""
 DRY_RUN=0
 ACTIONS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode)
-      [[ $# -ge 2 ]] || dankbot_die "--mode needs local, lan or cloud"
+      [[ $# -ge 2 ]] || dankbot_die "--mode needs local, lan, cloud or auto"
       MODE="$2"
       ACTIONS+=(mode)
       shift 2
@@ -215,6 +227,21 @@ while [[ $# -gt 0 ]]; do
       ACTIONS+=(model)
       shift
       ;;
+    --auto)
+      ACTIONS+=(auto)
+      shift
+      ;;
+    --routing)
+      [[ $# -ge 2 ]] || dankbot_die "--routing needs auto, local or cloud"
+      ROUTING_ARG="$2"
+      ACTIONS+=(routing)
+      shift 2
+      ;;
+    --routing=*)
+      ROUTING_ARG="${1#--routing=}"
+      ACTIONS+=(routing)
+      shift
+      ;;
     --detect-gpu|--pull-model|--status)
       ACTIONS+=("${1#--}")
       shift
@@ -234,14 +261,17 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -n "$MODE" && ! "$MODE" =~ ^(local|lan|cloud)$ ]]; then
-  dankbot_die "--mode must be local, lan or cloud"
+if [[ -n "$MODE" && ! "$MODE" =~ ^(local|lan|cloud|auto)$ ]]; then
+  dankbot_die "--mode must be local, lan, cloud or auto"
 fi
 if [[ -n "$ENDPOINT" && ! "$ENDPOINT" =~ ^https?://[^[:space:]\"\']+$ ]]; then
   dankbot_die "--endpoint must be an http:// or https:// URL"
 fi
 if [[ -n "$MODEL_ARG" && ! "$MODEL_ARG" =~ ^[A-Za-z0-9._:/-]+$ ]]; then
   dankbot_die "--model contains unsupported characters"
+fi
+if [[ -n "$ROUTING_ARG" && ! "$ROUTING_ARG" =~ ^(auto|local|cloud)$ ]]; then
+  dankbot_die "--routing must be auto, local or cloud"
 fi
 
 print_gpu() {
@@ -263,6 +293,7 @@ print_status() {
   [[ -x "$DANKBOT_FREEFALL_DIR/AppRun" ]] && freefall="installed"
   echo "Config file:       $DANKBOT_CONFIG ($configured)"
   echo "Mode:              $DANKBOT_MODE"
+  echo "Routing:           $DANKBOT_ROUTING"
   echo "LAN endpoint:      $DANKBOT_LAN_URL"
   echo "Cloud endpoint:    ${DANKBOT_CLOUD_URL:-<not set>}"
   echo "Local model:       $model (pulled: $pulled)"
@@ -316,6 +347,8 @@ dankbot_config_text() {
   cat <<EOF
 mode = "$DANKBOT_MODE"
 model = "$DANKBOT_MODEL"
+routing = "$DANKBOT_ROUTING"
+model_auto = $DANKBOT_MODEL_AUTO
 
 [local]
 url = "$DANKBOT_LOCAL_OLLAMA_URL"
@@ -429,16 +462,52 @@ sync_freefall_config() {
   echo "Synced $file"
 }
 
+apply_auto() {
+  dankbot_load_config
+  local recommended previous
+  recommended="$(dankbot_recommended_model)"
+  previous="$DANKBOT_MODEL"
+  if [[ -z "$previous" ]]; then
+    DANKBOT_MODEL="$recommended"
+    DANKBOT_MODEL_AUTO="true"
+    echo "Auto-selected local model $DANKBOT_MODEL for $(dankbot_gpu_vendor) GPU with $(dankbot_gpu_vram_mib) MiB VRAM."
+  elif [[ "$DANKBOT_MODEL_AUTO" == "true" && "$previous" != "$recommended" ]]; then
+    DANKBOT_MODEL="$recommended"
+    echo "Hardware changed: switched local model from $previous to $recommended ($(dankbot_gpu_vram_mib) MiB VRAM)."
+  else
+    echo "Local model $previous still matches this hardware."
+  fi
+  if [[ ! -f "$DANKBOT_CONFIG" ]]; then
+    DANKBOT_ROUTING="auto"
+    DANKBOT_MODE="local"
+  fi
+  write_dankbot_config
+  sync_freefall_config
+}
+
 apply_config() {
   dankbot_load_config
   [[ -z "$MODE" ]] || DANKBOT_MODE="$MODE"
-  [[ -z "$MODEL_ARG" ]] || DANKBOT_MODEL="$MODEL_ARG"
+  if [[ -n "$MODEL_ARG" ]]; then
+    DANKBOT_MODEL="$MODEL_ARG"
+    DANKBOT_MODEL_AUTO="false"
+  fi
+  [[ -z "$ROUTING_ARG" ]] || DANKBOT_ROUTING="$ROUTING_ARG"
+  if [[ "$MODE" == "auto" ]]; then
+    DANKBOT_ROUTING="auto"
+    DANKBOT_MODE="local"
+  elif [[ "$MODE" == "local" || "$MODE" == "cloud" ]]; then
+    [[ -n "$ROUTING_ARG" ]] || DANKBOT_ROUTING="$MODE"
+  fi
+  if [[ "$DANKBOT_ROUTING" == "auto" && "$DANKBOT_MODE" != "lan" ]]; then
+    DANKBOT_MODE="local"
+  fi
   [[ -n "$DANKBOT_MODEL" ]] || DANKBOT_MODEL="$(dankbot_recommended_model)"
   if [[ -n "$ENDPOINT" ]]; then
     case "$DANKBOT_MODE" in
       lan) DANKBOT_LAN_URL="$ENDPOINT" ;;
       cloud) DANKBOT_CLOUD_URL="$ENDPOINT" ;;
-      local) dankbot_die "--endpoint only applies to lan or cloud mode" ;;
+      local|auto) dankbot_die "--endpoint only applies to lan or cloud mode" ;;
     esac
   fi
   if [[ "$DANKBOT_MODE" == "cloud" && -z "$DANKBOT_CLOUD_URL" ]]; then
@@ -482,6 +551,10 @@ for action in "${ACTIONS[@]}"; do
   esac
 done
 
-if [[ " ${ACTIONS[*]} " == *" mode "* || " ${ACTIONS[*]} " == *" endpoint "* || " ${ACTIONS[*]} " == *" model "* ]]; then
+if [[ " ${ACTIONS[*]} " == *" auto "* ]]; then
+  apply_auto
+fi
+
+if [[ " ${ACTIONS[*]} " == *" mode "* || " ${ACTIONS[*]} " == *" endpoint "* || " ${ACTIONS[*]} " == *" model "* || " ${ACTIONS[*]} " == *" routing "* ]]; then
   apply_config
 fi

@@ -1,0 +1,4 @@
+edk2-ovmf
+libvirt
+qemu-desktop
+virt-manager

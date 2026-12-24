@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+IMMUTABLE_CONF="${DANKOS_IMMUTABLE_CONF:-/etc/dankos/immutable.conf}"
+if [[ -f "${IMMUTABLE_CONF}" ]]; then
+  if grep -Eq '^DANKOS_EDITION="?immutable"?$' "${IMMUTABLE_CONF}"; then
+    echo "Refusing pacman write on DankOS Immutable edition." >&2
+    exit 1
+  fi
+fi
+
+validate_pkg() {
+  local name="$1"
+  if [[ -z "${name}" || "${name}" == -* || ! "${name}" =~ ^[a-z0-9@._+-]+$ ]]; then
+    echo "Invalid package name: ${name}" >&2
+    exit 2
+  fi
+}
+
+ACTION="${1:-}"
+TARGET="${2:-}"
+
+case "${ACTION}" in
+  install)
+    validate_pkg "${TARGET}"
+    exec pacman -S --noconfirm --needed -- "${TARGET}"
+    ;;
+  remove)
+    validate_pkg "${TARGET}"
+    exec pacman -Rns --noconfirm -- "${TARGET}"
+    ;;
+  install-local)
+    if [[ -z "${TARGET}" || ! -f "${TARGET}" ]]; then
+      echo "Package file does not exist: ${TARGET}" >&2
+      exit 2
+    fi
+    REAL_PATH="$(realpath -e -- "${TARGET}")"
+    case "${REAL_PATH}" in
+      *.pkg.tar.zst|*.pkg.tar.xz|*.pkg.tar.gz)
+        exec pacman -U --noconfirm -- "${REAL_PATH}"
+        ;;
+      *)
+        echo "Unsupported package archive extension: ${REAL_PATH}" >&2
+        exit 2
+        ;;
+    esac
+    ;;
+  sync)
+    exec pacman -Sy --noconfirm
+    ;;
+  *)
+    echo "Usage: dankos-pkg-helper {install <pkg>|remove <pkg>|install-local <file>|sync}" >&2
+    exit 2
+    ;;
+esac

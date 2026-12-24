@@ -1,0 +1,414 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+DANKBOT_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dankos"
+DANKBOT_CONFIG="$DANKBOT_CONFIG_DIR/dankbot.toml"
+DANKBOT_PAIRING="$DANKBOT_CONFIG_DIR/pairing.toml"
+DANKBOT_LOCAL_ENDPOINT="http://127.0.0.1:8765"
+DANKBOT_LAN_PORT=8765
+DANKBOT_MODEL_LARGE="qwen2.5vl:7b"
+DANKBOT_MODEL_SMALL="qwen2.5vl:3b"
+DANKBOT_LARGE_VRAM_MIB=7680
+
+dankbot_die() {
+  echo "dankbot-invite: $*" >&2
+  exit 1
+}
+
+dankbot_toml_get() {
+  local file="$1" section="$2" key="$3"
+  [[ -f "$file" ]] || return 0
+  awk -v want_section="$section" -v want_key="$key" '
+    /^[[:space:]]*\[/ {
+      line = $0
+      sub(/^[[:space:]]*\[[[:space:]]*/, "", line)
+      sub(/[[:space:]]*\].*$/, "", line)
+      current = line
+      next
+    }
+    {
+      line = $0
+      sub(/^[[:space:]]*/, "", line)
+      if (current != want_section) next
+      eq = index(line, "=")
+      if (eq == 0) next
+      k = substr(line, 1, eq - 1)
+      gsub(/[[:space:]]/, "", k)
+      if (k != want_key) next
+      v = substr(line, eq + 1)
+      sub(/^[[:space:]]*/, "", v)
+      if (v ~ /^"/) {
+        sub(/^"/, "", v)
+        sub(/".*$/, "", v)
+      } else {
+        sub(/[[:space:]]*$/, "", v)
+      }
+      print v
+      exit
+    }
+  ' "$file"
+}
+
+dankbot_gpu_vendor() {
+  local card vendor
+  if [[ -n "${DANKBOT_FAKE_GPU_VENDOR:-}" ]]; then
+    echo "$DANKBOT_FAKE_GPU_VENDOR"
+    return
+  fi
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+    echo nvidia
+    return
+  fi
+  for card in /sys/class/drm/card[0-9]*; do
+    [[ -r "$card/device/vendor" ]] || continue
+    vendor="$(cat "$card/device/vendor")"
+    case "$vendor" in
+      0x10de) echo nvidia; return ;;
+      0x1002) echo amd; return ;;
+    esac
+  done
+  for card in /sys/class/drm/card[0-9]*; do
+    [[ -r "$card/device/vendor" ]] || continue
+    [[ "$(cat "$card/device/vendor")" == "0x8086" ]] && { echo intel; return; }
+  done
+  echo none
+}
+
+dankbot_gpu_vram_mib() {
+  local best=0 card bytes mib value
+  if [[ -n "${DANKBOT_FAKE_VRAM_MIB:-}" ]]; then
+    echo "$DANKBOT_FAKE_VRAM_MIB"
+    return
+  fi
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    while read -r value; do
+      [[ "$value" =~ ^[0-9]+$ ]] || continue
+      (( value > best )) && best=$value
+    done < <(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null || true)
+  fi
+  for card in /sys/class/drm/card[0-9]*; do
+    [[ -r "$card/device/mem_info_vram_total" ]] || continue
+    bytes="$(cat "$card/device/mem_info_vram_total")"
+    [[ "$bytes" =~ ^[0-9]+$ ]] || continue
+    mib=$(( bytes / 1048576 ))
+    (( mib > best )) && best=$mib
+  done
+  echo "$best"
+}
+
+dankbot_model() {
+  local model
+  model="$(dankbot_toml_get "$DANKBOT_CONFIG" "" model)"
+  if [[ -n "$model" ]]; then
+    echo "$model"
+    return
+  fi
+  if (( $(dankbot_gpu_vram_mib) >= DANKBOT_LARGE_VRAM_MIB )); then
+    echo "$DANKBOT_MODEL_LARGE"
+  else
+    echo "$DANKBOT_MODEL_SMALL"
+  fi
+}
+
+dankbot_new_token() {
+  local token=""
+  if command -v openssl >/dev/null 2>&1; then
+    token="$(openssl rand -hex 32 2>/dev/null || true)"
+  fi
+  if [[ ! "$token" =~ ^[0-9a-f]{64}$ ]]; then
+    token="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  fi
+  [[ "$token" =~ ^[0-9a-f]{64}$ ]] || dankbot_die "could not generate a 256-bit pairing token"
+  echo "$token"
+}
+
+dankbot_hostname() {
+  local name=""
+  [[ -r /etc/hostname ]] && name="$(tr -d '[:space:]' < /etc/hostname)"
+  [[ -n "$name" ]] || name="$(uname -n 2>/dev/null || true)"
+  [[ -n "$name" ]] || name="dankos"
+  echo "$name"
+}
+
+dankbot_lan_ip() {
+  local ip=""
+  if command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }' || true)"
+    [[ -n "$ip" ]] || ip="$(ip -4 -o addr show scope global 2>/dev/null | awk '{ split($4, a, "/"); print a[1]; exit }' || true)"
+  fi
+  if [[ -z "$ip" ]] && command -v hostname >/dev/null 2>&1; then
+    ip="$(hostname -I 2>/dev/null | awk '{ print $1 }' || true)"
+  fi
+  echo "$ip"
+}
+
+dankbot_urlencode() {
+  local LC_ALL=C
+  local input="$1" out="" char hex i
+  for (( i = 0; i < ${#input}; i++ )); do
+    char="${input:i:1}"
+    case "$char" in
+      [a-zA-Z0-9.~_-]) out+="$char" ;;
+      *)
+        printf -v hex '%%%02X' "'$char"
+        out+="$hex"
+        ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
+pairing_write() {
+  local token="$1" cloud_url="$2" created="$3"
+  local host lan_ip lan_endpoint vendor vram model uri rotated
+  host="$(dankbot_hostname)"
+  lan_ip="$(dankbot_lan_ip)"
+  if [[ -n "$lan_ip" ]]; then
+    lan_endpoint="http://${lan_ip}:${DANKBOT_LAN_PORT}"
+  else
+    lan_endpoint="http://${host}.local:${DANKBOT_LAN_PORT}"
+  fi
+  vendor="$(dankbot_gpu_vendor)"
+  vram="$(dankbot_gpu_vram_mib)"
+  model="$(dankbot_model)"
+  rotated="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  uri="dankbot://pair?v=1"
+  uri+="&host=$(dankbot_urlencode "$host")"
+  uri+="&token=${token}"
+  uri+="&local=$(dankbot_urlencode "$DANKBOT_LOCAL_ENDPOINT")"
+  uri+="&lan=$(dankbot_urlencode "$lan_endpoint")"
+  uri+="&gpu=$(dankbot_urlencode "$vendor")"
+  uri+="&vram=${vram}"
+  uri+="&model=$(dankbot_urlencode "$model")"
+  mkdir -p "$DANKBOT_CONFIG_DIR"
+  chmod 700 "$DANKBOT_CONFIG_DIR" 2>/dev/null || true
+  {
+    echo "version = 1"
+    echo "token = \"$token\""
+    echo "created = \"$created\""
+    echo "updated = \"$rotated\""
+    echo "hostname = \"$host\""
+    echo "local_endpoint = \"$DANKBOT_LOCAL_ENDPOINT\""
+    echo "lan_endpoint = \"$lan_endpoint\""
+    echo "gpu_vendor = \"$vendor\""
+    echo "gpu_vram_mib = $vram"
+    echo "model = \"$model\""
+    echo "invite_uri = \"$uri\""
+    echo
+    echo "[cloud]"
+    echo "url = \"$cloud_url\""
+  } > "$DANKBOT_PAIRING.tmp"
+  chmod 600 "$DANKBOT_PAIRING.tmp"
+  mv -f "$DANKBOT_PAIRING.tmp" "$DANKBOT_PAIRING"
+  chmod 600 "$DANKBOT_PAIRING"
+}
+
+pairing_ensure() {
+  local token
+  if [[ -f "$DANKBOT_PAIRING" ]]; then
+    token="$(dankbot_toml_get "$DANKBOT_PAIRING" "" token)"
+    if [[ "$token" =~ ^[0-9a-f]{64}$ ]]; then
+      chmod 600 "$DANKBOT_PAIRING"
+      return 0
+    fi
+  fi
+  pairing_write "$(dankbot_new_token)" "$(dankbot_toml_get "$DANKBOT_PAIRING" cloud url)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+
+pairing_rotate() {
+  local created
+  pairing_ensure
+  created="$(dankbot_toml_get "$DANKBOT_PAIRING" "" created)"
+  [[ -n "$created" ]] || created="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  pairing_write "$(dankbot_new_token)" "$(dankbot_toml_get "$DANKBOT_PAIRING" cloud url)" "$created"
+  echo "Rotated the DankBot pairing token. Old invites no longer work."
+}
+
+pairing_set_cloud() {
+  local url="$1"
+  [[ "$url" =~ ^https?://[^[:space:]\"\']+$ ]] || dankbot_die "cloud endpoint must be an http:// or https:// URL"
+  pairing_ensure
+  pairing_write "$(dankbot_toml_get "$DANKBOT_PAIRING" "" token)" "$url" "$(dankbot_toml_get "$DANKBOT_PAIRING" "" created)"
+  if [[ -f "$DANKBOT_CONFIG" ]]; then
+    awk -v url="$url" '
+      /^[[:space:]]*\[/ {
+        line = $0
+        sub(/^[[:space:]]*\[[[:space:]]*/, "", line)
+        sub(/[[:space:]]*\].*$/, "", line)
+        current = line
+        print
+        next
+      }
+      {
+        line = $0
+        sub(/^[[:space:]]*/, "", line)
+        eq = index(line, "=")
+        if (current == "cloud" && eq > 0) {
+          k = substr(line, 1, eq - 1)
+          gsub(/[[:space:]]/, "", k)
+          if (k == "url") {
+            print "url = \"" url "\""
+            next
+          }
+        }
+        print
+      }
+    ' "$DANKBOT_CONFIG" > "$DANKBOT_CONFIG.tmp"
+    mv "$DANKBOT_CONFIG.tmp" "$DANKBOT_CONFIG"
+  fi
+  echo "Saved paired cloud bot endpoint: $url"
+}
+
+invite_text() {
+  pairing_ensure
+  local cloud
+  cloud="$(dankbot_toml_get "$DANKBOT_PAIRING" cloud url)"
+  cat <<EOF
+DankBot Cloud Pairing Invite
+Host: $(dankbot_toml_get "$DANKBOT_PAIRING" "" hostname)
+Local endpoint: $(dankbot_toml_get "$DANKBOT_PAIRING" "" local_endpoint)
+LAN endpoint: $(dankbot_toml_get "$DANKBOT_PAIRING" "" lan_endpoint)
+GPU: $(dankbot_toml_get "$DANKBOT_PAIRING" "" gpu_vendor), $(dankbot_toml_get "$DANKBOT_PAIRING" "" gpu_vram_mib) MiB VRAM
+Local model: $(dankbot_toml_get "$DANKBOT_PAIRING" "" model)
+Pairing token: $(dankbot_toml_get "$DANKBOT_PAIRING" "" token)
+Invite link: $(dankbot_toml_get "$DANKBOT_PAIRING" "" invite_uri)
+Cloud bot: ${cloud:-<not paired yet>}
+Paste this whole block into your cloud bot to pair it with this PC.
+EOF
+}
+
+invite_copy() {
+  local text
+  text="$(invite_text)"
+  if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v wl-copy >/dev/null 2>&1; then
+    if printf '%s\n' "$text" | wl-copy; then
+      echo "Copied the DankBot pairing invite to the clipboard."
+      return 0
+    fi
+  fi
+  if [[ -n "${DISPLAY:-}" ]] && command -v xclip >/dev/null 2>&1; then
+    if printf '%s\n' "$text" | xclip -selection clipboard; then
+      echo "Copied the DankBot pairing invite to the clipboard."
+      return 0
+    fi
+  fi
+  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    local qdbus
+    for qdbus in qdbus6 qdbus; do
+      if command -v "$qdbus" >/dev/null 2>&1 && "$qdbus" org.kde.klipper /klipper setClipboardContents "$text" >/dev/null 2>&1; then
+        echo "Copied the DankBot pairing invite to the clipboard."
+        return 0
+      fi
+    done
+  fi
+  echo "dankbot-invite: could not reach the clipboard. Invite:" >&2
+  printf '%s\n' "$text"
+  return 1
+}
+
+invite_status() {
+  local token cloud
+  if [[ ! -f "$DANKBOT_PAIRING" ]]; then
+    echo "Pairing file:      $DANKBOT_PAIRING (missing)"
+    echo "Pairing token:     not generated yet"
+    echo "Cloud bot:         <not paired yet>"
+    return 0
+  fi
+  token="$(dankbot_toml_get "$DANKBOT_PAIRING" "" token)"
+  cloud="$(dankbot_toml_get "$DANKBOT_PAIRING" cloud url)"
+  echo "Pairing file:      $DANKBOT_PAIRING ($(stat -c '%a' "$DANKBOT_PAIRING"))"
+  if [[ "$token" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Pairing token:     present (256-bit, ends in ${token: -4})"
+  else
+    echo "Pairing token:     invalid"
+  fi
+  echo "Host:              $(dankbot_toml_get "$DANKBOT_PAIRING" "" hostname)"
+  echo "LAN endpoint:      $(dankbot_toml_get "$DANKBOT_PAIRING" "" lan_endpoint)"
+  echo "Local model:       $(dankbot_toml_get "$DANKBOT_PAIRING" "" model)"
+  echo "Cloud bot:         ${cloud:-<not paired yet>}"
+  echo "Updated:           $(dankbot_toml_get "$DANKBOT_PAIRING" "" updated)"
+}
+
+invite_gui() {
+  local text choice
+  text="$(invite_text)"
+  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v kdialog >/dev/null 2>&1; then
+    if kdialog --title "DankBot Cloud Pairing" --yes-label "Copy Invite" --no-label "Later" --yesno "$text" >/dev/null 2>&1; then
+      invite_copy || true
+    fi
+    return 0
+  fi
+  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
+    if zenity --question --title "DankBot Cloud Pairing" --ok-label "Copy Invite" --cancel-label "Later" --text "$text" >/dev/null 2>&1; then
+      invite_copy || true
+    fi
+    return 0
+  fi
+  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v notify-send >/dev/null 2>&1; then
+    choice="$(notify-send -a DankBot -i dankos-logo -A copy="Copy Invite" "DankBot is ready" "Your cloud bot pairing invite is ready. Choose Copy Invite, then paste it into your cloud bot." 2>/dev/null || true)"
+    if [[ "$choice" == "copy" ]]; then
+      invite_copy || true
+    fi
+    return 0
+  fi
+  printf '%s\n' "$text"
+}
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-dankbot-invite [OPTION]
+
+Show, copy, or manage the DankBot cloud bot pairing invite.
+
+Options:
+  --show              Print the copy-and-paste pairing invite.
+  --copy              Copy the pairing invite to the clipboard.
+  --gui               Show the invite popup with a Copy Invite button.
+  --rotate            Generate a new 256-bit pairing token.
+  --pair-cloud URL    Save the paired cloud bot endpoint.
+  --ensure            Create the pairing invite if it does not exist yet.
+  --status            Show pairing status without printing the full token.
+  -h, --help          Show this help message and exit.
+EOF
+}
+
+ACTION="show"
+CLOUD_URL=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --show) ACTION="show"; shift ;;
+    --copy) ACTION="copy"; shift ;;
+    --gui) ACTION="gui"; shift ;;
+    --rotate) ACTION="rotate"; shift ;;
+    --ensure) ACTION="ensure"; shift ;;
+    --status) ACTION="status"; shift ;;
+    --pair-cloud)
+      [[ $# -ge 2 ]] || dankbot_die "--pair-cloud needs a URL"
+      ACTION="pair-cloud"
+      CLOUD_URL="$2"
+      shift 2
+      ;;
+    --pair-cloud=*)
+      ACTION="pair-cloud"
+      CLOUD_URL="${1#--pair-cloud=}"
+      shift
+      ;;
+    -h|--help) usage; exit 0 ;;
+    *)
+      usage >&2
+      dankbot_die "unknown option: $1"
+      ;;
+  esac
+done
+
+case "$ACTION" in
+  show) invite_text ;;
+  copy) invite_copy ;;
+  gui) invite_gui ;;
+  rotate) pairing_rotate ;;
+  ensure) pairing_ensure ;;
+  pair-cloud) pairing_set_cloud "$CLOUD_URL" ;;
+  status) invite_status ;;
+esac

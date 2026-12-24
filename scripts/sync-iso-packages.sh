@@ -8,6 +8,8 @@ SOURCES=(
   "${REPO_ROOT}/packages/base.txt"
   "${REPO_ROOT}/packages/desktop-kde-omarchy.txt"
   "${REPO_ROOT}/packages/gaming-mode.txt"
+  "${REPO_ROOT}/packages/gaming-next.txt"
+  "${REPO_ROOT}/packages/vm-overlay.txt"
   "${REPO_ROOT}/packages/dankbot.txt"
   "${REPO_ROOT}/editions/calamares-iso/packages-live.txt"
 )
@@ -22,7 +24,7 @@ done
 TMP_FILE="$(mktemp)"
 trap 'rm -f "${TMP_FILE}"' EXIT
 
-cat "${SOURCES[@]}"   | sed 's/#.*//'   | tr -d '\r'   | awk 'NF { print $1 }'   | LC_ALL=C sort -u > "${TMP_FILE}"
+cat "${SOURCES[@]}" | sed 's/#.*//' | tr -d '\r' | awk 'NF { print $1 }' | LC_ALL=C sort -u > "${TMP_FILE}"
 
 if [[ "${1:-}" == "--check" ]]; then
   manifests_match() {

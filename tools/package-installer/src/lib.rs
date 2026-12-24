@@ -1,0 +1,9 @@
+pub mod appimage;
+pub mod aur;
+pub mod backends;
+pub mod desktop;
+pub mod edition;
+pub mod flatpak;
+pub mod gui;
+pub mod model;
+pub mod pacman;

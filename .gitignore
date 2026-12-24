@@ -1,5 +1,6 @@
 /tools/welcome-picker/target/
 /tools/dankos-copilotd/target/
+/tools/package-installer/target/
 editions/calamares-iso/archiso-profile/airootfs/opt/dankos/freefall/
 *.iso
 *.img

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankBot Mode
+Comment=Swap DankBot between Auto (Local to Cloud), Local Only and Cloud Bot
+Exec=/usr/local/bin/dankos-dankbot-route --pick
+Icon=dankos-logo
+Terminal=false
+Categories=Settings;
+Keywords=dankbot;mode;routing;local;cloud;auto;
+StartupNotify=false

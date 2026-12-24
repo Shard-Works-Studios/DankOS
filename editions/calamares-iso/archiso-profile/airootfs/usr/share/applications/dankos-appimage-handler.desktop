@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS AppImage Integrator
+Comment=Integrate and launch portable Linux AppImage applications in DankOS
+Exec=/usr/bin/dankos-package-installer --open-appimage %f
+Icon=application-x-executable
+Terminal=false
+NoDisplay=true
+Categories=Utility;
+MimeType=application/vnd.appimage;application/x-iso9660-appimage;
+StartupNotify=true

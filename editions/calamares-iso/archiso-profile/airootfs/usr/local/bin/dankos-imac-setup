@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MODE="status"
+DMI_VENDOR_FILE="/sys/class/dmi/id/sys_vendor"
+DMI_PRODUCT_FILE="/sys/class/dmi/id/product_name"
+IMMUTABLE_CONF="/etc/dankos/immutable.conf"
+MBPFAN_CONF="/etc/mbpfan.conf"
+MODULES_CONF="/etc/modules-load.d/dankos-imac.conf"
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-imac-setup [OPTION]
+
+Detect Intel Mac / 2017 iMac hardware and check or configure Broadcom Wi-Fi,
+Cirrus Logic CS8409 internal speakers, and mbpfan thermal fan control.
+
+Options:
+  --status   Show detected Mac hardware, Wi-Fi, audio, and fan status (default)
+  --dry-run  Show exact actions --apply would perform without changing the system
+  --apply    Configure mbpfan, Apple sensor modules, and Broadcom Wi-Fi support
+  --help     Show this help message and exit
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --status)
+      MODE="status"
+      shift
+      ;;
+    --dry-run)
+      MODE="dry-run"
+      shift
+      ;;
+    --apply)
+      MODE="apply"
+      shift
+      ;;
+    --help|-h)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "error: unknown option '$1'" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+pause_if_requested() {
+  if [[ "${DANKOS_IMAC_PAUSE:-0}" == "1" ]] && [[ -t 0 ]]; then
+    echo ""
+    read -r -p "Press Enter to close..." _
+  fi
+}
+
+trap pause_if_requested EXIT
+
+read_dmi() {
+  local path="$1"
+  if [[ -r "${path}" ]]; then
+    tr -d '\0' < "${path}" | head -n 1
+  else
+    echo "Unknown"
+  fi
+}
+
+is_immutable_edition() {
+  [[ -r "${IMMUTABLE_CONF}" ]] && grep -q 'DANKOS_EDITION="immutable"' "${IMMUTABLE_CONF}"
+}
+
+detect_apple_hardware() {
+  local vendor="$1"
+  if [[ "${DANKOS_IMAC_FORCE:-0}" == "1" ]]; then
+    return 0
+  fi
+  [[ "${vendor}" == *Apple* ]]
+}
+
+detect_broadcom_wifi() {
+  if command -v lspci >/dev/null 2>&1; then
+    lspci -nn 2>/dev/null | grep -Ei 'Network controller.*(Broadcom|14e4:)' || true
+  fi
+}
+
+loaded_wifi_module() {
+  local mod
+  for mod in brcmfmac wl; do
+    if [[ -d "/sys/module/${mod}" ]]; then
+      echo "${mod}"
+      return 0
+    fi
+  done
+  echo "none"
+}
+
+has_wireless_iface() {
+  local iface
+  for iface in /sys/class/net/*/wireless; do
+    if [[ -d "${iface}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+detect_cs8409_hardware() {
+  grep -Ril 'CS8409' /proc/asound/card*/codec* 2>/dev/null | head -n 1 || true
+}
+
+cs8409_module_loaded() {
+  [[ -d /sys/module/snd_hda_codec_cs8409 ]]
+}
+
+mbpfan_service_state() {
+  if ! command -v systemctl >/dev/null 2>&1; then
+    echo "systemd-unavailable"
+    return 0
+  fi
+  if systemctl is-active --quiet mbpfan.service 2>/dev/null; then
+    echo "active"
+  elif systemctl is-enabled --quiet mbpfan.service 2>/dev/null; then
+    echo "enabled-inactive"
+  else
+    echo "inactive"
+  fi
+}
+
+print_status() {
+  local vendor product is_apple bcm wifi_mod cs_hw fan_bin fan_state
+  vendor="$(read_dmi "${DMI_VENDOR_FILE}")"
+  product="$(read_dmi "${DMI_PRODUCT_FILE}")"
+
+  echo "DankOS Intel Mac / 2017 iMac Hardware Helper"
+  echo "--------------------------------------------"
+  echo "System Vendor : ${vendor}"
+  echo "Product Model : ${product}"
+
+  if detect_apple_hardware "${vendor}"; then
+    is_apple="yes"
+    echo "Apple Mac DMI : detected"
+  else
+    is_apple="no"
+    echo "Apple Mac DMI : not detected (no Mac-specific changes required)"
+  fi
+
+  if is_immutable_edition; then
+    echo "DankOS Edition: Immutable (read-only /usr)"
+  else
+    echo "DankOS Edition: Regular"
+  fi
+
+  bcm="$(detect_broadcom_wifi)"
+  wifi_mod="$(loaded_wifi_module)"
+  echo ""
+  echo "[1/3] Broadcom Wi-Fi"
+  if [[ -n "${bcm}" ]]; then
+    echo "  Controller : ${bcm}"
+    echo "  Module     : ${wifi_mod}"
+    if has_wireless_iface; then
+      echo "  Status     : OK (wireless interface active)"
+    else
+      echo "  Status     : Needs driver (install broadcom-wl-dkms + linux-headers + dkms or use Ethernet)"
+    fi
+  else
+    echo "  Status     : No Broadcom Wi-Fi controller detected"
+  fi
+
+  cs_hw="$(detect_cs8409_hardware)"
+  echo ""
+  echo "[2/3] Cirrus Logic CS8409 Internal Speakers"
+  if cs8409_module_loaded; then
+    echo "  Status     : OK (snd_hda_codec_cs8409 loaded)"
+  elif [[ -n "${cs_hw}" ]] || [[ "${product}" == iMac18,* ]]; then
+    echo "  Status     : CS8409 codec detected without custom driver"
+    echo "  Workaround : Headphones, USB audio, and Bluetooth audio work immediately"
+    echo "  Fix        : Build DKMS driver from https://github.com/egorenar/snd-hda-codec-cs8409"
+  else
+    echo "  Status     : Standard audio codec (no CS8409 quirk detected)"
+  fi
+
+  fan_bin="missing"
+  if command -v mbpfan >/dev/null 2>&1; then
+    fan_bin="$(command -v mbpfan)"
+  fi
+  fan_state="$(mbpfan_service_state)"
+  echo ""
+  echo "[3/3] Mac Fan Control (mbpfan)"
+  echo "  Binary     : ${fan_bin}"
+  echo "  Service    : ${fan_state}"
+  if [[ -f "${MBPFAN_CONF}" ]]; then
+    echo "  Config     : ${MBPFAN_CONF} (present)"
+  else
+    echo "  Config     : ${MBPFAN_CONF} (not configured)"
+  fi
+
+  if [[ "${is_apple}" == "yes" ]] && [[ "${MODE}" == "status" ]]; then
+    echo ""
+    echo "Tip: Run 'sudo dankos-imac-setup --dry-run' to preview fixes, or 'sudo dankos-imac-setup --apply' to configure."
+  fi
+}
+
+run_plan() {
+  local dry_run="$1"
+  local vendor product bcm
+  vendor="$(read_dmi "${DMI_VENDOR_FILE}")"
+  product="$(read_dmi "${DMI_PRODUCT_FILE}")"
+
+  print_status
+  echo ""
+
+  if ! detect_apple_hardware "${vendor}"; then
+    echo "Action: Skipping Mac configuration because this system is not an Apple Mac."
+    echo "        Set DANKOS_IMAC_FORCE=1 to test the plan on non-Apple hardware."
+    return 0
+  fi
+
+  if [[ "${dry_run}" == "0" ]] && [[ "$(id -u)" -ne 0 ]]; then
+    echo "error: --apply must be run as root (use: sudo dankos-imac-setup --apply)" >&2
+    exit 1
+  fi
+
+  echo "Planned / Executed Actions:"
+  if [[ "${dry_run}" == "1" ]]; then
+    echo "  [dry-run] Would write ${MODULES_CONF} with coretemp and applesmc"
+  else
+    printf 'coretemp\napplesmc\n' > "${MODULES_CONF}"
+    modprobe coretemp 2>/dev/null || true
+    modprobe applesmc 2>/dev/null || true
+    echo "  [ok] Wrote ${MODULES_CONF} and loaded coretemp/applesmc"
+  fi
+
+  if [[ ! -f "${MBPFAN_CONF}" ]]; then
+    if [[ "${dry_run}" == "1" ]]; then
+      echo "  [dry-run] Would write safe thermal curve to ${MBPFAN_CONF} (low=55C high=66C max=82C)"
+    else
+      cat > "${MBPFAN_CONF}" <<'EOF'
+[general]
+low_temp = 55
+high_temp = 66
+max_temp = 82
+polling_interval = 1
+EOF
+      echo "  [ok] Wrote safe Mac fan curve to ${MBPFAN_CONF}"
+    fi
+  else
+    echo "  [skip] Keeping existing ${MBPFAN_CONF}"
+  fi
+
+  if command -v mbpfan >/dev/null 2>&1; then
+    if [[ "${dry_run}" == "1" ]]; then
+      echo "  [dry-run] Would run: systemctl enable --now mbpfan.service"
+    else
+      systemctl enable --now mbpfan.service
+      echo "  [ok] Enabled and started mbpfan.service"
+    fi
+  else
+    echo "  [info] mbpfan is not installed yet; install mbpfan from the DankOS repo or AUR, then re-run --apply"
+  fi
+
+  bcm="$(detect_broadcom_wifi)"
+  if [[ -n "${bcm}" ]] && ! has_wireless_iface; then
+    if is_immutable_edition; then
+      echo "  [info] Immutable edition detected: plug in Ethernet or USB tethering; Broadcom DKMS drivers require Regular edition"
+    elif [[ "${dry_run}" == "1" ]]; then
+      echo "  [dry-run] Would run: pacman -S --needed --noconfirm dkms linux-headers broadcom-wl-dkms"
+    else
+      pacman -S --needed --noconfirm dkms linux-headers broadcom-wl-dkms
+      echo "  [ok] Installed broadcom-wl-dkms (reboot to activate Wi-Fi)"
+    fi
+  fi
+
+  if ! cs8409_module_loaded && { [[ -n "$(detect_cs8409_hardware)" ]] || [[ "${product}" == iMac18,* ]]; }; then
+    echo "  [info] Internal iMac CS8409 speakers need the upstream out-of-tree DKMS module:"
+    echo "         git clone https://github.com/egorenar/snd-hda-codec-cs8409.git && cd snd-hda-codec-cs8409 && make && sudo make install"
+  fi
+}
+
+case "${MODE}" in
+  status)
+    print_status
+    ;;
+  dry-run)
+    run_plan 1
+    ;;
+  apply)
+    run_plan 0
+    ;;
+esac

@@ -1,0 +1,50 @@
+pkgname=openbattlenet
+_commit=22661cdd2769f200ad6c2d70c0e29143fddc81e6
+pkgver=0.1.0.r20261223.22661cd
+pkgrel=1
+pkgdesc="Open-source Rust game launcher for Battle.net titles on Linux"
+arch=('x86_64')
+url="https://github.com/GloriousEggroll/openbnet"
+license=('GPL-3.0-or-later')
+options=('!debug' '!lto')
+depends=(
+  'bubblewrap'
+  'gtk4'
+  'hicolor-icon-theme'
+  'libsoup3'
+  'libxkbcommon'
+  'python'
+  'umu-launcher'
+  'webkitgtk-6.0'
+  'wpewebkit'
+  'xdg-dbus-proxy'
+)
+optdepends=(
+  'gnome-keyring: GNOME desktop keyring for storing Battle.net sign-in sessions'
+  'gst-plugins-good: in-launcher video playback'
+  'kwallet: KDE desktop keyring for storing Battle.net sign-in sessions'
+  'vulkan-icd-loader: hardware Vulkan rendering'
+)
+makedepends=(
+  'cargo'
+  'cmake'
+  'git'
+  'pkgconf'
+  'rust'
+)
+provides=('openbnet')
+conflicts=('openbnet' 'openbnet-git')
+source=("openbnet::git+${url}.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/openbnet"
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  export CARGO_PROFILE_RELEASE_LTO=off
+  cargo build --release --locked     -p openbnet     -p openbnet-webview     -p openbnet-webpane     -p openbnet-voice
+}
+
+package() {
+  cd "${srcdir}/openbnet"
+  sh packaging/install.sh "${pkgdir}" /usr "${srcdir}/target/release"
+}

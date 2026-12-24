@@ -1,0 +1,452 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DANKBOT_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/dankos"
+DANKBOT_CONFIG="$DANKBOT_CONFIG_DIR/dankbot.toml"
+DANKBOT_PAIRING="$DANKBOT_CONFIG_DIR/pairing.toml"
+DANKBOT_FREEFALL_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/freefall/config.toml"
+DANKBOT_LOCAL_OLLAMA_URL="http://127.0.0.1:11434"
+DANKBOT_ROUTE_LOG="$DANKBOT_CONFIG_DIR/dankbot-route.log"
+DANKBOT_DEFAULT_MAX_CHARS=600
+DANKBOT_DEFAULT_MAX_WORDS=120
+DANKBOT_DEFAULT_TIMEOUT=60
+
+dankbot_die() {
+  echo "dankbot-route: $*" >&2
+  exit 1
+}
+
+dankbot_toml_get() {
+  local file="$1" section="$2" key="$3"
+  [[ -f "$file" ]] || return 0
+  awk -v want_section="$section" -v want_key="$key" '
+    /^[[:space:]]*\[/ {
+      line = $0
+      sub(/^[[:space:]]*\[[[:space:]]*/, "", line)
+      sub(/[[:space:]]*\].*$/, "", line)
+      current = line
+      next
+    }
+    {
+      line = $0
+      sub(/^[[:space:]]*/, "", line)
+      if (current != want_section) next
+      eq = index(line, "=")
+      if (eq == 0) next
+      k = substr(line, 1, eq - 1)
+      gsub(/[[:space:]]/, "", k)
+      if (k != want_key) next
+      v = substr(line, eq + 1)
+      sub(/^[[:space:]]*/, "", v)
+      if (v ~ /^"/) {
+        sub(/^"/, "", v)
+        sub(/".*$/, "", v)
+      } else {
+        sub(/[[:space:]]*$/, "", v)
+      }
+      print v
+      exit
+    }
+  ' "$file"
+}
+
+set_toml_value() {
+  local file="$1" section="$2" key="$3" value="$4"
+  mkdir -p "$(dirname "$file")"
+  [[ -f "$file" ]] || : > "$file"
+  awk -v want_section="$section" -v want_key="$key" -v value="$value" '
+    function emit_missing() {
+      if (done) return
+      if (want_section != "" && !seen_section) {
+        print ""
+        print "[" want_section "]"
+      }
+      print want_key " = " value
+      done = 1
+    }
+    BEGIN { current = ""; done = 0; seen_section = (want_section == "") }
+    /^[[:space:]]*\[/ {
+      if (current == want_section) emit_missing()
+      line = $0
+      sub(/^[[:space:]]*\[[[:space:]]*/, "", line)
+      sub(/[[:space:]]*\].*$/, "", line)
+      current = line
+      if (current == want_section) seen_section = 1
+      print
+      next
+    }
+    {
+      line = $0
+      sub(/^[[:space:]]*/, "", line)
+      eq = index(line, "=")
+      if (!done && current == want_section && eq > 0) {
+        k = substr(line, 1, eq - 1)
+        gsub(/[[:space:]]/, "", k)
+        if (k == want_key) {
+          print want_key " = " value
+          done = 1
+          next
+        }
+      }
+      print
+    }
+    END { emit_missing() }
+  ' "$file" > "$file.tmp"
+  mv "$file.tmp" "$file"
+}
+
+route_mode() {
+  local mode
+  mode="$(dankbot_toml_get "$DANKBOT_CONFIG" "" routing)"
+  case "$mode" in
+    auto|local|cloud) echo "$mode" ;;
+    *) echo auto ;;
+  esac
+}
+
+cloud_endpoint() {
+  local url
+  url="$(dankbot_toml_get "$DANKBOT_PAIRING" cloud url)"
+  [[ -n "$url" ]] || url="$(dankbot_toml_get "$DANKBOT_CONFIG" cloud url)"
+  echo "$url"
+}
+
+local_model() {
+  local model
+  model="$(dankbot_toml_get "$DANKBOT_CONFIG" "" model)"
+  echo "${model:-qwen2.5vl:3b}"
+}
+
+set_mode() {
+  local mode="$1" model
+  [[ "$mode" =~ ^(auto|local|cloud)$ ]] || dankbot_die "mode must be auto, local or cloud"
+  mkdir -p "$DANKBOT_CONFIG_DIR"
+  set_toml_value "$DANKBOT_CONFIG" "" routing "\"$mode\""
+  model="$(local_model)"
+  case "$mode" in
+    auto|local)
+      set_toml_value "$DANKBOT_CONFIG" "" mode "\"local\""
+      set_toml_value "$DANKBOT_FREEFALL_CONFIG" "" provider "\"ollama:$model\""
+      set_toml_value "$DANKBOT_FREEFALL_CONFIG" base_urls ollama "\"$DANKBOT_LOCAL_OLLAMA_URL/v1\""
+      ;;
+    cloud)
+      set_toml_value "$DANKBOT_CONFIG" "" mode "\"cloud\""
+      if [[ -n "$(cloud_endpoint)" ]]; then
+        set_toml_value "$DANKBOT_FREEFALL_CONFIG" "" provider "\"openai-compatible:$model\""
+        set_toml_value "$DANKBOT_FREEFALL_CONFIG" base_urls openai-compatible "\"$(cloud_endpoint)\""
+      fi
+      ;;
+  esac
+  echo "DankBot routing mode: $mode"
+}
+
+prompt_words() {
+  wc -w <<< "$1" | tr -d ' '
+}
+
+wants_cloud() {
+  local lower
+  lower="$(tr '[:upper:]' '[:lower:]' <<< "$1")"
+  local phrase
+  for phrase in "deep dive" "deep help" "deep review" "think hard" "think harder" "ask the cloud" "use the cloud" "cloud bot" "ask grok" "ask astra" "escalate" "whole codebase" "entire codebase" "entire project" "architecture review" "large refactor"; do
+    [[ "$lower" == *"$phrase"* ]] && return 0
+  done
+  return 1
+}
+
+decide() {
+  local prompt="$1" mode chars words max_chars max_words
+  mode="$(route_mode)"
+  DECISION=""
+  REASON=""
+  if [[ "$mode" == "local" ]]; then
+    DECISION="local"
+    REASON="manual local mode"
+    return
+  fi
+  if [[ "$mode" == "cloud" ]]; then
+    DECISION="cloud"
+    REASON="manual cloud mode"
+    return
+  fi
+  if [[ "$LOCAL_FAILED" -eq 1 ]]; then
+    DECISION="cloud"
+    REASON="local inference failed or timed out"
+    return
+  fi
+  max_chars="$(dankbot_toml_get "$DANKBOT_CONFIG" routing max_chars)"
+  max_words="$(dankbot_toml_get "$DANKBOT_CONFIG" routing max_words)"
+  [[ "$max_chars" =~ ^[0-9]+$ ]] || max_chars="$DANKBOT_DEFAULT_MAX_CHARS"
+  [[ "$max_words" =~ ^[0-9]+$ ]] || max_words="$DANKBOT_DEFAULT_MAX_WORDS"
+  chars="${#prompt}"
+  words="$(prompt_words "$prompt")"
+  if wants_cloud "$prompt"; then
+    DECISION="cloud"
+    REASON="prompt asks for deep or cloud help"
+  elif (( chars > max_chars )); then
+    DECISION="cloud"
+    REASON="prompt is ${chars} characters, over the ${max_chars} character local limit"
+  elif (( words > max_words )); then
+    DECISION="cloud"
+    REASON="prompt is ${words} words, over the ${max_words} word local limit"
+  else
+    DECISION="local"
+    REASON="everyday prompt handled on this PC"
+  fi
+}
+
+log_route() {
+  mkdir -p "$DANKBOT_CONFIG_DIR"
+  printf '%s mode=%s route=%s reason=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(route_mode)" "$1" "$2" >> "$DANKBOT_ROUTE_LOG"
+}
+
+print_decision() {
+  echo "route=$DECISION"
+  echo "mode=$(route_mode)"
+  echo "reason=$REASON"
+  if [[ "$DECISION" == "cloud" ]]; then
+    echo "cloud_endpoint=$(cloud_endpoint)"
+  else
+    echo "model=$(local_model)"
+  fi
+}
+
+json_escape() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+extract_json_string() {
+  local key="$1"
+  python3 -c '
+import json, sys
+key = sys.argv[1]
+raw = sys.stdin.read()
+try:
+    data = json.loads(raw)
+except Exception:
+    sys.exit(1)
+value = data
+for part in key.split("."):
+    if isinstance(value, dict) and part in value:
+        value = value[part]
+    else:
+        sys.exit(1)
+if isinstance(value, str):
+    sys.stdout.write(value)
+else:
+    sys.exit(1)
+' "$key"
+}
+
+ask_local() {
+  local prompt="$1" timeout="$2" model payload response
+  model="$(local_model)"
+  command -v curl >/dev/null 2>&1 || return 1
+  if ! curl -fsS -m 2 "$DANKBOT_LOCAL_OLLAMA_URL/api/version" >/dev/null 2>&1; then
+    systemctl --user start dankos-ollama.service >/dev/null 2>&1 || return 1
+    local i
+    for (( i = 0; i < 50; i++ )); do
+      curl -fsS -m 2 "$DANKBOT_LOCAL_OLLAMA_URL/api/version" >/dev/null 2>&1 && break
+      sleep 0.2
+    done
+    curl -fsS -m 2 "$DANKBOT_LOCAL_OLLAMA_URL/api/version" >/dev/null 2>&1 || return 1
+  fi
+  payload="{\"model\":\"$(json_escape "$model")\",\"prompt\":\"$(json_escape "$prompt")\",\"stream\":false}"
+  response="$(curl -fsS -m "$timeout" -H 'Content-Type: application/json' -d "$payload" "$DANKBOT_LOCAL_OLLAMA_URL/api/generate" 2>/dev/null)" || return 1
+  printf '%s' "$response" | extract_json_string response
+}
+
+ask_cloud() {
+  local prompt="$1" timeout="$2" url token="" payload response
+  url="$(cloud_endpoint)"
+  [[ -n "$url" ]] || return 1
+  if [[ -f "$DANKBOT_PAIRING" ]]; then
+    token="$(dankbot_toml_get "$DANKBOT_PAIRING" "" token)"
+  fi
+  payload="{\"protocol\":\"dankbot/1\",\"input\":{\"kind\":\"text\",\"text\":\"$(json_escape "$prompt")\"}}"
+  local args=(-fsS -m "$timeout" -H 'Content-Type: application/json' -d "$payload")
+  [[ -z "$token" ]] || args+=(-H "Authorization: Bearer $token")
+  response="$(curl "${args[@]}" "${url%/}/v1/turn" 2>/dev/null)" || return 1
+  printf '%s' "$response" | extract_json_string reply || printf '%s' "$response"
+}
+
+run_prompt() {
+  local prompt="$1" timeout answer
+  timeout="$(dankbot_toml_get "$DANKBOT_CONFIG" routing timeout)"
+  [[ "$timeout" =~ ^[0-9]+$ ]] || timeout="$DANKBOT_DEFAULT_TIMEOUT"
+  decide "$prompt"
+  if [[ "$DECISION" == "local" ]]; then
+    if answer="$(ask_local "$prompt" "$timeout")" && [[ -n "$answer" ]]; then
+      log_route local "$REASON"
+      print_decision
+      printf '%s\n' "$answer"
+      return 0
+    fi
+    if [[ "$(route_mode)" == "auto" ]]; then
+      DECISION="cloud"
+      REASON="local inference failed or timed out"
+    else
+      log_route local "local inference failed"
+      print_decision
+      dankbot_die "local inference failed and routing mode is local"
+    fi
+  fi
+  log_route cloud "$REASON"
+  print_decision
+  if [[ -z "$(cloud_endpoint)" ]]; then
+    dankbot_die "cloud route chosen, but no cloud bot is paired yet. Pair one with: dankos-dankbot-invite --pair-cloud URL"
+  fi
+  if answer="$(ask_cloud "$prompt" "$timeout")" && [[ -n "$answer" ]]; then
+    printf '%s\n' "$answer"
+    return 0
+  fi
+  dankbot_die "the paired cloud bot did not answer"
+}
+
+pick_mode() {
+  local choice="" current
+  current="$(route_mode)"
+  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v kdialog >/dev/null 2>&1; then
+    choice="$(kdialog --title "DankBot Mode" --radiolist "Choose how DankBot answers:" \
+      auto "Auto (Local -> Cloud)" "$([[ "$current" == auto ]] && echo on || echo off)" \
+      local "Local Only" "$([[ "$current" == local ]] && echo on || echo off)" \
+      cloud "Cloud Bot" "$([[ "$current" == cloud ]] && echo on || echo off)" 2>/dev/null || true)"
+  elif [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
+    choice="$(zenity --list --title "DankBot Mode" --radiolist --column "" --column "Mode" --column "Name" \
+      "$([[ "$current" == auto ]] && echo TRUE || echo FALSE)" auto "Auto (Local -> Cloud)" \
+      "$([[ "$current" == local ]] && echo TRUE || echo FALSE)" local "Local Only" \
+      "$([[ "$current" == cloud ]] && echo TRUE || echo FALSE)" cloud "Cloud Bot" 2>/dev/null || true)"
+  elif [[ -t 0 ]]; then
+    echo "Current mode: $current"
+    echo "1) Auto (Local -> Cloud)"
+    echo "2) Local Only"
+    echo "3) Cloud Bot"
+    read -rp "Choose 1, 2 or 3: " choice
+    case "$choice" in
+      1) choice="auto" ;;
+      2) choice="local" ;;
+      3) choice="cloud" ;;
+    esac
+  else
+    dankbot_die "no picker available; use --set-mode auto|local|cloud"
+  fi
+  [[ -n "$choice" ]] || { echo "DankBot routing mode unchanged: $current"; return 0; }
+  set_mode "$choice"
+}
+
+show_status() {
+  echo "Routing mode:      $(route_mode)"
+  echo "Local model:       $(local_model)"
+  echo "Cloud bot:         $(cloud_endpoint)"
+  echo "Config file:       $DANKBOT_CONFIG"
+}
+
+usage() {
+  cat <<'EOF'
+Usage: dankos-dankbot-route [OPTIONS] [PROMPT]
+
+Decide or run a DankBot request with tiered local-to-cloud routing.
+
+Options:
+  --prompt TEXT           Prompt to route (or pass it as an argument, or on stdin).
+  --decide                Print the route without running inference (default).
+  --run                   Run the prompt on the chosen route and print the answer.
+  --local-failed          Treat local inference as failed, so auto mode escalates.
+  --set-mode auto|local|cloud
+                          Save the routing mode.
+  --get-mode              Print the saved routing mode.
+  --pick                  Open the manual mode picker.
+  --status                Show routing mode, local model and cloud bot.
+  -h, --help              Show this help message and exit.
+EOF
+}
+
+ACTION="decide"
+PROMPT=""
+HAVE_PROMPT=0
+LOCAL_FAILED=0
+SET_MODE=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --prompt)
+      [[ $# -ge 2 ]] || dankbot_die "--prompt needs text"
+      PROMPT="$2"
+      HAVE_PROMPT=1
+      shift 2
+      ;;
+    --prompt=*)
+      PROMPT="${1#--prompt=}"
+      HAVE_PROMPT=1
+      shift
+      ;;
+    --decide) ACTION="decide"; shift ;;
+    --run) ACTION="run"; shift ;;
+    --local-failed) LOCAL_FAILED=1; shift ;;
+    --set-mode)
+      [[ $# -ge 2 ]] || dankbot_die "--set-mode needs auto, local or cloud"
+      ACTION="set-mode"
+      SET_MODE="$2"
+      shift 2
+      ;;
+    --set-mode=*)
+      ACTION="set-mode"
+      SET_MODE="${1#--set-mode=}"
+      shift
+      ;;
+    --get-mode) ACTION="get-mode"; shift ;;
+    --pick) ACTION="pick"; shift ;;
+    --status) ACTION="status"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --)
+      shift
+      if [[ $# -gt 0 ]]; then
+        PROMPT="$*"
+        HAVE_PROMPT=1
+      fi
+      break
+      ;;
+    -*)
+      usage >&2
+      dankbot_die "unknown option: $1"
+      ;;
+    *)
+      if [[ "$HAVE_PROMPT" -eq 1 ]]; then
+        PROMPT+=" $1"
+      else
+        PROMPT="$1"
+        HAVE_PROMPT=1
+      fi
+      shift
+      ;;
+  esac
+done
+
+case "$ACTION" in
+  set-mode) set_mode "$SET_MODE" ;;
+  get-mode) route_mode ;;
+  pick) pick_mode ;;
+  status) show_status ;;
+  decide|run)
+    if [[ "$HAVE_PROMPT" -eq 0 ]]; then
+      if [[ ! -t 0 ]]; then
+        PROMPT="$(cat)"
+        HAVE_PROMPT=1
+      fi
+    fi
+    [[ "$HAVE_PROMPT" -eq 1 ]] || dankbot_die "no prompt given"
+    if [[ "$ACTION" == "run" ]]; then
+      run_prompt "$PROMPT"
+    else
+      decide "$PROMPT"
+      log_route "$DECISION" "$REASON"
+      print_decision
+    fi
+    ;;
+esac

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Intel Mac Helper
+GenericName=Intel Mac Hardware Setup
+Comment=Check and configure 2017 iMac Wi-Fi, internal speakers, and Mac fan control
+Exec=konsole -e env DANKOS_IMAC_PAUSE=1 /usr/local/bin/dankos-imac-setup --status
+Icon=computer
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=imac;mac;apple;wifi;broadcom;mbpfan;audio;cs8409;dankos;

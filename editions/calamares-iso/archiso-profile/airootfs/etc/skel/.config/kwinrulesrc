@@ -1,0 +1,14 @@
+[1]
+Description=DankOS Brave Picture-in-Picture Always On Top
+above=true
+aboverule=3
+desktopsall=true
+desktopsallrule=3
+title=Picture in picture
+titlematch=2
+wmclass=brave-browser
+wmclassmatch=2
+
+[General]
+count=1
+rules=1

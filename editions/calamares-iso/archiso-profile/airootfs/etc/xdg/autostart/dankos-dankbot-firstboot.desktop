@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankBot First Boot Setup
+Comment=Set up DankBot once on first login and show the cloud bot pairing invite
+Exec=/usr/local/bin/dankos-dankbot-autostart
+Icon=dankos-logo
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-after=panel
+X-GNOME-Autostart-enabled=true

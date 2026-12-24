@@ -1,0 +1,45 @@
+pkgname=dankos-package-installer
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="DankOS native Rust two-tab package installer for Arch, AUR, Flatpak, and AppImages"
+arch=('x86_64')
+url="https://github.com/Shard-Works-Studios/DankOS"
+license=('MIT')
+depends=('gcc-libs' 'polkit' 'curl' 'fuse2')
+makedepends=('cargo' 'rust')
+optdepends=(
+  'paru: build and install AUR packages'
+  'flatpak: search, install, and run Flathub apps'
+  'archlinux-appstream-data: rich AppStream package descriptions'
+)
+options=('!lto')
+
+_repo_root() {
+  if [[ -n "${DANKOS_REPO_ROOT:-}" ]]; then
+    printf '%s\n' "${DANKOS_REPO_ROOT}"
+  else
+    cd "${startdir}/../.." && pwd
+  fi
+}
+
+build() {
+  local root
+  root="$(_repo_root)"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cd "${root}/tools/package-installer"
+  cargo build --release --locked
+}
+
+check() {
+  local root
+  root="$(_repo_root)"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cd "${root}/tools/package-installer"
+  cargo test --locked
+}
+
+package() {
+  install -Dm755 "${srcdir}/target/release/dankos-package-installer" "${pkgdir}/usr/bin/dankos-package-installer"
+}

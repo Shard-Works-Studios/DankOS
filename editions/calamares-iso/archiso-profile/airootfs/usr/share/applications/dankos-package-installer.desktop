@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Package Installer
+Comment=Install, open, and remove Arch, AUR, Flatpak, and AppImage applications
+Exec=/usr/bin/dankos-package-installer gui
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;PackageManager;
+Keywords=packages;apps;software;pacman;aur;flatpak;appimage;
+StartupNotify=true

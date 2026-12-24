@@ -13,6 +13,8 @@ MANIFESTS=(
   "${REPO_ROOT}/packages/base.txt"
   "${REPO_ROOT}/packages/desktop-kde-omarchy.txt"
   "${REPO_ROOT}/packages/gaming-mode.txt"
+  "${REPO_ROOT}/packages/gaming-next.txt"
+  "${REPO_ROOT}/packages/vm-overlay.txt"
   "${REPO_ROOT}/packages/dankbot.txt"
   "${REPO_ROOT}/editions/calamares-iso/packages-live.txt"
 )
@@ -86,17 +88,17 @@ check "profiledef.sh parses" bash -n "${PROFILEDEF}"
 check "iso_name is dank-os-immutable" grep -qx 'iso_name="dank-os-immutable"' "${PROFILEDEF}"
 check "iso_label is DANKOS_IMM" grep -qx 'iso_label="DANKOS_IMM"' "${PROFILEDEF}"
 
-for shared in   airootfs/etc/calamares/modules/partition.conf   airootfs/etc/calamares/modules/mount.conf   airootfs/usr/local/bin/dankos-install-limine   airootfs/usr/local/bin/dankos-cleanup-live   airootfs/usr/local/bin/dankos-setup-gpu   airootfs/usr/local/bin/dankos-setup-handheld   airootfs/usr/local/bin/dankos-gamemode-session   airootfs/usr/local/bin/dankos-setup-hyprland   airootfs/usr/local/bin/dankos-dankbot   airootfs/usr/local/bin/dankos-dankbot-setup   airootfs/usr/lib/systemd/user/dankos-ollama.service   airootfs/etc/udev/rules.d/71-dankos-game-devices.rules   airootfs/etc/systemd/system/dankos-handheld-setup.service   airootfs/usr/share/pixmaps/dankos-logo.png   airootfs/usr/share/icons/hicolor/256x256/apps/dankos-logo.png   airootfs/usr/share/dankos/boot/limine-dankos-spawn-1920x1080.png   airootfs/usr/share/wallpapers/DankOSCyberShrine/contents/images/3840x2160.png   airootfs/etc/skel/Desktop/calamares.desktop   limine/limine.conf   pacman.conf; do
+for shared in airootfs/etc/calamares/modules/partition.conf airootfs/etc/calamares/modules/mount.conf airootfs/usr/local/bin/dankos-install-limine airootfs/usr/local/bin/dankos-cleanup-live airootfs/usr/local/bin/dankos-setup-gpu airootfs/usr/local/bin/dankos-setup-handheld airootfs/usr/local/bin/dankos-imac-setup airootfs/usr/local/bin/dankos-gamemode-session airootfs/usr/local/bin/dankos-setup-hyprland airootfs/usr/local/bin/dankos-dankbot airootfs/usr/local/bin/dankos-dankbot-autostart airootfs/usr/local/bin/dankos-dankbot-invite airootfs/usr/local/bin/dankos-dankbot-route airootfs/usr/local/bin/dankos-dankbot-setup airootfs/usr/local/bin/dankos-pkg-helper airootfs/usr/share/polkit-1/actions/org.dankos.pkghelper.policy airootfs/usr/share/applications/dankos-package-installer.desktop airootfs/usr/share/applications/dankos-appimage-handler.desktop airootfs/usr/share/applications/dankos-dankbot-invite.desktop airootfs/usr/share/applications/dankos-dankbot-mode.desktop airootfs/etc/xdg/autostart/dankos-dankbot-firstboot.desktop airootfs/etc/skel/.config/mimeapps.list airootfs/usr/lib/systemd/user/dankos-ollama.service airootfs/etc/udev/rules.d/71-dankos-game-devices.rules airootfs/etc/systemd/system/dankos-handheld-setup.service airootfs/usr/share/pixmaps/dankos-logo.png airootfs/usr/share/icons/hicolor/256x256/apps/dankos-logo.png airootfs/usr/share/dankos/boot/limine-dankos-spawn-1920x1080.png airootfs/usr/share/wallpapers/DankOSCyberShrine/contents/images/3840x2160.png airootfs/etc/skel/Desktop/calamares.desktop airootfs/etc/skel/.config/kwinrulesrc limine/limine.conf pacman.conf; do
   check "shared core present: ${shared}" has_file "${shared}"
 done
 shared_wallpapers="$(find "${OUT_PROFILE}/airootfs/usr/share/wallpapers" -mindepth 1 -maxdepth 1 -type d | wc -l)"
 check "all 9 shared wallpapers present (found ${shared_wallpapers})" test "${shared_wallpapers}" -eq 9
 
-for imm in   airootfs/etc/os-release   airootfs/etc/dankos/immutable.conf   airootfs/etc/arkdep/config   airootfs/etc/arkdep/arkdep-build.toml   airootfs/etc/arkdep/targets/amd.env   airootfs/etc/arkdep/targets/nvidia.env   airootfs/etc/calamares/settings.conf   airootfs/etc/calamares/modules/shellprocess-immutable.conf   airootfs/etc/calamares/branding/dank-os/branding.desc   airootfs/etc/systemd/user/dankos-immutable-update-check.timer   airootfs/etc/systemd/user/dankos-immutable-update-check.service   airootfs/usr/share/applications/dankos-immutable-update.desktop; do
+for imm in airootfs/etc/os-release airootfs/etc/dankos/immutable.conf airootfs/etc/arkdep/config airootfs/etc/arkdep/arkdep-build.toml airootfs/etc/arkdep/targets/amd.env airootfs/etc/arkdep/targets/nvidia.env airootfs/etc/calamares/settings.conf airootfs/etc/calamares/modules/shellprocess-immutable.conf airootfs/etc/calamares/branding/dank-os/branding.desc airootfs/etc/systemd/user/dankos-immutable-update-check.timer airootfs/etc/systemd/user/dankos-immutable-update-check.service airootfs/usr/share/applications/dankos-immutable-update.desktop; do
   check "immutable asset present: ${imm}" has_file "${imm}"
 done
 
-for bin in   airootfs/usr/local/bin/dankos-immutable-update   airootfs/usr/local/bin/dankos-arkdep-limine-sync   airootfs/usr/local/bin/dankos-install-immutable   airootfs/usr/local/bin/dankos-setup-handheld   airootfs/usr/local/bin/dankos-dankbot   airootfs/usr/local/bin/dankos-dankbot-setup; do
+for bin in airootfs/usr/local/bin/dankos-immutable-update airootfs/usr/local/bin/dankos-arkdep-limine-sync airootfs/usr/local/bin/dankos-install-immutable airootfs/usr/local/bin/dankos-setup-handheld airootfs/usr/local/bin/dankos-imac-setup airootfs/usr/local/bin/dankos-pkg-helper airootfs/usr/local/bin/dankos-dankbot airootfs/usr/local/bin/dankos-dankbot-autostart airootfs/usr/local/bin/dankos-dankbot-invite airootfs/usr/local/bin/dankos-dankbot-route airootfs/usr/local/bin/dankos-dankbot-setup; do
   check "immutable executable present: ${bin}" has_exec "${bin}"
 done
 
@@ -107,7 +109,7 @@ check "mutable updater desktop file replaced" no_path airootfs/usr/share/applica
 check "Calamares wired to shellprocess@immutable" grep -q 'shellprocess@immutable' "${OUT_PROFILE}/airootfs/etc/calamares/settings.conf"
 check "Limine live menu branded for DankOS Immutable" grep -q 'DankOS Immutable Live & Installer' "${OUT_PROFILE}/limine/limine.conf"
 
-for p in plasma-desktop sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan inputplumber steam-devices bluez power-profiles-daemon; do
+for p in plasma-desktop sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan python wl-clipboard inputplumber steam-devices bluez power-profiles-daemon fuse2 lutris goverlay protontricks lact archlinux-appstream-data virt-manager qemu-desktop libvirt edk2-ovmf; do
   check "package present: ${p}" pkg_present "${p}"
 done
 check "firefox absent (Brave only)" pkg_absent "fire""fox"

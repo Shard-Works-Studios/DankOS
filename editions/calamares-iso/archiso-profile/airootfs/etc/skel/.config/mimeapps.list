@@ -1,0 +1,3 @@
+[Default Applications]
+application/vnd.appimage=dankos-appimage-handler.desktop
+application/x-iso9660-appimage=dankos-appimage-handler.desktop

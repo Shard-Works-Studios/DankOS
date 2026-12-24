@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankBot Pairing Invite
+Comment=Show or copy the DankBot cloud bot pairing invite
+Exec=/usr/local/bin/dankos-dankbot-invite --gui
+Icon=dankos-logo
+Terminal=false
+Categories=Settings;
+Keywords=dankbot;pairing;invite;cloud;
+StartupNotify=false
