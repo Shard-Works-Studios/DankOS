@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Rumble
+Comment=Rumble (opens in Brave)
+Exec=brave --app=https://rumble.com
+Icon=dankos-rumble
+Terminal=false
+Categories=Network;
+StartupNotify=true

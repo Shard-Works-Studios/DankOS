@@ -1,0 +1,50 @@
+/* DankOSSpawn — Cinnamon shell theme for DankOS Build 2.
+ * Starts from Cinnamon's own default theme (kept current by the cinnamon package),
+ * then applies the Spawn charcoal-gray palette. No copied upstream CSS.
+ * Palette: #070708 obsidian, #131314 / #202021 charcoal, #FAFAFA text,
+ *          #3CC8D2 Spawn cyan, #719DEF electric blue (secondary).
+ */
+@import url("/usr/share/cinnamon/theme/cinnamon.css");
+
+stage {
+  color: #FAFAFA;
+  selection-background-color: #3CC8D2;
+  selection-color: #070708;
+}
+
+.panel-top, .panel-bottom, .panel-left, .panel-right {
+  color: #FAFAFA;
+  background-color: #131314;
+}
+
+.panel-bottom {
+  border-top: 1px solid #202021;
+}
+
+#panel:highlight {
+  background-color: #202021;
+}
+
+.popup-menu, .popup-menu-content {
+  color: #FAFAFA;
+}
+
+.switcher-list {
+  background-color: #070708;
+  border: 1px solid #202021;
+}
+
+.switcher-list .item-box:selected {
+  background-color: #202021;
+  border-color: #3CC8D2;
+}
+
+.notification-banner, .modal-dialog {
+  background-color: #131314;
+  color: #FAFAFA;
+  border: 1px solid #202021;
+}
+
+StScrollBar StButton#vhandle, StScrollBar StButton#hhandle {
+  background-color: rgba(60, 200, 210, 0.55);
+}

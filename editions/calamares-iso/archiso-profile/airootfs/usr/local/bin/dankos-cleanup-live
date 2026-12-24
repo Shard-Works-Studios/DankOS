@@ -4,6 +4,8 @@
 set -euo pipefail
 
 rm -f /etc/sddm.conf.d/autologin.conf
+# Cinnamon edition (Build 2) live auto-login; harmless no-op on the KDE edition.
+rm -f /etc/lightdm/lightdm.conf.d/50-dankos-live.conf
 rm -f /etc/sudoers.d/liveuser
 rm -f /etc/mkinitcpio.conf.d/archiso.conf
 rm -f /etc/skel/Desktop/calamares.desktop

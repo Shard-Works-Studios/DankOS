@@ -30,16 +30,20 @@ impl CategoryFilter {
             Self::Category(ToolCategory::AudioVideoStreaming) => "Audio, Video & Streaming",
             Self::Category(ToolCategory::GamingLaunchers) => "Gaming Launchers",
             Self::Category(ToolCategory::LocalAi) => "Local AI",
+            Self::Category(ToolCategory::Platforms) => "Platforms",
+            Self::Category(ToolCategory::DesktopSessions) => "Desktop Sessions",
         }
     }
 
-    const ALL_TABS: [Self; 6] = [
+    const ALL_TABS: [Self; 8] = [
         Self::All,
         Self::Category(ToolCategory::GameDev),
         Self::Category(ToolCategory::Art3d2d),
         Self::Category(ToolCategory::AudioVideoStreaming),
         Self::Category(ToolCategory::GamingLaunchers),
         Self::Category(ToolCategory::LocalAi),
+        Self::Category(ToolCategory::Platforms),
+        Self::Category(ToolCategory::DesktopSessions),
     ];
 }
 
@@ -438,6 +442,8 @@ impl WelcomeApp {
             InstallMethod::AppImage => badge("AppImage", color_rgb(0x8C, 0x4A, 0x1F)),
             InstallMethod::External => badge("External", color_rgb(0x47, 0x4B, 0x59)),
             InstallMethod::Planned => badge("Planned", color_rgb(0x47, 0x4B, 0x59)),
+            InstallMethod::WebApp => badge("Brave shortcut", color_rgb(0x1F, 0x5F, 0x66)),
+            InstallMethod::Setup => badge("Setup", color_rgb(0x2F, 0x4A, 0x7A)),
         };
 
         let left_control: Element<'_, Message> = match tool.status {

@@ -1,0 +1,7 @@
+# DankOS default applications — Brave is the default browser.
+[Default Applications]
+x-scheme-handler/http=brave-browser.desktop
+x-scheme-handler/https=brave-browser.desktop
+text/html=brave-browser.desktop
+inode/directory=nemo.desktop
+text/plain=org.x.editor.desktop

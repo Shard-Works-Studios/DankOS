@@ -8,6 +8,8 @@ EFI_MOUNT="/boot"
 EFI_BOOT_DIR="${EFI_MOUNT}/EFI/BOOT"
 LIMINE_EFI_SRC="/usr/share/limine/BOOTX64.EFI"
 LIMINE_CONF="${EFI_MOUNT}/limine.conf"
+LIMINE_WALLPAPER_SRC="/usr/share/dankos/boot/limine-dankos-spawn-1920x1080.png"
+LIMINE_WALLPAPER_DST="${EFI_MOUNT}/dankos/limine-dankos-spawn-1920x1080.png"
 
 if [[ ! -f "${LIMINE_EFI_SRC}" ]]; then
   echo "error: ${LIMINE_EFI_SRC} not found (is the limine package installed?)" >&2
@@ -58,22 +60,44 @@ fi
 # Install Limine UEFI binary
 install -Dm644 "${LIMINE_EFI_SRC}" "${EFI_BOOT_DIR}/BOOTX64.EFI"
 
+# Install Spawn charcoal Limine boot wallpaper if present
+WALLPAPER_BLOCK=""
+if [[ -f "${LIMINE_WALLPAPER_SRC}" ]]; then
+  install -Dm644 "${LIMINE_WALLPAPER_SRC}" "${LIMINE_WALLPAPER_DST}"
+  WALLPAPER_BLOCK="wallpaper: boot():/dankos/limine-dankos-spawn-1920x1080.png
+wallpaper_style: stretched"
+fi
+
 # Register UEFI boot entry when booted under UEFI
 if [[ -d /sys/firmware/efi/efivars ]] && command -v efibootmgr >/dev/null 2>&1; then
   EFI_DEV="$(findmnt -n -o SOURCE "${EFI_MOUNT}")"
   EFI_DISK="$(lsblk -no PKNAME "${EFI_DEV}")"
   EFI_PART="$(lsblk -no PARTN "${EFI_DEV}")"
   if [[ -n "${EFI_DISK}" && -n "${EFI_PART}" ]]; then
-    efibootmgr --create       --disk "/dev/${EFI_DISK}"       --part "${EFI_PART}"       --label "DankOS (Limine)"       --loader '\EFI\BOOT\BOOTX64.EFI'       --unicode || true
+    efibootmgr --create \
+      --disk "/dev/${EFI_DISK}" \
+      --part "${EFI_PART}" \
+      --label "DankOS (Limine)" \
+      --loader '\EFI\BOOT\BOOTX64.EFI' \
+      --unicode || true
   fi
 fi
 
-# Write Limine configuration
+# Write Limine configuration (Spawn charcoal-gray theme)
 cat > "${LIMINE_CONF}" <<EOF
 timeout: 5
 graphics: yes
-interface_branding: DankOS
-wallpaper_style: stretched
+# ---- DankOS Spawn charcoal-gray Limine theme (global options) ----
+# Palette (Spawn game app): obsidian 070708, charcoal 131314 / 202021,
+# text fafafa, muted 9ca3af, cyan-teal 3cc8d2, electric blue 719def.
+interface_branding: DankOS — Shard Works Studios
+interface_branding_colour: 6
+term_background: 070708
+term_foreground: fafafa
+term_palette: 070708;ef4444;34d399;fcd34d;719def;1e8c96;3cc8d2;9ca3af
+term_palette_bright: 202021;f87171;6ee7b7;fde68a;93b8f5;3cc8d2;7fe3ea;fafafa
+backdrop: 070708
+${WALLPAPER_BLOCK}
 
 /DankOS
     protocol: linux

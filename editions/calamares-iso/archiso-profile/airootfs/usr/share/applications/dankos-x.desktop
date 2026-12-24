@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=X
+Comment=X (opens in Brave)
+Exec=brave --app=https://x.com
+Icon=dankos-x
+Terminal=false
+Categories=Network;
+StartupNotify=true

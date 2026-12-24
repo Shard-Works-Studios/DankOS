@@ -1,0 +1,16 @@
+{
+  "name": "DankOS-Spawn-Charcoal",
+  "display_name": "DankOS Spawn Charcoal",
+  "author": "Shard Works Studios",
+  "version": "v1.0.0",
+  "description": "Spawn charcoal-gray look for Steam Game Mode and Big Picture: obsidian #070708, charcoal #131314 / #202021, Spawn cyan-teal #3CC8D2 accents and #FAFAFA text.",
+  "target": "System-Wide",
+  "manifest_version": 8,
+  "inject": {
+    "shared.css": [
+      "bigpicture",
+      "bigpictureoverlay",
+      "notificationtoasts.*"
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Switch to Game Mode
+Comment=Start DankOS Steam Game Mode (Gamescope + Steam Gamepad UI)
+Exec=/usr/local/bin/dankos-gamemode
+Icon=dankos-logo
+Terminal=false
+Categories=Game;
+StartupNotify=false

@@ -1,0 +1,35 @@
+# DankOS Build 2 — Cinnamon desktop (Arch + Cinnamon, Linux Mint / LMDE-style familiar desktop)
+# Browser: Brave (AUR: brave-bin, shared with Edition A via editions/calamares-iso/packages-aur.txt)
+# All packages below are from the official Arch repos (core, extra, multilib).
+# Merged with packages/{base,gaming-mode}.txt + editions/calamares-iso/packages-live.txt
+# by scripts/build-cinnamon-profile.sh (generated, never hand-edited).
+
+# Cinnamon desktop (pulls muffin, nemo, cinnamon-screensaver, xdg-desktop-portal-xapp,
+# network-manager-applet, papirus-icon-theme, gnome-themes-extra incl. Adwaita-dark)
+cinnamon
+nemo
+
+# Login manager: LightDM + Mint's Slick Greeter (pulls xorg-server)
+lightdm
+lightdm-slick-greeter
+
+# Mint-style familiar utilities (X-Apps + lightweight GNOME apps; no GNOME Shell/desktop)
+xed
+xviewer
+xreader
+gnome-terminal
+engrampa
+gnome-calculator
+xdg-terminal-exec
+
+# Default apps, mounts, secrets, audio
+xdg-user-dirs
+gvfs
+gvfs-smb
+gnome-keyring
+pavucontrol
+
+# Fonts (same as the KDE edition)
+noto-fonts
+noto-fonts-emoji
+ttf-jetbrains-mono-nerd

@@ -8,6 +8,10 @@ pub struct InstallPlan {
     pub aur: Vec<String>,
     pub flatpak: Vec<String>,
     pub appimages: Vec<(String, String)>,
+    /// Brave web-app shortcuts: `(id, name, url)`.
+    pub webapps: Vec<(String, String, String)>,
+    /// Whitelisted DankOS setup scripts: `(id, name, script name)`.
+    pub setups: Vec<(String, String, String)>,
     pub skipped_notices: Vec<String>,
 }
 
@@ -33,6 +37,14 @@ impl InstallPlan {
                 InstallMethod::Flatpak => plan.flatpak.push(tool.package.clone()),
                 InstallMethod::AppImage => {
                     plan.appimages.push((tool.id.clone(), tool.package.clone()));
+                }
+                InstallMethod::WebApp => {
+                    plan.webapps
+                        .push((tool.id.clone(), tool.name.clone(), tool.package.clone()));
+                }
+                InstallMethod::Setup => {
+                    plan.setups
+                        .push((tool.id.clone(), tool.name.clone(), tool.package.clone()));
                 }
                 InstallMethod::External | InstallMethod::Planned => {
                     plan.skipped_notices.push(format!(
@@ -63,6 +75,17 @@ impl InstallPlan {
             cmds.push(format!(
                 "# AppImage ({id}): {}",
                 crate::executor::appimage_install_command(id, url)
+            ));
+        }
+        for (id, name, url) in &self.webapps {
+            cmds.push(format!(
+                "# Brave shortcut ({id}): write ~/.local/share/applications/dankos-{id}.desktop -> brave --app={url} ({name})"
+            ));
+        }
+        for (id, _, script) in &self.setups {
+            cmds.push(format!(
+                "# Setup ({id}): {}",
+                crate::manifest::setup_script_path(script)
             ));
         }
         cmds

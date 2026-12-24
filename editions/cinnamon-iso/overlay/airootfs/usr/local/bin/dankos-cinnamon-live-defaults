@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# DankOS Cinnamon live session: keep the live installer session from locking or
+# blanking the screen (same live-only behavior as the KDE edition's liveuser
+# kscreenlockerrc/powerdevilrc). Runs from /etc/xdg/autostart and exits
+# immediately for every user except liveuser, so installed users keep defaults.
+set -euo pipefail
+
+[[ "${USER:-$(id -un)}" == "liveuser" ]] || exit 0
+
+gsettings set org.cinnamon.desktop.screensaver lock-enabled false
+gsettings set org.cinnamon.desktop.screensaver idle-activation-enabled false
+gsettings set org.cinnamon.settings-daemon.plugins.power sleep-display-ac 0
+gsettings set org.cinnamon.settings-daemon.plugins.power sleep-display-battery 0
+gsettings set org.cinnamon.settings-daemon.plugins.power idle-dim-battery false

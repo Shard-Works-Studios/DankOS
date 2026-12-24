@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=DankOS Spawn
+Description=DankOS boot splash in the Spawn charcoal-gray style
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/dankos-spawn
+ScriptFile=/usr/share/plymouth/themes/dankos-spawn/dankos-spawn.script

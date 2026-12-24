@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# "Switch to Game Mode" launcher for the KDE Plasma desktop.
+#
+# Starts the DankOS Gamescope Game Mode session from Plasma. Gamescope takes
+# over the screen; when Game Mode ends, the Plasma desktop is still running
+# underneath, so the user is back on the desktop right away.
+set -euo pipefail
+
+if [[ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then
+  echo "dankos-gamemode: already running inside Game Mode." >&2
+  exit 0
+fi
+
+if ! command -v steam >/dev/null 2>&1; then
+  echo "dankos-gamemode: steam is not installed." >&2
+  command -v notify-send >/dev/null 2>&1 && notify-send "DankOS Game Mode" "Steam is not installed."
+  exit 1
+fi
+
+exec /usr/local/bin/dankos-gamemode-session "$@"

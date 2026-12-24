@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<!-- DankOS wallpapers for Cinnamon's Backgrounds picker. Points at symlinks in
+     /usr/share/backgrounds/dankos that resolve to the shared 4K wallpaper images. -->
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>DankOS Cyber Shrine</name>
+    <filename>/usr/share/backgrounds/dankos/DankOSCyberShrine-3840x2160.png</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>DankOS Mecha Hangar</name>
+    <filename>/usr/share/backgrounds/dankos/DankOSMechaHangar-3840x2160.png</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>DankOS Starlit Ridge</name>
+    <filename>/usr/share/backgrounds/dankos/DankOSStarlitRidge-3840x2160.png</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Shardscape: Skyfall Arch Ruins</name>
+    <filename>/usr/share/backgrounds/dankos/ShardscapeSkyfallArchRuins-3840x2160.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Shardscape: Skyfall Bridge</name>
+    <filename>/usr/share/backgrounds/dankos/ShardscapeSkyfallBridgeHero-3840x2160.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Shardscape: Skyfall Cottage Tree</name>
+    <filename>/usr/share/backgrounds/dankos/ShardscapeSkyfallCottageTree-3840x2160.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Shardscape: Starfall Crystal Citadel</name>
+    <filename>/usr/share/backgrounds/dankos/ShardscapeStarfallCrystalCitadel-3840x2160.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Shardscape: Starfall Dungeon Portal</name>
+    <filename>/usr/share/backgrounds/dankos/ShardscapeStarfallDungeonPortal-3840x2160.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Shardscape: Starfall Portal Gate</name>
+    <filename>/usr/share/backgrounds/dankos/ShardscapeStarfallPortalGate-3840x2160.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#070708</pcolor>
+    <scolor>#070708</scolor>
+    <shade_type>solid</shade_type>
+  </wallpaper>
+</wallpapers>

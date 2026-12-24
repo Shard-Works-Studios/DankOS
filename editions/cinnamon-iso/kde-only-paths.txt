@@ -1,0 +1,19 @@
+# Paths (relative to the shared archiso profile) that belong ONLY to the KDE Plasma
+# edition. scripts/build-cinnamon-profile.sh removes them from the assembled
+# Cinnamon profile so no Plasma/KWin/Konsole/SDDM config leaks into Build 2.
+# Everything else in editions/calamares-iso/archiso-profile stays shared:
+# Calamares, Limine, Btrfs, logo, 9 wallpapers, dankos-update, live cleanup, GPU setup.
+airootfs/etc/skel/.config/kdeglobals
+airootfs/etc/skel/.config/kglobalshortcutsrc
+airootfs/etc/skel/.config/konsolerc
+airootfs/etc/skel/.config/kwinrc
+airootfs/etc/skel/.local/share/applications/net.local.dankos-krohnkite-toggle.desktop
+airootfs/home/liveuser/.config/kdeglobals
+airootfs/home/liveuser/.config/kscreenlockerrc
+airootfs/home/liveuser/.config/powerdevilrc
+airootfs/etc/sddm.conf.d
+airootfs/usr/local/bin/dankos-krohnkite-toggle
+airootfs/usr/share/color-schemes
+airootfs/usr/share/kwin
+airootfs/usr/share/plasma
+airootfs/usr/share/sddm

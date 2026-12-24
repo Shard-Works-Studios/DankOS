@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# DankOS hook for steamos-session-select (gamescope-session-steam).
+# Steam Game Mode calls "steamos-session-select plasma" for "Switch to Desktop".
+set -euo pipefail
+
+target="${1:-plasma}"
+
+case "${target}" in
+  plasma|plasma-wayland|plasmawayland|desktop|kde)
+    exec /usr/local/bin/dankos-return-to-desktop
+    ;;
+  gamescope|gamemode|game-mode)
+    exec /usr/local/bin/dankos-gamemode-session
+    ;;
+  *)
+    echo "os-session-select: unknown session '${target}', returning to desktop." >&2
+    exec /usr/local/bin/dankos-return-to-desktop
+    ;;
+esac

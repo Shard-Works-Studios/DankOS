@@ -52,8 +52,10 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
 
-      - name: Verify ISO package manifest sync
-        run: ./scripts/sync-iso-packages.sh --check
+      - name: Verify ISO package manifest sync (KDE + Cinnamon)
+        run: |
+          ./scripts/sync-iso-packages.sh --check
+          ./scripts/build-cinnamon-profile.sh --check
 
       - name: Verify Calamares branding assets exist
         run: |
@@ -73,15 +75,24 @@ jobs:
             scripts/sync-iso-packages.sh
             scripts/build-iso.sh
             scripts/build-dankos-repo.sh
+            scripts/build-cinnamon-profile.sh
+            scripts/build-cinnamon-iso.sh
             packaging/kernels/build-kernels.sh
             editions/calamares-iso/archiso-profile/profiledef.sh
+            editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-eac-check
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode-session
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-return-to-desktop
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update
+            editions/cinnamon-iso/overlay/airootfs/usr/local/bin/dankos-cinnamon-live-defaults
           )
           bash -n "${SCRIPTS[@]}"
           bash -n packaging/dankos-welcome/PKGBUILD packaging/chwd/PKGBUILD
@@ -90,6 +101,8 @@ jobs:
           fi
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme --help >/dev/null
 
       - name: Verify policy compliance (no CachyOS repos, no Firefox)
         run: |
@@ -99,6 +112,10 @@ jobs:
           fi
           if grep -qx 'firefox' editions/calamares-iso/archiso-profile/packages.x86_64; then
             echo "error: firefox must not be included in packages.x86_64 (DankOS uses Brave)" >&2
+            exit 1
+          fi
+          if grep -qx 'firefox' packages/desktop-cinnamon.txt; then
+            echo "error: firefox must not be included in packages/desktop-cinnamon.txt (DankOS uses Brave)" >&2
             exit 1
           fi
           echo "OK: Policy compliance checks passed."

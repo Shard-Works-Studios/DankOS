@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Install and enable the DankOS Spawn Charcoal Steam theme for the current user.
+#
+#   dankos-apply-steam-theme            install/update, enable on first install
+#   dankos-apply-steam-theme --enable   install/update and force-enable
+#   dankos-apply-steam-theme --disable  keep files, turn the theme off
+#   dankos-apply-steam-theme --remove   remove the theme and startup movie copy
+#   dankos-apply-steam-theme --status   show where things are installed
+#   dankos-apply-steam-theme --quiet    no normal output
+#
+# What it touches (all inside the user's home, never Steam binaries):
+#   ~/homebrew/themes/DankOS-Spawn-Charcoal/   CSS Loader theme (copied files)
+#   ~/homebrew/themes/DankOS-Spawn-Charcoal/config_USER.json  CSS Loader on/off
+#   ~/.steam/root/config/uioverrides/movies/dankos-spawn-charcoal.webm
+#
+# CSS Loader only shows the theme when the Decky CSS Loader plugin is
+# installed. The files are safe to keep either way, and Steam updates never
+# overwrite them.
+set -euo pipefail
+
+readonly THEME_NAME="DankOS-Spawn-Charcoal"
+readonly THEME_SRC="/usr/share/dankos/steam-themes/${THEME_NAME}"
+readonly MOVIE_NAME="dankos-spawn-charcoal.webm"
+readonly MOVIE_SRC="/usr/share/dankos/steam-themes/startup/${MOVIE_NAME}"
+readonly THEMES_DIR="${DECKY_HOME:-${HOME}/homebrew}/themes"
+readonly THEME_DST="${THEMES_DIR}/${THEME_NAME}"
+readonly CONFIG_FILE="${THEME_DST}/config_USER.json"
+
+action="install"
+force_enable=0
+quiet=0
+
+usage() {
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+say() {
+  if [[ "${quiet}" -eq 0 ]]; then
+    printf '%s\n' "$*"
+  fi
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --enable) force_enable=1 ;;
+    --disable) action="disable" ;;
+    --remove) action="remove" ;;
+    --status) action="status" ;;
+    --quiet) quiet=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "dankos-apply-steam-theme: unknown option '$1'" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if [[ "$(id -u)" -eq 0 ]]; then
+  echo "dankos-apply-steam-theme: run this as your normal user, not root." >&2
+  exit 1
+fi
+
+# Find the Steam config folder (only used for the startup movie).
+steam_root=""
+for candidate in "${HOME}/.steam/root" "${HOME}/.local/share/Steam" "${HOME}/.steam/steam"; do
+  if [[ -d "${candidate}" ]]; then
+    steam_root="${candidate}"
+    break
+  fi
+done
+movie_dst=""
+if [[ -n "${steam_root}" ]]; then
+  movie_dst="${steam_root}/config/uioverrides/movies/${MOVIE_NAME}"
+fi
+
+write_active() {
+  local value="$1"
+  printf '{"active": %s}\n' "${value}" > "${CONFIG_FILE}"
+}
+
+case "${action}" in
+  status)
+    printf 'Theme source:   %s\n' "${THEME_SRC}"
+    printf 'Theme folder:   %s%s\n' "${THEME_DST}" "$([[ -d "${THEME_DST}" ]] && echo '' || echo ' (not installed)')"
+    if [[ -f "${CONFIG_FILE}" ]]; then
+      printf 'Theme state:    %s\n' "$(tr -d ' \n' < "${CONFIG_FILE}")"
+    else
+      printf 'Theme state:    not set\n'
+    fi
+    if [[ -n "${movie_dst}" ]]; then
+      printf 'Startup movie:  %s%s\n' "${movie_dst}" "$([[ -f "${movie_dst}" ]] && echo '' || echo ' (not installed)')"
+    else
+      printf 'Startup movie:  Steam has not been started yet\n'
+    fi
+    if [[ -d "${HOME}/homebrew/plugins/SDH-CssLoader" ]]; then
+      printf 'CSS Loader:     installed\n'
+    else
+      printf 'CSS Loader:     not found (theme applies once Decky CSS Loader is installed)\n'
+    fi
+    exit 0
+    ;;
+  remove)
+    rm -rf -- "${THEME_DST}"
+    if [[ -n "${movie_dst}" ]]; then
+      rm -f -- "${movie_dst}"
+    fi
+    say "Removed ${THEME_NAME}."
+    exit 0
+    ;;
+  disable)
+    if [[ -d "${THEME_DST}" ]]; then
+      write_active false
+      say "Disabled ${THEME_NAME}. Reload themes in CSS Loader or restart Steam."
+    else
+      say "${THEME_NAME} is not installed."
+    fi
+    exit 0
+    ;;
+esac
+
+# action = install
+if [[ ! -f "${THEME_SRC}/theme.json" || ! -f "${THEME_SRC}/shared.css" ]]; then
+  echo "dankos-apply-steam-theme: theme source missing: ${THEME_SRC}" >&2
+  exit 1
+fi
+
+first_install=0
+if [[ ! -d "${THEME_DST}" ]]; then
+  first_install=1
+fi
+
+mkdir -p "${THEME_DST}"
+install -m 0644 "${THEME_SRC}/theme.json" "${THEME_DST}/theme.json"
+install -m 0644 "${THEME_SRC}/shared.css" "${THEME_DST}/shared.css"
+if [[ -f "${THEME_SRC}/dankos-logo.png" ]]; then
+  install -m 0644 "${THEME_SRC}/dankos-logo.png" "${THEME_DST}/dankos-logo.png"
+fi
+
+# Enable on first install, or whenever --enable is given. If the user turned
+# the theme off in CSS Loader, later runs keep that choice.
+if [[ "${force_enable}" -eq 1 || "${first_install}" -eq 1 || ! -f "${CONFIG_FILE}" ]]; then
+  write_active true
+fi
+
+# Startup movie: copy it once Steam has created its folder.
+if [[ -f "${MOVIE_SRC}" && -n "${movie_dst}" ]]; then
+  mkdir -p "$(dirname "${movie_dst}")"
+  if [[ ! -f "${movie_dst}" ]] || ! cmp -s "${MOVIE_SRC}" "${movie_dst}"; then
+    install -m 0644 "${MOVIE_SRC}" "${movie_dst}"
+  fi
+fi
+
+say "Installed ${THEME_NAME} to ${THEME_DST}."
+if [[ -n "${movie_dst}" ]]; then
+  say "Startup movie: ${movie_dst} (choose it in Steam: Settings > Customization)."
+else
+  say "Startup movie: will be copied the next time this runs after Steam's first start."
+fi
+if [[ ! -d "${HOME}/homebrew/plugins/SDH-CssLoader" ]]; then
+  say "Note: Decky CSS Loader is not installed yet; the theme turns on once it is."
+fi

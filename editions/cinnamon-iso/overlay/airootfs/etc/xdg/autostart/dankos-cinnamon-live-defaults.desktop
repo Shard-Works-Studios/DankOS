@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Live Session Defaults
+Comment=Disable screen lock and blanking for the live installer user only
+Exec=/usr/local/bin/dankos-cinnamon-live-defaults
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

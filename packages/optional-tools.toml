@@ -271,3 +271,45 @@ package = "dankprinter"
 default_selected = false
 status = "planned"
 description = "Reserved slot for Matt's custom local text-to-2D-to-3D model generation tool."
+
+# Creator & streaming platforms (open in Brave, never Firefox)
+[[tools]]
+id = "rumble"
+name = "Rumble"
+category = "platforms"
+method = "webapp"
+package = "https://rumble.com"
+default_selected = false
+status = "available"
+description = "Free-speech video platform. Adds a Rumble app shortcut that opens in Brave."
+
+[[tools]]
+id = "kick"
+name = "Kick"
+category = "platforms"
+method = "webapp"
+package = "https://kick.com"
+default_selected = false
+status = "available"
+description = "Creator-friendly livestreaming platform. Adds a Kick app shortcut that opens in Brave."
+
+[[tools]]
+id = "x"
+name = "X"
+category = "platforms"
+method = "webapp"
+package = "https://x.com"
+default_selected = false
+status = "available"
+description = "X (formerly Twitter). Adds an X app shortcut that opens in Brave."
+
+# Optional desktop sessions (KDE Plasma 6 stays the default)
+[[tools]]
+id = "hyprland-session"
+name = "Hyprland Desktop Session"
+category = "desktop_sessions"
+method = "setup"
+package = "dankos-setup-hyprland"
+default_selected = false
+status = "available"
+description = "Optional Omarchy-inspired Hyprland tiling session (hyprland, waybar, wofi, dunst, grim, slurp) with the Spawn charcoal-gray config. Pick Hyprland on the login screen; KDE Plasma 6 stays the default."

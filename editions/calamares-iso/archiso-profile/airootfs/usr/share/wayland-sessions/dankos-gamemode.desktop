@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=DankOS Game Mode
+Comment=Steam Game Mode (Gamescope) in the Spawn charcoal-gray style
+Exec=/usr/local/bin/dankos-gamemode-session
+TryExec=/usr/bin/gamescope
+Type=Application
+DesktopNames=gamescope

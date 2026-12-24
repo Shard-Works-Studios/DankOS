@@ -1,0 +1,68 @@
+# DankOS Spawn boot splash (Plymouth "script" plugin).
+# Obsidian #070708 background, transparent DankOS crystal logo,
+# "DankOS" in #FAFAFA, "SHARD WORKS STUDIOS" in Spawn cyan-teal #3CC8D2,
+# and a thin cyan progress bar.
+
+Window.SetBackgroundTopColor(0.027, 0.027, 0.031);
+Window.SetBackgroundBottomColor(0.027, 0.027, 0.031);
+
+logo.image = Image("dankos-logo.png");
+logo.sprite = Sprite(logo.image);
+logo.width = logo.image.GetWidth();
+logo.height = logo.image.GetHeight();
+
+title.image = Image.Text("DankOS", 0.980, 0.980, 0.980, 1, "Sans Bold 28");
+title.sprite = Sprite(title.image);
+
+subtitle.image = Image.Text("SHARD WORKS STUDIOS", 0.235, 0.784, 0.824, 1, "Sans 11");
+subtitle.sprite = Sprite(subtitle.image);
+
+screen.width = Window.GetWidth();
+screen.height = Window.GetHeight();
+
+logo.x = screen.width / 2 - logo.width / 2;
+logo.y = screen.height / 2 - logo.height / 2 - 50;
+logo.sprite.SetX(logo.x);
+logo.sprite.SetY(logo.y);
+logo.sprite.SetZ(10);
+
+title.x = screen.width / 2 - title.image.GetWidth() / 2;
+title.y = logo.y + logo.height + 28;
+title.sprite.SetX(title.x);
+title.sprite.SetY(title.y);
+title.sprite.SetZ(10);
+
+subtitle.x = screen.width / 2 - subtitle.image.GetWidth() / 2;
+subtitle.y = title.y + title.image.GetHeight() + 10;
+subtitle.sprite.SetX(subtitle.x);
+subtitle.sprite.SetY(subtitle.y);
+subtitle.sprite.SetZ(10);
+
+progress.box.width = screen.width / 5;
+progress.box.height = 4;
+progress.box.x = screen.width / 2 - progress.box.width / 2;
+progress.box.y = subtitle.y + subtitle.image.GetHeight() + 26;
+progress.track.sprite = Sprite();
+progress.track.sprite.SetImage(Image("progress-track.png").Scale(progress.box.width, progress.box.height));
+progress.track.sprite.SetX(progress.box.x);
+progress.track.sprite.SetY(progress.box.y);
+progress.track.sprite.SetZ(10);
+progress.fill.sprite = Sprite();
+progress.fill.sprite.SetZ(11);
+
+fun refresh_callback() {
+  # nothing animated besides the progress bar
+}
+
+fun boot_progress_callback(duration, progress_value) {
+  if (progress_value < 0) progress_value = 0;
+  if (progress_value > 1) progress_value = 1;
+  fill.width = Math.Int(progress.box.width * progress_value);
+  if (fill.width < 1) fill.width = 1;
+  progress.fill.sprite.SetImage(Image("progress-fill.png").Scale(fill.width, progress.box.height));
+  progress.fill.sprite.SetX(progress.box.x);
+  progress.fill.sprite.SetY(progress.box.y);
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetBootProgressFunction(boot_progress_callback);

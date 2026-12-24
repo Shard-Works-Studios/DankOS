@@ -9,19 +9,26 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE_DIR="${REPO_ROOT}/editions/calamares-iso/archiso-profile"
+PROFILE_DIR="${PROFILE_DIR:-${REPO_ROOT}/editions/calamares-iso/archiso-profile}"
 WORK_DIR="${WORK_DIR:-${REPO_ROOT}/work}"
 OUT_DIR="${OUT_DIR:-${REPO_ROOT}/out}"
 LOCAL_REPO_DIR="${LOCAL_REPO_DIR:-${OUT_DIR}/dankos-repo}"
 LIMINE_SHARE="/usr/share/limine"
 
 # Ensure packages.x86_64 matches the shared manifests before building
-"${REPO_ROOT}/scripts/sync-iso-packages.sh" --check
+if [[ -z "${SKIP_KDE_PACKAGE_SYNC_CHECK:-}" ]]; then
+  "${REPO_ROOT}/scripts/sync-iso-packages.sh" --check
+fi
 
 if ! command -v mkarchiso >/dev/null 2>&1 || ! command -v limine >/dev/null 2>&1; then
   if command -v docker >/dev/null 2>&1; then
     echo "mkarchiso or limine not found locally — launching archlinux:latest build container..."
-    exec docker run --rm --privileged       -v "${REPO_ROOT}:/build"       -w /build       archlinux:latest       bash -euo pipefail -c '
+    exec docker run --rm --privileged \
+      -v "${REPO_ROOT}:/build" \
+      -e PROFILE_DIR -e SKIP_KDE_PACKAGE_SYNC_CHECK -e EDITION_LABEL -e WORK_DIR -e OUT_DIR \
+      -w /build \
+      archlinux:latest \
+      bash -euo pipefail -c '
         pacman -Syu --noconfirm archiso limine
         ./scripts/build-iso.sh
       '
@@ -47,7 +54,10 @@ Server = file://${LOCAL_REPO_DIR}
 EOF
 
   # Append every package name present in the local dankos repo database
-  tar -tf "${LOCAL_REPO_DIR}/dankos.db.tar.zst"     | awk -F/ 'NF >= 2 && $2 == "desc" { print $1 }'     | sed -E 's/-[^-]+-[^-]+$//'     | LC_ALL=C sort -u >> "${BUILD_PROFILE}/packages.x86_64"
+  tar -tf "${LOCAL_REPO_DIR}/dankos.db.tar.zst" \
+    | awk -F/ 'NF >= 2 && $2 == "desc" { print $1 }' \
+    | sed -E 's/-[^-]+-[^-]+$//' \
+    | LC_ALL=C sort -u >> "${BUILD_PROFILE}/packages.x86_64"
 fi
 
 # Load ISO metadata from profiledef.sh
@@ -61,7 +71,7 @@ arch=""
 # shellcheck source=/dev/null
 source "${BUILD_PROFILE}/profiledef.sh"
 
-echo "Building DankOS Edition A rootfs & kernel via mkarchiso from ${BUILD_PROFILE}..."
+echo "Building DankOS ${EDITION_LABEL:-Edition A} rootfs & kernel via mkarchiso from ${BUILD_PROFILE}..."
 mkarchiso -v -m netboot -w "${WORK_DIR}/archiso" -o "${WORK_DIR}/netboot-out" "${BUILD_PROFILE}"
 
 ISO_STAGE_DIR="${WORK_DIR}/archiso/iso"
@@ -80,15 +90,32 @@ if [[ -f "${LIMINE_SHARE}/BOOTIA32.EFI" ]]; then
   install -m 0644 "${LIMINE_SHARE}/BOOTIA32.EFI" "${ISO_STAGE_DIR}/EFI/BOOT/"
 fi
 
+# Stage Spawn charcoal Limine boot wallpaper for the live ISO menu
+LIMINE_WALLPAPER="${BUILD_PROFILE}/airootfs/usr/share/dankos/boot/limine-dankos-spawn-1920x1080.png"
+if [[ -f "${LIMINE_WALLPAPER}" ]]; then
+  install -Dm644 "${LIMINE_WALLPAPER}" "${ISO_STAGE_DIR}/boot/dankos/limine-dankos-spawn-1920x1080.png"
+fi
+
 sed "s|%INSTALL_DIR%|${install_dir}|g;
      s|%ARCH%|${arch}|g;
-     s|%ARCHISO_LABEL%|${iso_label}|g"   "${BUILD_PROFILE}/limine/limine.conf" > "${ISO_STAGE_DIR}/boot/limine/limine.conf"
+     s|%ARCHISO_LABEL%|${iso_label}|g" \
+  "${BUILD_PROFILE}/limine/limine.conf" > "${ISO_STAGE_DIR}/boot/limine/limine.conf"
 
 ISO_PATH="${OUT_DIR}/${iso_name}-${iso_version}-${arch}.iso"
 rm -f "${ISO_PATH}" "${ISO_PATH}.sha256"
 
 echo "Assembling hybrid UEFI + BIOS Limine ISO at ${ISO_PATH}..."
-xorriso -as mkisofs   -R -r -J   -V "${iso_label}"   -A "${iso_application}"   -publisher "${iso_publisher}"   -b boot/limine/limine-bios-cd.bin   -no-emul-boot -boot-load-size 4 -boot-info-table   -hfsplus -apm-block-size 2048   --efi-boot boot/limine/limine-uefi-cd.bin   -efi-boot-part --efi-boot-image --protective-msdos-label   "${ISO_STAGE_DIR}" -o "${ISO_PATH}"
+xorriso -as mkisofs \
+  -R -r -J \
+  -V "${iso_label}" \
+  -A "${iso_application}" \
+  -publisher "${iso_publisher}" \
+  -b boot/limine/limine-bios-cd.bin \
+  -no-emul-boot -boot-load-size 4 -boot-info-table \
+  -hfsplus -apm-block-size 2048 \
+  --efi-boot boot/limine/limine-uefi-cd.bin \
+  -efi-boot-part --efi-boot-image --protective-msdos-label \
+  "${ISO_STAGE_DIR}" -o "${ISO_PATH}"
 
 limine bios-install "${ISO_PATH}"
 

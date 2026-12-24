@@ -1,7 +1,17 @@
 # Limine bootloader template (rendered from distro.toml)
 timeout: 5
 graphics: yes
-interface_branding: {{DISPLAY_NAME}}
+# ---- DankOS Spawn charcoal-gray Limine theme (global options) ----
+# Palette (Spawn game app): obsidian 070708, charcoal 131314 / 202021,
+# text fafafa, muted 9ca3af, cyan-teal 3cc8d2, electric blue 719def.
+interface_branding: {{DISPLAY_NAME}} — Shard Works Studios
+interface_branding_colour: 6
+term_background: 070708
+term_foreground: fafafa
+term_palette: 070708;ef4444;34d399;fcd34d;719def;1e8c96;3cc8d2;9ca3af
+term_palette_bright: 202021;f87171;6ee7b7;fde68a;93b8f5;3cc8d2;7fe3ea;fafafa
+backdrop: 070708
+wallpaper: boot():/dankos/limine-dankos-spawn-1920x1080.png
 wallpaper_style: stretched
 
 /{{DISPLAY_NAME}}

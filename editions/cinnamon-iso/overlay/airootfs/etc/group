@@ -1,0 +1,5 @@
+root:x:0:root
+wheel:x:10:liveuser
+# LightDM only auto-logs-in users in the "autologin" group (see /etc/pam.d/lightdm-autologin).
+autologin:x:961:liveuser
+liveuser:x:1000:

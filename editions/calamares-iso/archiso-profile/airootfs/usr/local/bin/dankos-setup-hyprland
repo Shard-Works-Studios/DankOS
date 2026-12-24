@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# DankOS optional Hyprland desktop session setup (Omarchy-inspired).
+#
+# Run by the Welcome & Tool Picker ("Hyprland Desktop Session") or by hand:
+#   dankos-setup-hyprland
+#
+# Installs the Hyprland session packages from the official Arch repos (asks for
+# admin rights via pkexec, or sudo in a terminal) and gives the current user the
+# Spawn charcoal-gray Hyprland config. KDE Plasma 6 stays the default session;
+# Hyprland is picked from the session menu on the SDDM login screen.
+set -euo pipefail
+
+PACKAGES=(hyprland waybar wofi dunst grim slurp)
+TEMPLATE=/usr/share/dankos/hypr/hyprland.conf
+
+usage() {
+  cat <<'USAGE'
+Usage: dankos-setup-hyprland [--dry-run] [--help]
+
+  --dry-run   Show what would happen without installing or writing anything.
+USAGE
+}
+
+dry_run=false
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) dry_run=true ;;
+    -h | --help) usage; exit 0 ;;
+    # The Welcome Picker passes the tool id (hyprland-session); ignore it.
+    hyprland-session) ;;
+    *) echo "error: unknown argument '$arg'" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+if [[ ${EUID} -eq 0 ]]; then
+  echo "error: run dankos-setup-hyprland as your normal user, not root," >&2
+  echo "       so the config lands in your own home folder." >&2
+  exit 1
+fi
+
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+config_file="$config_home/hypr/hyprland.conf"
+
+missing=()
+for pkg in "${PACKAGES[@]}"; do
+  pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+done
+
+if $dry_run; then
+  if ((${#missing[@]})); then
+    echo "[dry-run] would install: ${missing[*]}"
+  else
+    echo "[dry-run] all Hyprland packages already installed"
+  fi
+  if [[ -e $config_file ]]; then
+    echo "[dry-run] would keep existing $config_file"
+  else
+    echo "[dry-run] would write $config_file from $TEMPLATE"
+  fi
+  exit 0
+fi
+
+if ((${#missing[@]})); then
+  echo "Installing: ${missing[*]}"
+  if [[ -t 0 ]] && command -v sudo >/dev/null 2>&1; then
+    sudo pacman -S --needed --noconfirm "${missing[@]}"
+  elif command -v pkexec >/dev/null 2>&1; then
+    pkexec pacman -S --needed --noconfirm "${missing[@]}"
+  else
+    echo "error: need sudo or pkexec to install packages" >&2
+    exit 1
+  fi
+fi
+
+if [[ -e $config_file ]]; then
+  echo "Keeping your existing $config_file"
+else
+  mkdir -p "$config_home/hypr"
+  install -m 0644 "$TEMPLATE" "$config_file"
+  echo "Wrote $config_file"
+fi
+
+echo "Hyprland session ready. Log out, then pick 'Hyprland' on the login screen."

@@ -1,0 +1,10 @@
+/* DankOS Build 2 (Cinnamon) — Spawn charcoal-gray accent override.
+ * Base dark theme stays Adwaita-dark; this only swaps the blue accent for Spawn cyan.
+ * Palette: #070708 obsidian, #131314 / #202021 charcoal, #FAFAFA text,
+ *          #3CC8D2 Spawn cyan, #719DEF electric blue (secondary).
+ */
+@define-color accent_color #3CC8D2;
+@define-color accent_bg_color #3CC8D2;
+@define-color accent_fg_color #070708;
+@define-color theme_selected_bg_color #3CC8D2;
+@define-color theme_selected_fg_color #070708;

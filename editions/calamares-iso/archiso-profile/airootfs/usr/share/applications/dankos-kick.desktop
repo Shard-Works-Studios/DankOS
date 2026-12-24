@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kick
+Comment=Kick (opens in Brave)
+Exec=brave --app=https://kick.com
+Icon=dankos-kick
+Terminal=false
+Categories=Network;
+StartupNotify=true

@@ -1,5 +1,5 @@
-# Future Edition C — Separate Arch + Cinnamon-Inspired OS
+# DankOS Build 2 — Cinnamon Edition
 
-**Status:** Placeholder (not built yet).
+The active Arch + Cinnamon edition profile lives in [`editions/cinnamon-iso/`](../cinnamon-iso/README.md).
 
-Per Matt's direction (Dec 22, 2026), the Cinnamon-inspired desktop build is a **separate OS build** — not part of the KDE + Omarchy-inspired custom gaming OS. Once Editions A and B of the main gaming OS are verified, this directory will house the standalone Arch + Cinnamon package list, theme configs, and build pipeline while reusing shared tooling from `packages/base.txt` and `tools/welcome-picker/`.
+It reuses the shared DankOS core (`packages/base.txt`, `packages/gaming-mode.txt`, Calamares, Limine + Btrfs Snapper, Spawn charcoal-gray theme, 3D logo, 9 4K wallpapers, Brave, and `dankos-update`) with a minimal Cinnamon-only overlay assembled by `scripts/build-cinnamon-profile.sh`.

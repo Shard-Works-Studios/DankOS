@@ -1,0 +1,14 @@
+# Makes the 9 shared DankOS 4K wallpapers show up in Cinnamon's Backgrounds picker
+# (Cinnamon lists collections from /usr/share/gnome-background-properties/*.xml).
+# scripts/build-cinnamon-profile.sh creates these symlinks in the assembled profile,
+# so the wallpaper images themselves stay in ONE place (the shared base profile).
+# Format: <link path in airootfs> <symlink target>
+usr/share/backgrounds/dankos/DankOSCyberShrine-3840x2160.png ../../wallpapers/DankOSCyberShrine/contents/images/3840x2160.png
+usr/share/backgrounds/dankos/DankOSMechaHangar-3840x2160.png ../../wallpapers/DankOSMechaHangar/contents/images/3840x2160.png
+usr/share/backgrounds/dankos/DankOSStarlitRidge-3840x2160.png ../../wallpapers/DankOSStarlitRidge/contents/images/3840x2160.png
+usr/share/backgrounds/dankos/ShardscapeSkyfallArchRuins-3840x2160.jpg ../../wallpapers/ShardscapeSkyfallArchRuins/contents/images/3840x2160.jpg
+usr/share/backgrounds/dankos/ShardscapeSkyfallBridgeHero-3840x2160.jpg ../../wallpapers/ShardscapeSkyfallBridgeHero/contents/images/3840x2160.jpg
+usr/share/backgrounds/dankos/ShardscapeSkyfallCottageTree-3840x2160.jpg ../../wallpapers/ShardscapeSkyfallCottageTree/contents/images/3840x2160.jpg
+usr/share/backgrounds/dankos/ShardscapeStarfallCrystalCitadel-3840x2160.jpg ../../wallpapers/ShardscapeStarfallCrystalCitadel/contents/images/3840x2160.jpg
+usr/share/backgrounds/dankos/ShardscapeStarfallDungeonPortal-3840x2160.jpg ../../wallpapers/ShardscapeStarfallDungeonPortal/contents/images/3840x2160.jpg
+usr/share/backgrounds/dankos/ShardscapeStarfallPortalGate-3840x2160.jpg ../../wallpapers/ShardscapeStarfallPortalGate/contents/images/3840x2160.jpg

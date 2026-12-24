@@ -1,0 +1,223 @@
+/*
+ * DankOS Spawn Charcoal — Steam Game Mode / Big Picture theme
+ * For Decky CSS Loader (https://deckthemes.com). Injected into the
+ * Big Picture window, the Quick Access / Main Menu overlays and notifications.
+ *
+ * Palette (Spawn game app, charcoal gray):
+ *   --dankos-obsidian   #070708  base background
+ *   --dankos-charcoal   #131314  primary surface / cards
+ *   --dankos-raised     #202021  raised surface
+ *   --dankos-border     #262626  borders / dividers
+ *   --dankos-text       #FAFAFA  primary text
+ *   --dankos-muted      #9CA3AF  muted text
+ *   --dankos-accent     #3CC8D2  Spawn cyan-teal
+ *   --dankos-accent-dk  #1E8C96  deep teal
+ *   --dankos-accent-2   #719DEF  Spawn electric blue
+ *
+ * Steam's class names are CSS-module names with a hash suffix
+ * (for example gamepadlibrary_GamepadLibrary_ZBBhe). The hash changes
+ * between Steam updates, so every selector here matches the stable
+ * prefix with [class*="..."] and keeps working after updates.
+ */
+
+:root {
+  --dankos-obsidian: #070708;
+  --dankos-charcoal: #131314;
+  --dankos-raised: #202021;
+  --dankos-border: #262626;
+  --dankos-text: #fafafa;
+  --dankos-muted: #9ca3af;
+  --dankos-accent: #3cc8d2;
+  --dankos-accent-dark: #1e8c96;
+  --dankos-accent-2: #719def;
+  --dankos-focus-ring: 0 0 0 2px #3cc8d2, 0 0 14px rgba(60, 200, 210, 0.35);
+}
+
+/* ---------- Base ---------- */
+
+html,
+body,
+#root,
+.BasicUI {
+  background-color: var(--dankos-obsidian) !important;
+  color: var(--dankos-text);
+}
+
+::selection {
+  background: var(--dankos-accent-dark);
+  color: var(--dankos-text);
+}
+
+/* Scrollbars */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--dankos-obsidian);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--dankos-border);
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--dankos-accent-dark);
+}
+
+/* ---------- Page backgrounds ---------- */
+
+[class*="gamepadui_BasicHome_"],
+[class*="gamepadhome_TabbedContent_"],
+[class*="gamepadlibrary_GamepadLibrary_"],
+[class*="allcollections_Collection_"],
+[class*="basicappdetailssectionstyler_AppDetailsRoot_"],
+[class*="gamepadpagedsettings_PagedSettingDialog_ContentColumn_"],
+[class*="gamepadpagedsettings_PagedSettingsDialog_PageListColumn_"],
+[class*="steamdeckcompatfilter_CompatFilterDialog_"],
+[class*="downloads_DownloadsPage_"],
+[class*="mediapage_MediaPage_"] {
+  background: var(--dankos-obsidian) !important;
+  background-color: var(--dankos-obsidian) !important;
+}
+
+/* ---------- Top header and footer bars ---------- */
+
+[class*="header_Header_"],
+#Footer {
+  background: var(--dankos-charcoal) !important;
+  background-color: var(--dankos-charcoal) !important;
+  border-color: var(--dankos-border) !important;
+}
+
+#Footer {
+  border-top: 1px solid var(--dankos-border) !important;
+}
+
+[class*="header_HeaderItem_"],
+[class*="gamepadtabbedpage_Tab_"] {
+  color: var(--dankos-muted) !important;
+}
+
+[class*="gamepadtabbedpage_Tab_"][class*="gamepadtabbedpage_Selected_"],
+[class*="header_HeaderItem_"].gpfocus,
+[class*="header_HeaderItem_"].gpfocuswithin {
+  color: var(--dankos-text) !important;
+}
+
+[class*="gamepadtabbedpage_Tab_"][class*="gamepadtabbedpage_Selected_"] {
+  box-shadow: inset 0 -2px 0 var(--dankos-accent) !important;
+}
+
+/* ---------- Cards, panels, dialogs ---------- */
+
+.DialogContent,
+[class*="ModalPosition_"],
+[class*="contextmenu_ContextMenu_"],
+[class*="gamepaddialog_GamepadDialogContent_"],
+[class*="quickaccessmenu_QuickAccessMenu_"],
+#QuickAccess-Menu,
+[class*="mainmenu_MainMenu_"],
+#MainMenu {
+  background: var(--dankos-charcoal) !important;
+  background-color: var(--dankos-charcoal) !important;
+  border: 1px solid var(--dankos-border) !important;
+  color: var(--dankos-text) !important;
+}
+
+[class*="quickaccessmenu_QuickAccessMenu_"] [class*="Panel"],
+[class*="mainmenu_MainMenu_"] [class*="Item"],
+[class*="contextmenu_ContextMenuItem_"] {
+  color: var(--dankos-text);
+}
+
+/* Focused menu rows and list items */
+[class*="contextmenu_ContextMenuItem_"].gpfocus,
+[class*="mainmenu_MainMenuItem_"].gpfocus,
+[class*="quickaccessmenu_"] .gpfocus[class*="Item"] {
+  background: var(--dankos-raised) !important;
+  box-shadow: inset 3px 0 0 var(--dankos-accent) !important;
+  color: var(--dankos-text) !important;
+}
+
+/* ---------- Buttons ---------- */
+
+[class*="basicgamecarousel_"] .gpfocus,
+.gpfocus[class*="gamecapsule_GameCapsule_"],
+.gpfocus[class*="libraryitem_LibraryItem_"] {
+  outline: none !important;
+  box-shadow: var(--dankos-focus-ring) !important;
+  border-radius: 6px;
+}
+
+[class*="DialogButton_Primary"],
+button[class*="Primary"] {
+  background: var(--dankos-accent) !important;
+  color: var(--dankos-obsidian) !important;
+}
+
+[class*="DialogButton_Primary"].gpfocus,
+button[class*="Primary"].gpfocus {
+  background: var(--dankos-accent-2) !important;
+  color: var(--dankos-obsidian) !important;
+}
+
+/* ---------- Inputs, toggles, sliders ---------- */
+
+input[type="text"],
+input[type="password"],
+textarea,
+[class*="searchbar_SearchFieldBackground_"] {
+  background: var(--dankos-raised) !important;
+  border: 1px solid var(--dankos-border) !important;
+  color: var(--dankos-text) !important;
+  caret-color: var(--dankos-accent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--dankos-muted) !important;
+}
+
+[class*="SliderControlPanel_"],
+[class*="ProgressBar_"] {
+  accent-color: var(--dankos-accent);
+}
+
+[class*="toggle_ToggleOn_"],
+[class*="Toggle_ToggleOn_"] {
+  background-color: var(--dankos-accent) !important;
+}
+
+/* ---------- Notifications ---------- */
+
+[class*="notification_Notification_"],
+[class*="notificationtoast_"] {
+  background: var(--dankos-charcoal) !important;
+  border: 1px solid var(--dankos-border) !important;
+  border-left: 3px solid var(--dankos-accent) !important;
+  color: var(--dankos-text) !important;
+}
+
+/* ---------- Text ---------- */
+
+[class*="appdetails_AppName_"],
+[class*="SectionTitle_"],
+h1,
+h2,
+h3 {
+  color: var(--dankos-text);
+}
+
+[class*="Secondary"],
+[class*="SubLabel"],
+[class*="Description_"] {
+  color: var(--dankos-muted);
+}
+
+a,
+[class*="Link_"] {
+  color: var(--dankos-accent);
+}

@@ -55,6 +55,8 @@ pub enum StepKind {
     Shell {
         script: String,
         args: Vec<String>,
+        /// Human-readable summary shown in plan previews and logs.
+        summary: String,
     },
 }
 
@@ -75,13 +77,7 @@ impl ExecutionStep {
                 }
             }
             // Show the user-facing summary instead of the full install script.
-            StepKind::Shell { args, .. } => match args.as_slice() {
-                [url, file, id, apps] => format!(
-                    "{} && write ~/.local/bin/{id}-desktop + {apps}/{id}-desktop.desktop",
-                    appimage_install_command_for_file(file, url)
-                ),
-                _ => "sh -c <appimage install script>".to_string(),
-            },
+            StepKind::Shell { summary, .. } => summary.clone(),
         }
     }
 }
@@ -182,6 +178,30 @@ mv -f "$bin/$2.part" "$bin/$2"
 printf '#!/bin/sh\nif [ -e /dev/fuse ] && [ -e /usr/lib/libfuse.so.2 ]; then\n  exec "$HOME/.local/bin/%s" "$@"\nfi\nexec "$HOME/.local/bin/%s" --appimage-extract-and-run "$@"\n' "$2" "$2" > "$launcher"
 chmod +x "$launcher"
 printf '[Desktop Entry]\nType=Application\nName=Spawn\nComment=Official Spawn desktop app (https://www.spawn.co/download)\nExec="%s"\nIcon=applications-games\nTerminal=false\nCategories=Game;Development;\n' "$launcher" > "$4/$3-desktop.desktop"
+"#;
+
+/// Per-user Brave web-app shortcut script. Arguments: `$1` = https URL,
+/// `$2` = app id, `$3` = display name, `$4` = applications directory.
+///
+/// Writes `<applications>/<id>-desktop.desktop`, which opens the site as a
+/// standalone app window in Brave (DankOS's default browser, never Firefox).
+/// `$3` is passed as an argument, so names with spaces or `&` stay intact.
+const BRAVE_SHORTCUT_SCRIPT: &str = r#"set -eu
+mkdir -p "$4"
+printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s (opens in Brave)\nExec=brave --app=%s\nIcon=dankos-%s\nTerminal=false\nCategories=Network;\nStartupNotify=true\n' "$3" "$3" "$1" "$2" > "$4/dankos-$2.desktop"
+"#;
+
+/// Per-user setup-script runner. Arguments: `$1` = script path, `$2` = app id.
+///
+/// Runs a whitelisted DankOS setup script (see `manifest::KNOWN_SETUP_SCRIPTS`)
+/// as the logged-in user; the script asks for admin rights itself (pkexec)
+/// only for the system package install.
+const SETUP_RUN_SCRIPT: &str = r#"set -eu
+if [ ! -x "$1" ]; then
+  echo "setup script $1 is not installed" >&2
+  exit 1
+fi
+exec "$1" "$2"
 "#;
 
 /// AppImage file name for a tool id (`spawn` -> `Spawn.AppImage`).
@@ -317,6 +337,42 @@ pub fn build_steps(
                     id.clone(),
                     applications_dir.display().to_string(),
                 ],
+                summary: format!(
+                    "{} && write ~/.local/bin/{id}-desktop + {}/{id}-desktop.desktop",
+                    appimage_install_command(id, url),
+                    applications_dir.display()
+                ),
+            },
+        });
+    }
+
+    for (id, name, url) in &resolved.webapps {
+        steps.push(ExecutionStep {
+            label: format!("Add {name} Brave shortcut"),
+            kind: StepKind::Shell {
+                script: BRAVE_SHORTCUT_SCRIPT.to_string(),
+                args: vec![
+                    url.clone(),
+                    id.clone(),
+                    name.clone(),
+                    applications_dir.display().to_string(),
+                ],
+                summary: format!(
+                    "write {}/dankos-{id}.desktop -> brave --app={url}",
+                    applications_dir.display()
+                ),
+            },
+        });
+    }
+
+    for (id, name, script) in &resolved.setups {
+        let path = crate::manifest::setup_script_path(script);
+        steps.push(ExecutionStep {
+            label: format!("Set up {name}"),
+            kind: StepKind::Shell {
+                script: SETUP_RUN_SCRIPT.to_string(),
+                args: vec![path.clone(), id.clone()],
+                summary: format!("{path} {id}"),
             },
         });
     }
@@ -368,7 +424,7 @@ pub fn execute_steps(steps: &[ExecutionStep], gpu: GpuVendor, dry_run: bool) -> 
                     },
                 }
             }
-            StepKind::Shell { script, args } => {
+            StepKind::Shell { script, args, .. } => {
                 match Command::new("sh")
                     .arg("-c")
                     .arg(script)
@@ -549,6 +605,98 @@ echo stub > "$out"
             .steps
             .iter()
             .all(|s| s.output.starts_with("[DRY RUN]")));
+    }
+
+    fn run_script(script: &str, args: &[&str], home: &Path) -> std::process::Output {
+        Command::new("sh")
+            .arg("-c")
+            .arg(script)
+            .arg("sh")
+            .args(args)
+            .env("HOME", home)
+            .output()
+            .unwrap()
+    }
+
+    #[test]
+    fn brave_shortcut_script_writes_valid_desktop_entry() {
+        let home = env::temp_dir().join(format!("dankos-webapp-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let apps = home.join("applications");
+
+        let out = run_script(
+            BRAVE_SHORTCUT_SCRIPT,
+            &[
+                "https://rumble.com",
+                "rumble",
+                "Rumble",
+                &apps.display().to_string(),
+            ],
+            &home,
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+
+        let entry = fs::read_to_string(apps.join("dankos-rumble.desktop")).unwrap();
+        assert_eq!(
+            entry,
+            "[Desktop Entry]\nType=Application\nName=Rumble\nComment=Rumble (opens in Brave)\nExec=brave --app=https://rumble.com\nIcon=dankos-rumble\nTerminal=false\nCategories=Network;\nStartupNotify=true\n"
+        );
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn setup_steps_run_whitelisted_script_and_fail_when_missing() {
+        let path = Path::new("../../packages/optional-tools.toml");
+        let catalog = ToolCatalog::from_file(path).unwrap();
+        let plan = InstallPlan::build(&catalog, &["hyprland-session", "x"]).unwrap();
+        let apps = env::temp_dir().join("dankos-setup-test-apps");
+        let steps = build_steps(&plan, GpuVendor::Unknown, Elevation::Pkexec, &apps);
+        assert_eq!(steps.len(), 2);
+        assert_eq!(
+            steps[0].display_command(),
+            format!(
+                "write {}/dankos-x.desktop -> brave --app=https://x.com",
+                apps.display()
+            )
+        );
+        assert_eq!(
+            steps[1].display_command(),
+            "/usr/local/bin/dankos-setup-hyprland hyprland-session"
+        );
+
+        // Run the setup runner against a stub script, then against a missing one.
+        let home = env::temp_dir().join(format!("dankos-setup-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        fs::create_dir_all(&home).unwrap();
+        let stub = home.join("dankos-setup-stub");
+        fs::write(&stub, "#!/bin/sh\necho setup ran for $1\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let out = run_script(
+            SETUP_RUN_SCRIPT,
+            &[&stub.display().to_string(), "hyprland-session"],
+            &home,
+        );
+        assert!(out.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "setup ran for hyprland-session"
+        );
+
+        let missing = home.join("does-not-exist");
+        let out = run_script(
+            SETUP_RUN_SCRIPT,
+            &[&missing.display().to_string(), "hyprland-session"],
+            &home,
+        );
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("is not installed"));
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]

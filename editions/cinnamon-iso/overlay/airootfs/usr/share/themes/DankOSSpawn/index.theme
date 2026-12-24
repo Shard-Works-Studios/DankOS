@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=DankOSSpawn
+Comment=DankOS Cinnamon shell theme — Spawn charcoal-gray with Spawn cyan accent
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Adwaita-dark
+IconTheme=Papirus-Dark

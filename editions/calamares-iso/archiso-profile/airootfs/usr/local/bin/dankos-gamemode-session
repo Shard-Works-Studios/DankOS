@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# DankOS Steam Game Mode session (Gamescope + Steam Gamepad UI).
+#
+# Started by SDDM from /usr/share/wayland-sessions/dankos-gamemode.desktop,
+# or from the KDE Plasma desktop through "Switch to Game Mode" (dankos-gamemode).
+#
+#   - Uses the ChimeraOS/OpenGamingCollective gamescope-session-plus Steam
+#     session when it is installed (full Steam Deck style session).
+#   - Otherwise runs: gamescope -e [--steam] -- steam -gamepadui
+#   - Applies NVIDIA and AMD specific settings.
+#   - Installs the Spawn charcoal Steam theme for this user (never touches
+#     Steam binaries).
+#   - When Game Mode ends and no Plasma desktop is running, starts KDE Plasma
+#     in the same login session, so "Switch to Desktop" lands on the desktop
+#     without typing the password again. Set DANKOS_GAMEMODE_END=logout to
+#     return to the SDDM login screen instead.
+set -uo pipefail
+
+readonly STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/dankos"
+readonly LOG_FILE="${STATE_DIR}/gamemode-session.log"
+readonly THEME_HELPER="/usr/local/bin/dankos-apply-steam-theme"
+
+mkdir -p "${STATE_DIR}"
+exec > >(tee -a "${LOG_FILE}") 2>&1
+
+log() { printf 'dankos-gamemode-session: %s\n' "$*"; }
+
+has_pci_vendor() {
+  local vendor="$1" vendor_file
+  for vendor_file in /sys/bus/pci/devices/*/vendor; do
+    [[ -r "${vendor_file}" ]] || continue
+    if grep -qi "^${vendor}$" "${vendor_file}"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+plasma_running() {
+  pgrep -x -u "$(id -u)" plasmashell >/dev/null 2>&1
+}
+
+if ! command -v steam >/dev/null 2>&1; then
+  log "error: steam is not installed."
+  command -v notify-send >/dev/null 2>&1 && notify-send "DankOS Game Mode" "Steam is not installed."
+  exit 1
+fi
+
+# Apply the Spawn charcoal theme and startup movie for this user (best effort).
+if [[ -x "${THEME_HELPER}" ]]; then
+  "${THEME_HELPER}" --quiet || log "warning: Steam theme helper failed; continuing."
+fi
+
+# Common session environment (same defaults gamescope-session-plus uses).
+export SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0
+export QT_QPA_PLATFORM=xcb
+
+if has_pci_vendor '0x10de'; then
+  log "NVIDIA GPU detected; applying NVIDIA Game Mode settings."
+  export STEAM_DISABLE_GPU_BLOCKLIST=1
+  export WEBKIT_DISABLE_COMPOSITING_MODE=1
+  export __GLX_VENDOR_LIBRARY_NAME=nvidia
+  if [[ -r /sys/module/nvidia_drm/parameters/modeset ]] \
+     && ! grep -qs '^Y' /sys/module/nvidia_drm/parameters/modeset; then
+    log "warning: nvidia-drm modeset is not enabled; Game Mode may fail to start."
+  fi
+elif has_pci_vendor '0x1002'; then
+  log "AMD GPU detected; using Mesa RADV."
+  export AMD_VULKAN_ICD=RADV
+else
+  log "No NVIDIA or AMD GPU detected; using default Mesa drivers."
+fi
+
+# Remember whether this was launched from inside a running Plasma desktop.
+started_from_plasma=0
+if plasma_running; then
+  started_from_plasma=1
+fi
+
+if command -v gamescope-session-plus >/dev/null 2>&1; then
+  log "Starting gamescope-session-plus steam."
+  gamescope-session-plus steam "$@"
+  status=$?
+else
+  if ! command -v gamescope >/dev/null 2>&1; then
+    log "error: gamescope is not installed."
+    exit 1
+  fi
+  gamescope_args=(-e)
+  if gamescope --help 2>&1 | grep -q -- '--steam'; then
+    gamescope_args+=(--steam)
+  fi
+  log "Starting: gamescope ${gamescope_args[*]} -- steam -gamepadui"
+  gamescope "${gamescope_args[@]}" -- steam -gamepadui "$@"
+  status=$?
+fi
+
+log "Game Mode exited with status ${status}."
+
+if [[ "${DANKOS_GAMEMODE_END:-desktop}" == "desktop" ]] \
+   && [[ "${started_from_plasma}" -eq 0 ]] \
+   && ! plasma_running \
+   && command -v startplasma-wayland >/dev/null 2>&1; then
+  log "Starting KDE Plasma desktop."
+  exec startplasma-wayland
+fi
+
+exit "${status}"

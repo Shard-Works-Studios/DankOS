@@ -102,6 +102,81 @@ mod tests {
     }
 
     #[test]
+    fn manifest_lists_brave_platform_shortcuts_and_optional_hyprland() {
+        let path = Path::new("../../packages/optional-tools.toml");
+        let cat = ToolCatalog::from_file(path).unwrap();
+
+        for (id, url) in [
+            ("rumble", "https://rumble.com"),
+            ("kick", "https://kick.com"),
+            ("x", "https://x.com"),
+        ] {
+            let tool = cat.find(id).unwrap_or_else(|| panic!("{id} must exist"));
+            assert_eq!(tool.category, ToolCategory::Platforms);
+            assert_eq!(tool.method, InstallMethod::WebApp);
+            assert_eq!(tool.package, url);
+            assert!(!tool.default_selected, "{id} must be opt-in");
+        }
+
+        let hypr = cat
+            .find("hyprland-session")
+            .expect("Hyprland session must exist");
+        assert_eq!(hypr.category, ToolCategory::DesktopSessions);
+        assert_eq!(hypr.method, InstallMethod::Setup);
+        assert_eq!(hypr.package, "dankos-setup-hyprland");
+        assert!(!hypr.default_selected, "Hyprland must stay optional");
+
+        let plan = InstallPlan::build(&cat, &["rumble", "kick", "x", "hyprland-session"]).unwrap();
+        assert_eq!(plan.webapps.len(), 3);
+        assert_eq!(plan.setups.len(), 1);
+        assert!(
+            plan.pacman.is_empty(),
+            "shortcuts and setup add no pacman step"
+        );
+        let cmds = plan.render_commands();
+        assert!(cmds
+            .iter()
+            .any(|c| c.contains("brave --app=https://kick.com")));
+        assert!(cmds
+            .iter()
+            .any(|c| c.contains("/usr/local/bin/dankos-setup-hyprland")));
+        assert!(!cmds
+            .join(
+                "
+"
+            )
+            .to_ascii_lowercase()
+            .contains("firefox"));
+    }
+
+    #[test]
+    fn rejects_unknown_setup_scripts_and_unsafe_ids() {
+        let unknown_setup = r#"
+[[tools]]
+id = "evil"
+name = "Evil"
+category = "desktop_sessions"
+method = "setup"
+package = "rm-everything"
+default_selected = false
+status = "available"
+description = "Not whitelisted"
+"#;
+        let err = ToolCatalog::parse(unknown_setup).unwrap_err();
+        assert!(err.contains("unknown setup script"));
+
+        let bad_url = unknown_setup
+            .replace(r#"method = "setup""#, r#"method = "webapp""#)
+            .replace("rm-everything", "http://insecure.example");
+        let err = ToolCatalog::parse(&bad_url).unwrap_err();
+        assert!(err.contains("https:// URL"));
+
+        let unsafe_id = unknown_setup.replace(r#"id = "evil""#, r#"id = "../evil""#);
+        let err = ToolCatalog::parse(&unsafe_id).unwrap_err();
+        assert!(err.contains("id may only contain"), "{err}");
+    }
+
+    #[test]
     fn rejects_duplicate_tool_ids() {
         let bad = r#"
 [[tools]]

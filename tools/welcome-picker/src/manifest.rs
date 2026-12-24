@@ -12,6 +12,8 @@ pub enum ToolCategory {
     AudioVideoStreaming,
     GamingLaunchers,
     LocalAi,
+    Platforms,
+    DesktopSessions,
 }
 
 impl ToolCategory {
@@ -22,6 +24,8 @@ impl ToolCategory {
             "audio_video_streaming" => Ok(Self::AudioVideoStreaming),
             "gaming_launchers" => Ok(Self::GamingLaunchers),
             "local_ai" => Ok(Self::LocalAi),
+            "platforms" => Ok(Self::Platforms),
+            "desktop_sessions" => Ok(Self::DesktopSessions),
             other => Err(format!("unknown category '{other}'")),
         }
     }
@@ -33,6 +37,8 @@ impl ToolCategory {
             Self::AudioVideoStreaming => "Audio / Video / Streaming",
             Self::GamingLaunchers => "Gaming Launchers",
             Self::LocalAi => "Local AI (Optional)",
+            Self::Platforms => "Creator & Streaming Platforms",
+            Self::DesktopSessions => "Desktop Sessions (Optional)",
         }
     }
 }
@@ -45,6 +51,10 @@ pub enum InstallMethod {
     AppImage,
     External,
     Planned,
+    /// Brave web-app shortcut (`package` = https:// URL). Always opens in Brave.
+    WebApp,
+    /// DankOS setup script (`package` = script name, resolved via [`setup_script_path`]).
+    Setup,
 }
 
 impl InstallMethod {
@@ -56,9 +66,23 @@ impl InstallMethod {
             "appimage" => Ok(Self::AppImage),
             "external" => Ok(Self::External),
             "planned" => Ok(Self::Planned),
+            "webapp" => Ok(Self::WebApp),
+            "setup" => Ok(Self::Setup),
             other => Err(format!("unknown install method '{other}'")),
         }
     }
+}
+
+/// Setup scripts the picker is allowed to run. The manifest can only name one of
+/// these, so a manifest entry can never point at an arbitrary command.
+pub const KNOWN_SETUP_SCRIPTS: [&str; 1] = ["dankos-setup-hyprland"];
+
+/// Directory holding DankOS setup scripts.
+pub const SETUP_SCRIPT_DIR: &str = "/usr/local/bin";
+
+/// Full path of a whitelisted setup script.
+pub fn setup_script_path(name: &str) -> String {
+    format!("{SETUP_SCRIPT_DIR}/{name}")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,12 +150,26 @@ impl ToolCatalog {
             }
             if matches!(
                 entry.method,
-                InstallMethod::AppImage | InstallMethod::External
+                InstallMethod::AppImage | InstallMethod::External | InstallMethod::WebApp
             ) && !entry.package.starts_with("https://")
             {
                 return Err(format!(
                     "tool '{}' uses {:?} method and must have an https:// URL",
                     entry.id, entry.method
+                ));
+            }
+            if !is_safe_id(&entry.id) {
+                return Err(format!(
+                    "tool '{}' id may only contain lowercase letters, digits and '-'",
+                    entry.id
+                ));
+            }
+            if entry.method == InstallMethod::Setup
+                && !KNOWN_SETUP_SCRIPTS.contains(&entry.package.as_str())
+            {
+                return Err(format!(
+                    "tool '{}' uses setup method with unknown setup script '{}'",
+                    entry.id, entry.package
                 ));
             }
             tools.push(entry);
@@ -155,6 +193,12 @@ impl ToolCatalog {
     pub fn find(&self, id: &str) -> Option<&ToolEntry> {
         self.tools.iter().find(|t| t.id == id)
     }
+}
+
+/// Tool ids double as file names (`<id>-desktop.desktop`), so keep them simple.
+fn is_safe_id(id: &str) -> bool {
+    id.chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 fn parse_entry(t: &Table) -> Result<ToolEntry, String> {

@@ -1,0 +1,44 @@
+# DankOS Build 2 (Cinnamon) system-wide defaults — Spawn charcoal-gray palette.
+# "99_" sorts after Arch's own "30_org.archlinux.cinnamon.gschema.override", so these win.
+# Compiled into gschemas.compiled by glib-compile-schemas when glib2 is installed/upgraded.
+
+[org.cinnamon.desktop.interface]
+gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'
+cursor-theme='Adwaita'
+font-name='Noto Sans 10'
+
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/wallpapers/DankOSCyberShrine/contents/images/3840x2160.png'
+picture-options='zoom'
+
+[org.cinnamon.theme]
+name='DankOSSpawn'
+
+# LMDE/Mint-style single bottom panel (Cinnamon default layout, pinned explicitly)
+# and the DankOS 3D crystal logo on the menu button (hicolor icon name "dankos-logo").
+[org.cinnamon]
+panels-enabled=['1:0:bottom']
+app-menu-icon-name='dankos-logo'
+favorite-apps=['brave-browser.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'org.x.editor.desktop', 'cinnamon-settings.desktop']
+system-icon='/usr/share/pixmaps/dankos-logo.png'
+alttab-switcher-style='icons+thumbnails'
+
+[org.cinnamon.desktop.default-applications.terminal]
+exec='gnome-terminal'
+exec-arg='--'
+
+# Mint default: Nemo does not draw icons on the desktop; show the familiar ones.
+[org.nemo.desktop]
+home-icon-visible=true
+computer-icon-visible=true
+trash-icon-visible=true
+
+# Login screen look (Slick Greeter also reads /etc/lightdm/slick-greeter.conf).
+[x.dm.slick-greeter]
+background='/usr/share/backgrounds/dankos/DankOSCyberShrine-3840x2160.png'
+background-color='#070708'
+draw-user-backgrounds=false
+logo='/usr/share/pixmaps/dankos-logo.png'
+theme-name='Adwaita-dark'
+icon-theme-name='Papirus-Dark'
