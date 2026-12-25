@@ -100,6 +100,22 @@ sed "s|%INSTALL_DIR%|${install_dir}|g;
      s|%ARCHISO_LABEL%|${iso_label}|g" \
   "${BUILD_PROFILE}/limine/limine.conf" > "${ISO_STAGE_DIR}/boot/limine/limine.conf"
 
+install -d -m 0755 "${ISO_STAGE_DIR}/boot/grub"
+cat > "${ISO_STAGE_DIR}/boot/grub/grub.cfg" <<EOF
+insmod all_video
+
+menuentry "DankOS Live & Installer (x86_64)" {
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} console=ttyS0,115200n8 console=tty0 quiet splash
+  initrd /${install_dir}/boot/${arch}/initramfs-linux.img
+}
+
+menuentry "DankOS Live & Installer (x86_64, Verbose / Debug)" {
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} console=ttyS0,115200n8 console=tty0
+  initrd /${install_dir}/boot/${arch}/initramfs-linux.img
+}
+EOF
+cp "${ISO_STAGE_DIR}/boot/grub/grub.cfg" "${ISO_STAGE_DIR}/boot/grub/loopback.cfg"
+
 ISO_PATH="${OUT_DIR}/${iso_name}-${iso_version}-${arch}.iso"
 rm -f "${ISO_PATH}" "${ISO_PATH}.sha256"
 
