@@ -16,3 +16,6 @@ sudo
 zram-generator
 pacman-contrib
 libnotify
+wpa_supplicant
+iwd
+wireless-regdb

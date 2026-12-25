@@ -1,12 +1,10 @@
-# DankOS — KWin defaults for new users
+[Desktops]
+Number=4
+Rows=1
+
 [Plugins]
-# Krohnkite auto-tiling is installed but OFF by default, so KDE's own
-# quick tiling (Super+Arrows) and the tile editor (Super+T) work as before.
-# Super+Shift+T toggles it on/off (dankos-krohnkite-toggle).
 krohnkiteEnabled=false
-# KDE Plasma 6 Custom Tile Editor (Super+T)
 tileseditorEnabled=true
 
 [Script-krohnkite]
-# Keep desktop/panel helper windows out of the tiling (per Krohnkite README)
 ignoreClass=xwaylandvideobridge,plasmashell,ksplashqml

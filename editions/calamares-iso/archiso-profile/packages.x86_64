@@ -29,6 +29,7 @@ gst-plugins-base-libs
 gst-plugins-good
 inputplumber
 intel-ucode
+iwd
 kate
 konsole
 kwin
@@ -80,6 +81,7 @@ pipewire-alsa
 pipewire-jack
 pipewire-pulse
 plasma-desktop
+plasma-nm
 power-profiles-daemon
 protontricks
 python
@@ -109,8 +111,10 @@ wine-gecko
 wine-mono
 wine-staging
 winetricks
+wireless-regdb
 wireplumber
 wl-clipboard
+wpa_supplicant
 xdg-desktop-portal-kde
 xdg-user-dirs
 zram-generator

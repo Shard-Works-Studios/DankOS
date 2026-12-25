@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Removes live-ISO-only configuration from the installed DankOS target and
-# rebuilds standard non-archiso initramfs images for Btrfs root boot.
 set -euo pipefail
 
 rm -f /etc/sddm.conf.d/autologin.conf
-# Cinnamon edition (Build 2) live auto-login; harmless no-op on the KDE edition.
 rm -f /etc/lightdm/lightdm.conf.d/50-dankos-live.conf
 rm -f /etc/sudoers.d/liveuser
 rm -f /etc/mkinitcpio.conf.d/archiso.conf
@@ -15,10 +12,16 @@ if id -u liveuser >/dev/null 2>&1; then
   userdel -rf liveuser || true
 fi
 
-# Restore standard Arch linux.preset so installed target boots from disk
-cat > /etc/mkinitcpio.d/linux.preset <<'EOF'
-# mkinitcpio preset file for the 'linux' package
+if [[ ! -f /boot/vmlinuz-linux ]]; then
+  for mod_vmlinuz in /usr/lib/modules/*/vmlinuz; do
+    if [[ -f "${mod_vmlinuz}" ]]; then
+      install -Dm644 "${mod_vmlinuz}" /boot/vmlinuz-linux
+      break
+    fi
+  done
+fi
 
+cat > /etc/mkinitcpio.d/linux.preset <<'EOF'
 ALL_config="/etc/mkinitcpio.conf"
 ALL_kver="/boot/vmlinuz-linux"
 

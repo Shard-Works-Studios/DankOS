@@ -8,6 +8,7 @@ dolphin
 kate
 xdg-desktop-portal-kde
 xdg-user-dirs
+plasma-nm
 qt6-wayland
 ttf-jetbrains-mono-nerd
 noto-fonts

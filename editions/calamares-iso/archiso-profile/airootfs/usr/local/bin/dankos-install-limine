@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Installs Limine bootloader, generates /boot/limine.conf, and initializes
-# Snapper Btrfs snapshots on the installed DankOS system.
-# Adds "DankOS (EAC Anti-Cheat Mode)" only when the trusted EAC boot files exist.
 set -euo pipefail
 
 EFI_MOUNT="/boot"
@@ -16,7 +13,6 @@ if [[ ! -f "${LIMINE_EFI_SRC}" ]]; then
   exit 1
 fi
 
-# Resolve root filesystem UUID and kernel image
 ROOT_DEV="$(findmnt -n -o SOURCE / | sed 's/\[.*\]//')"
 ROOT_UUID="$(blkid -s UUID -o value "${ROOT_DEV}")"
 if [[ -z "${ROOT_UUID}" ]]; then
@@ -24,26 +20,26 @@ if [[ -z "${ROOT_UUID}" ]]; then
   exit 1
 fi
 
-# Pick the first installed kernel from the DankOS preference list, checking
-# both /boot and /usr/lib/modules (kernel packages install the image to
-# /usr/lib/modules/<ver>/vmlinuz; it is copied to /boot by install hooks).
 KERNEL_NAME=""
-for candidate in linux-cachyos linux; do
-  if [[ -f "/boot/vmlinuz-${candidate}" ]] || compgen -G "/usr/lib/modules/*-${candidate}/vmlinuz" >/dev/null; then
-    KERNEL_NAME="${candidate}"
-    break
-  fi
-done
+if [[ -f "/boot/vmlinuz-linux-cachyos" ]] || compgen -G "/usr/lib/modules/*-cachyos*/vmlinuz" >/dev/null; then
+  KERNEL_NAME="linux-cachyos"
+elif [[ -f "/boot/vmlinuz-linux" ]] || compgen -G "/usr/lib/modules/*/vmlinuz" >/dev/null; then
+  KERNEL_NAME="linux"
+fi
 if [[ -z "${KERNEL_NAME}" ]]; then
   echo "error: no supported kernel found (looked for linux-cachyos, linux)" >&2
   exit 1
 fi
 
-# Optional EAC Anti-Cheat Mode entry. Added ONLY when the trusted EAC boot
-# files and the "DankOS EAC" firmware entry exist, so a normal install never
-# shows a broken entry. It hands off to the trusted signed systemd-boot via
-# Limine's efi_boot_entry protocol (sets BootNext + warm reboot) instead of
-# booting the kernel through Limine, which does not pass EAC v2 checks.
+if [[ ! -f "/boot/vmlinuz-${KERNEL_NAME}" ]]; then
+  for mod_vmlinuz in /usr/lib/modules/*/vmlinuz; do
+    if [[ -f "${mod_vmlinuz}" ]]; then
+      install -Dm644 "${mod_vmlinuz}" "/boot/vmlinuz-${KERNEL_NAME}"
+      break
+    fi
+  done
+fi
+
 EAC_LOADER="/boot/EFI/dankos-eac/systemd-bootx64.efi"
 EAC_ENTRY_BLOCK=""
 if [[ -f "${EAC_LOADER}" && -f "/boot/loader/entries/dankos-eac.conf" ]] \
@@ -57,10 +53,8 @@ if [[ -f "${EAC_LOADER}" && -f "/boot/loader/entries/dankos-eac.conf" ]] \
 "
 fi
 
-# Install Limine UEFI binary
 install -Dm644 "${LIMINE_EFI_SRC}" "${EFI_BOOT_DIR}/BOOTX64.EFI"
 
-# Install Spawn charcoal Limine boot wallpaper if present
 WALLPAPER_BLOCK=""
 if [[ -f "${LIMINE_WALLPAPER_SRC}" ]]; then
   install -Dm644 "${LIMINE_WALLPAPER_SRC}" "${LIMINE_WALLPAPER_DST}"
@@ -68,28 +62,31 @@ if [[ -f "${LIMINE_WALLPAPER_SRC}" ]]; then
 wallpaper_style: stretched"
 fi
 
-# Register UEFI boot entry when booted under UEFI
 if [[ -d /sys/firmware/efi/efivars ]] && command -v efibootmgr >/dev/null 2>&1; then
-  EFI_DEV="$(findmnt -n -o SOURCE "${EFI_MOUNT}")"
-  EFI_DISK="$(lsblk -no PKNAME "${EFI_DEV}")"
-  EFI_PART="$(lsblk -no PARTN "${EFI_DEV}")"
-  if [[ -n "${EFI_DISK}" && -n "${EFI_PART}" ]]; then
-    efibootmgr --create \
-      --disk "/dev/${EFI_DISK}" \
-      --part "${EFI_PART}" \
-      --label "DankOS (Limine)" \
-      --loader '\EFI\BOOT\BOOTX64.EFI' \
-      --unicode || true
+  EFI_DEV="$(findmnt -n -o SOURCE "${EFI_MOUNT}" || true)"
+  if [[ -n "${EFI_DEV}" ]]; then
+    EFI_DISK="$(lsblk -no PKNAME "${EFI_DEV}" || true)"
+    EFI_PART="$(lsblk -no PARTN "${EFI_DEV}" || true)"
+    if [[ -n "${EFI_DISK}" && -n "${EFI_PART}" ]]; then
+      efibootmgr --create \
+        --disk "/dev/${EFI_DISK}" \
+        --part "${EFI_PART}" \
+        --label "DankOS (Limine)" \
+        --loader '\EFI\BOOT\BOOTX64.EFI' \
+        --unicode || true
+    fi
   fi
 fi
 
-# Write Limine configuration (Spawn charcoal-gray theme)
+ROOT_FSTYPE="$(findmnt -n -o FSTYPE / || true)"
+ROOTFLAGS_OPT=""
+if [[ "${ROOT_FSTYPE}" == "btrfs" ]]; then
+  ROOTFLAGS_OPT=" rootflags=subvol=/@"
+fi
+
 cat > "${LIMINE_CONF}" <<EOF
 timeout: 5
 graphics: yes
-# ---- DankOS Spawn charcoal-gray Limine theme (global options) ----
-# Palette (Spawn game app): obsidian 070708, charcoal 131314 / 202021,
-# text fafafa, muted 9ca3af, cyan-teal 3cc8d2, electric blue 719def.
 interface_branding: DankOS — Shard Works Studios
 interface_branding_colour: 6
 term_background: 070708
@@ -102,26 +99,24 @@ ${WALLPAPER_BLOCK}
 /DankOS
     protocol: linux
     kernel_path: boot():/vmlinuz-${KERNEL_NAME}
-    cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=/@ rw quiet splash
+    cmdline: root=UUID=${ROOT_UUID}${ROOTFLAGS_OPT} rw quiet splash
     module_path: boot():/initramfs-${KERNEL_NAME}.img
 ${EAC_ENTRY_BLOCK}
 //Snapshots
 EOF
 
-# Initialize Snapper for root Btrfs subvolume if snapper is installed
-if command -v snapper >/dev/null 2>&1 && [[ ! -f /etc/snapper/configs/root ]]; then
+if [[ "${ROOT_FSTYPE}" == "btrfs" ]] && command -v snapper >/dev/null 2>&1 && [[ ! -f /etc/snapper/configs/root ]]; then
   if mountpoint -q /.snapshots; then
-    umount /.snapshots
+    umount /.snapshots || true
   fi
   rmdir /.snapshots 2>/dev/null || true
-  snapper --no-dbus -c root create-config /
+  snapper --no-dbus -c root create-config / || true
   btrfs subvolume delete /.snapshots 2>/dev/null || true
   mkdir -p /.snapshots
   mount -a || true
   chmod 750 /.snapshots
 fi
 
-# Enable limine-snapper-sync service when present
 if systemctl list-unit-files limine-snapper-sync.service >/dev/null 2>&1; then
   systemctl enable limine-snapper-sync.service || true
 fi

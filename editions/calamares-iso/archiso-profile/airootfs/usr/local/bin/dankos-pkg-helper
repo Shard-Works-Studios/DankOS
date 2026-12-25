@@ -23,7 +23,7 @@ TARGET="${2:-}"
 case "${ACTION}" in
   install)
     validate_pkg "${TARGET}"
-    exec pacman -S --noconfirm --needed -- "${TARGET}"
+    exec pacman -Sy --noconfirm --needed -- "${TARGET}"
     ;;
   remove)
     validate_pkg "${TARGET}"

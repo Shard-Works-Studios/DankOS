@@ -60,7 +60,10 @@ impl InstallPlan {
     pub fn render_commands(&self) -> Vec<String> {
         let mut cmds = Vec::new();
         if !self.pacman.is_empty() {
-            cmds.push(format!("sudo pacman -Sy --needed {}", self.pacman.join(" ")));
+            cmds.push(format!(
+                "sudo pacman -Sy --needed {}",
+                self.pacman.join(" ")
+            ));
         }
         if !self.aur.is_empty() {
             cmds.push(format!("paru -S --needed {}", self.aur.join(" ")));

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS: Toggle Krohnkite Auto-Tiling
+Exec=/usr/local/bin/dankos-krohnkite-toggle
+NoDisplay=true
+StartupNotify=false

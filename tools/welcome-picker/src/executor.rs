@@ -307,6 +307,18 @@ pub fn build_steps(
     }
 
     if !resolved.flatpak.is_empty() {
+        steps.push(ExecutionStep {
+            label: "Ensure Flathub remote is configured".to_string(),
+            kind: StepKind::Command {
+                program: "flatpak".to_string(),
+                args: vec![
+                    "remote-add".to_string(),
+                    "--if-not-exists".to_string(),
+                    "flathub".to_string(),
+                    "https://dl.flathub.org/repo/flathub.flatpakrepo".to_string(),
+                ],
+            },
+        });
         let mut args = vec![
             "install".to_string(),
             "-y".to_string(),
@@ -579,7 +591,7 @@ echo stub > "$out"
             Elevation::Sudo,
             Path::new("/tmp/dankos-test-apps"),
         );
-        assert_eq!(steps.len(), 4);
+        assert_eq!(steps.len(), 5);
         assert_eq!(
             steps[0].display_command(),
             "sudo pacman -Sy --needed --noconfirm steam ollama-cuda"
@@ -590,17 +602,21 @@ echo stub > "$out"
         );
         assert_eq!(
             steps[2].display_command(),
-            "flatpak install -y flathub com.usebottles.bottles"
+            "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
         );
         assert_eq!(
             steps[3].display_command(),
+            "flatpak install -y flathub com.usebottles.bottles"
+        );
+        assert_eq!(
+            steps[4].display_command(),
             "curl -fSL -o ~/.local/bin/Spawn.AppImage https://spawnfile.io/desktop/releases/Spawn-latest.AppImage && chmod +x ~/.local/bin/Spawn.AppImage && write ~/.local/bin/spawn-desktop + /tmp/dankos-test-apps/spawn-desktop.desktop"
         );
 
         let report = execute_steps(&steps, GpuVendor::Nvidia, true);
         assert!(report.succeeded);
         assert!(report.dry_run);
-        assert_eq!(report.steps.len(), 4);
+        assert_eq!(report.steps.len(), 5);
         assert!(report
             .steps
             .iter()

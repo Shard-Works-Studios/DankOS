@@ -23,3 +23,6 @@ _launch=Meta+Space\tAlt+Space,Alt+Space\tAlt+F2\tSearch,KRunner
 
 [org.kde.konsole.desktop]
 _launch=Meta+Return,Ctrl+Alt+T,Konsole
+
+[dankos-krohnkite-toggle.desktop]
+_launch=Meta+Shift+T,none,Toggle Krohnkite Auto-Tiling
