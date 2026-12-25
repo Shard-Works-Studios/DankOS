@@ -95,7 +95,7 @@ mod tests {
         let cmds = plan.render_commands();
         assert!(cmds
             .iter()
-            .any(|c| c.contains("pacman -S --needed steam godot")));
+            .any(|c| c.contains("pacman -Sy --needed steam godot")));
         assert!(cmds
             .iter()
             .any(|c| c.contains("curl -fSL -o ~/.local/bin/Spawn.AppImage ")));

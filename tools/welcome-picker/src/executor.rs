@@ -276,7 +276,7 @@ pub fn build_steps(
     if !resolved.pacman.is_empty() {
         let mut args = vec![
             "pacman".to_string(),
-            "-S".to_string(),
+            "-Sy".to_string(),
             "--needed".to_string(),
             "--noconfirm".to_string(),
         ];
@@ -582,7 +582,7 @@ echo stub > "$out"
         assert_eq!(steps.len(), 4);
         assert_eq!(
             steps[0].display_command(),
-            "sudo pacman -S --needed --noconfirm steam ollama-cuda"
+            "sudo pacman -Sy --needed --noconfirm steam ollama-cuda"
         );
         assert_eq!(
             steps[1].display_command(),
