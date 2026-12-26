@@ -103,14 +103,20 @@ sed "s|%INSTALL_DIR%|${install_dir}|g;
 install -d -m 0755 "${ISO_STAGE_DIR}/boot/grub"
 cat > "${ISO_STAGE_DIR}/boot/grub/grub.cfg" <<EOF
 insmod all_video
+set gfxpayload=keep
 
 menuentry "DankOS Live & Installer (x86_64)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} console=ttyS0,115200n8 console=tty0 quiet splash
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} console=tty0 nvidia_drm.modeset=1
+  initrd /${install_dir}/boot/${arch}/initramfs-linux.img
+}
+
+menuentry "DankOS Live & Installer (x86_64, Safe Graphics / nomodeset)" {
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} console=tty0 nomodeset
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 
 menuentry "DankOS Live & Installer (x86_64, Verbose / Debug)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} console=ttyS0,115200n8 console=tty0
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} console=ttyS0,115200n8 console=tty0 nvidia_drm.modeset=1
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 EOF

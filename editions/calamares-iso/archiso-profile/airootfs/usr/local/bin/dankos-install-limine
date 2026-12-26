@@ -99,7 +99,7 @@ ${WALLPAPER_BLOCK}
 /DankOS
     protocol: linux
     kernel_path: boot():/vmlinuz-${KERNEL_NAME}
-    cmdline: root=UUID=${ROOT_UUID}${ROOTFLAGS_OPT} rw quiet splash
+    cmdline: root=UUID=${ROOT_UUID}${ROOTFLAGS_OPT} rw nvidia_drm.modeset=1
     module_path: boot():/initramfs-${KERNEL_NAME}.img
 ${EAC_ENTRY_BLOCK}
 //Snapshots
