@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Grok Bot
+Comment=Grok Bot desktop agent
+Exec=/usr/local/bin/grok-bot %U
+Icon=grok-bot
+Terminal=false
+StartupWMClass=grok-bot
+Categories=Development;
+MimeType=x-scheme-handler/grokbot;x-scheme-handler/sand;
+StartupNotify=true

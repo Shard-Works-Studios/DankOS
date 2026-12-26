@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Grok
-Comment=Grok (opens in Brave)
-Exec=brave --app=https://grok.com
-Icon=dankos-grok
-Terminal=false
-Categories=Network;
-StartupNotify=true

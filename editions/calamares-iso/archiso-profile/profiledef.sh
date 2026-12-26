@@ -46,5 +46,7 @@ file_permissions=(
   ["/usr/local/bin/dankos-setup-gpu"]="0:0:755"
   ["/usr/local/bin/dankos-setup-handheld"]="0:0:755"
   ["/usr/local/bin/dankos-setup-hyprland"]="0:0:755"
+  ["/usr/local/bin/dankos-setup-grok-bot"]="0:0:755"
+  ["/usr/local/bin/grok-bot"]="0:0:755"
   ["/usr/local/bin/dankos-update"]="0:0:755"
 )

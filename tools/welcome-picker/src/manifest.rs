@@ -75,7 +75,7 @@ impl InstallMethod {
 
 /// Setup scripts the picker is allowed to run. The manifest can only name one of
 /// these, so a manifest entry can never point at an arbitrary command.
-pub const KNOWN_SETUP_SCRIPTS: [&str; 1] = ["dankos-setup-hyprland"];
+pub const KNOWN_SETUP_SCRIPTS: [&str; 2] = ["dankos-setup-hyprland", "dankos-setup-grok-bot"];
 
 /// Directory holding DankOS setup scripts.
 pub const SETUP_SCRIPT_DIR: &str = "/usr/local/bin";

@@ -305,13 +305,13 @@ description = "X (formerly Twitter). Adds an X app shortcut that opens in Brave.
 
 [[tools]]
 id = "grok"
-name = "Grok"
+name = "Grok Bot"
 category = "platforms"
-method = "webapp"
-package = "https://grok.com"
+method = "setup"
+package = "dankos-setup-grok-bot"
 default_selected = false
 status = "available"
-description = "Grok AI assistant. Adds a Grok app shortcut that opens in Brave."
+description = "Official Grok Bot desktop app for Linux (self-updating AppImage). Download page: https://grok.com/bot/download"
 
 # Optional desktop sessions (KDE Plasma 6 stays the default)
 [[tools]]

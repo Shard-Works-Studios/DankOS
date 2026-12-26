@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FEED_URL="https://api2.cursor.sh/updates/api/download/stable/linux-x64/sand"
+DOWNLOAD_PREFIX="https://downloads.cursor.com/grokbot/stable/"
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/grok-bot"
+APP_LINK="$APP_DIR/appimage"
+MODE="launch"
+
+if [[ "${1:-}" == "--install" ]]; then
+  MODE="install"
+  shift
+fi
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send --app-name="Grok Bot" --icon=grok-bot "Grok Bot" "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+fail() {
+  echo "grok-bot: $1" >&2
+  notify "$1"
+  exit 1
+}
+
+installed_app() {
+  if [[ -x "$APP_LINK" ]]; then
+    readlink -f "$APP_LINK"
+    return 0
+  fi
+  local candidate
+  for candidate in "$HOME/Applications"/Grok_Bot*.AppImage "$APP_DIR"/Grok_Bot*.AppImage; do
+    if [[ -f "$candidate" && -x "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+install_app() {
+  local feed url version target
+  command -v curl >/dev/null 2>&1 || fail "curl is required to download Grok Bot."
+  feed="$(curl -fsSL --retry 3 --retry-delay 2 "$FEED_URL")" || fail "Could not reach the Grok Bot download feed. Check your internet connection."
+  url="$(printf '%s' "$feed" | sed -n 's/.*"downloadUrl"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+  version="$(printf '%s' "$feed" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+  [[ "$url" == "$DOWNLOAD_PREFIX"* && "$url" == *.AppImage ]] || fail "The Grok Bot download feed returned an unexpected download URL."
+  [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]] || fail "The Grok Bot download feed returned an unexpected version."
+
+  mkdir -p "$APP_DIR" "$HOME/Applications"
+  target="$HOME/Applications/Grok_Bot_$version.AppImage"
+  notify "Downloading Grok Bot $version..."
+  curl -fsSL --retry 3 --retry-delay 2 -o "$target.part" "$url" || { rm -f "$target.part"; fail "Downloading Grok Bot $version failed."; }
+  if [[ "$(head -c 4 "$target.part" | od -An -tx1 | tr -d ' \n')" != "7f454c46" ]]; then
+    rm -f "$target.part"
+    fail "The downloaded Grok Bot file is not a Linux application."
+  fi
+  chmod +x "$target.part"
+  mv -f "$target.part" "$target"
+  ln -sfn "$target" "$APP_LINK"
+  notify "Grok Bot $version installed."
+}
+
+if ! app="$(installed_app)"; then
+  install_app
+  app="$(installed_app)" || fail "Grok Bot was downloaded but could not be found."
+fi
+
+if [[ "$MODE" == "install" ]]; then
+  echo "Grok Bot is installed at $app"
+  exit 0
+fi
+
+if [[ -e /dev/fuse && -e /usr/lib/libfuse.so.2 ]]; then
+  exec "$app" "$@"
+fi
+exec "$app" --appimage-extract-and-run "$@"
