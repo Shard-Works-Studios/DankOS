@@ -115,6 +115,7 @@ check "archiso.conf excludes kms hook" bash -c "! grep -qw 'kms' '${OUT_PROFILE}
 check "dankos-immutable-initrd present" has_exec "airootfs/usr/local/bin/dankos-immutable-initrd"
 check "dankos-immutable-ro.service present" has_file "airootfs/usr/lib/systemd/system/dankos-immutable-ro.service"
 check "dankos-cleanup-live omits ALL_config" bash -c "! grep -q '^ALL_config=' '${OUT_PROFILE}/airootfs/usr/local/bin/dankos-cleanup-live'"
+check "SDDM configured for Wayland greeter" grep -qx 'DisplayServer=wayland' "${OUT_PROFILE}/airootfs/etc/sddm.conf.d/10-dankos-theme.conf"
 
 for p in plasma-desktop sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan python wl-clipboard inputplumber steam-devices bluez power-profiles-daemon fuse2 lutris goverlay protontricks lact archlinux-appstream-data virt-manager qemu-desktop libvirt edk2-ovmf; do
   check "package present: ${p}" pkg_present "${p}"
