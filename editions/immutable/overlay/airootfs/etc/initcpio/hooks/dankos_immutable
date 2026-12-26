@@ -1,48 +1,5 @@
 #!/usr/bin/ash
 
 run_latehook() {
-    local root_dev="" root_fstype="" root_opts="" is_ro=0 var_mounted=0
-    local dev mp fstype opts _rest etc_upper etc_work
-
-    while read -r dev mp fstype opts _rest; do
-        if [ "${mp}" = "/new_root" ]; then
-            root_dev="${dev}"
-            root_fstype="${fstype}"
-            root_opts="${opts}"
-        elif [ "${mp}" = "/new_root/var" ]; then
-            var_mounted=1
-        fi
-    done < /proc/mounts
-
-    case ",${root_opts}," in
-        *,ro,*) is_ro=1 ;;
-    esac
-
-    [ "${is_ro}" -eq 1 ] || return 0
-
-    modprobe overlay 2>/dev/null || true
-
-    if [ "${var_mounted}" -eq 0 ] && [ "${root_fstype}" = "btrfs" ] && [ -n "${root_dev}" ]; then
-        if mount -t btrfs -o rw,noatime,compress=zstd:3,space_cache=v2,subvol=/@var "${root_dev}" /new_root/var 2>/dev/null; then
-            var_mounted=1
-        fi
-    fi
-
-    if [ "${var_mounted}" -eq 1 ]; then
-        etc_upper="/new_root/var/lib/dankos/etc-overlay/upper"
-        etc_work="/new_root/var/lib/dankos/etc-overlay/work"
-    else
-        mkdir -p /run/dankos-ro/var-upper /run/dankos-ro/var-work
-        mount -t overlay overlay \
-            -o lowerdir=/new_root/var,upperdir=/run/dankos-ro/var-upper,workdir=/run/dankos-ro/var-work \
-            /new_root/var 2>/dev/null || true
-        etc_upper="/run/dankos-ro/etc-upper"
-        etc_work="/run/dankos-ro/etc-work"
-    fi
-
-    if mkdir -p "${etc_upper}" "${etc_work}" 2>/dev/null; then
-        mount -t overlay overlay \
-            -o "lowerdir=/new_root/etc,upperdir=${etc_upper},workdir=${etc_work}" \
-            /new_root/etc 2>/dev/null || true
-    fi
+    /usr/local/bin/dankos-immutable-initrd || true
 }

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Chatterbox
+GenericName=Stream Chat & TTS Companion
+Comment=Shard Works Studios Chatterbox companion app for Off-Brand Studio
+Exec=/usr/local/bin/chatterbox
+Icon=audio-input-microphone
+Terminal=false
+Categories=AudioVideo;Audio;Network;
+StartupNotify=true

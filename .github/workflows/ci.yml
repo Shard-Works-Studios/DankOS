@@ -119,6 +119,13 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/codex
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/codex-desktop
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dank-printer
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-dank-printer
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/chatterbox
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-chatterbox
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/openreel-video
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-openreel-video
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-armor-tool
             editions/cinnamon-iso/overlay/airootfs/usr/local/bin/dankos-cinnamon-live-defaults
             editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync
             editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update

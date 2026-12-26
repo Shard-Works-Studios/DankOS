@@ -56,7 +56,17 @@ mod tests {
         let dp = cat
             .find("dankprinter")
             .expect("DankPrinter slot must exist");
-        assert_eq!(dp.status, ToolStatus::Planned);
+        assert_eq!(dp.status, ToolStatus::Available);
+        assert_eq!(dp.method, InstallMethod::Setup);
+        assert_eq!(dp.package, "dankos-setup-dank-printer");
+        let cb = cat.find("chatterbox").expect("Chatterbox slot must exist");
+        assert_eq!(cb.status, ToolStatus::Available);
+        assert_eq!(cb.method, InstallMethod::Setup);
+        assert_eq!(cb.package, "dankos-setup-chatterbox");
+        let orv = cat.find("openreel-video").expect("OpenReel Video slot must exist");
+        assert_eq!(orv.status, ToolStatus::Available);
+        assert_eq!(orv.method, InstallMethod::Setup);
+        assert_eq!(orv.package, "dankos-setup-openreel-video");
 
         // Verify Steam is default selected and Local AI tools are strictly opt-in
         assert!(cat.find("steam").unwrap().default_selected);
@@ -99,7 +109,7 @@ mod tests {
         assert_eq!(plan.aur, vec!["trenchbroom-bin"]);
         assert_eq!(plan.flatpak, vec!["com.usebottles.bottles"]);
         assert_eq!(plan.appimages.len(), 1);
-        assert_eq!(plan.skipped_notices.len(), 2);
+        assert_eq!(plan.skipped_notices.len(), 1);
 
         let cmds = plan.render_commands();
         assert!(cmds

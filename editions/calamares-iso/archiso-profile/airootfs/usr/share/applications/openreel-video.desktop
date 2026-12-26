@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OpenReel Video
+GenericName=Video Editor
+Comment=Open-source local video editor with captions and audio tools
+Exec=/usr/local/bin/openreel-video
+Icon=video-x-generic
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+StartupNotify=true

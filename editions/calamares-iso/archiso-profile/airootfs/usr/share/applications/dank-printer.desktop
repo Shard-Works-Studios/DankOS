@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankPrinter Studio
+GenericName=3D Character & Model Studio
+Comment=Procedural 3D character and model studio with 88-joint rigging and GLB export
+Exec=/usr/local/bin/dank-printer
+Icon=applications-graphics
+Terminal=false
+Categories=Graphics;3DGraphics;Development;
+StartupNotify=true

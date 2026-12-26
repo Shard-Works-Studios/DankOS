@@ -1,0 +1,11 @@
+{
+  "name": "dank-printer-studio",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Free open-source 3D character and model studio with 88-joint rigging, WebGL2 viewport, GLB export, and staged 12 GB VRAM AI workers.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check core/glb.js && node --check core/sculpt.js && node --check core/image.js && node --check core/rig.js && node --check core/clone.js && node --check ui/viewport.js && node --check ui/app.js"
+  }
+}

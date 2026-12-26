@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DankPrinter Studio</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="resize-edge edge-n" data-edge="n"></div>
+  <div class="resize-edge edge-s" data-edge="s"></div>
+  <div class="resize-edge edge-e" data-edge="e"></div>
+  <div class="resize-edge edge-w" data-edge="w"></div>
+  <div class="resize-edge edge-nw" data-edge="nw"></div>
+  <div class="resize-edge edge-ne" data-edge="ne"></div>
+  <div class="resize-edge edge-sw" data-edge="sw"></div>
+  <div class="resize-edge edge-se" data-edge="se"></div>
+
+  <div class="app-shell">
+    <header class="titlebar">
+      <div class="titlebar-brand">
+        <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="14" height="14" rx="2" stroke="#e8a23b" stroke-width="1.5"/>
+          <path d="M4.5 11.5V4.5H8.5C10.2 4.5 11.5 5.8 11.5 8C11.5 10.2 10.2 11.5 8.5 11.5H4.5Z" stroke="#eceae4" stroke-width="1.4"/>
+        </svg>
+        <span class="brand-name">DANKPRINTER</span>
+        <span class="brand-sub">STUDIO</span>
+      </div>
+
+      <div class="titlebar-drag">
+        <div class="hw-pill" id="hwPill">
+          <span class="hw-dot" id="hwDot"></span>
+          <span id="hwText">CPU Instant</span>
+        </div>
+      </div>
+
+      <div class="window-controls">
+        <button class="win-btn" id="winMin" title="Minimize" aria-label="Minimize">&mdash;</button>
+        <button class="win-btn" id="winMax" title="Maximize" aria-label="Maximize">&#9633;</button>
+        <button class="win-btn win-close" id="winClose" title="Close" aria-label="Close">&times;</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="rail">
+        <nav class="step-tabs" id="stepTabs" role="tablist">
+          <button class="step-tab active" data-step="concept" role="tab"><span>1</span>Concept</button>
+          <button class="step-tab" data-step="shape" role="tab"><span>2</span>Shape</button>
+          <button class="step-tab" data-step="paint" role="tab"><span>3</span>Paint</button>
+          <button class="step-tab" data-step="rig" role="tab"><span>4</span>Rig 88</button>
+          <button class="step-tab" data-step="export" role="tab"><span>5</span>Export</button>
+        </nav>
+
+        <div class="rail-body">
+          <section class="step-panel active" data-panel="concept">
+            <div class="field-group">
+              <label class="field-label" for="promptInput">CONCEPT BRIEF</label>
+              <textarea id="promptInput" class="text-input" rows="3" placeholder="Stylized anime pilot in flight coat, clean silhouette..."></textarea>
+              <button class="btn btn-primary" id="btnPromptBuild">Generate Concept</button>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">2D IMAGE TO 3D</label>
+              <label class="dropzone" id="dropzone" for="imageFile">
+                <input type="file" id="imageFile" accept="image/png,image/jpeg" hidden>
+                <span class="dropzone-title" id="dropzoneTitle">Drop PNG or JPG</span>
+                <span class="dropzone-sub">or click to browse local concept sheet</span>
+              </label>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">INSTANT CODE SCULPT</label>
+              <div class="seg-grid seg-3" id="recipeButtons">
+                <button class="seg-btn active" data-recipe="anime_pilot">Anime Pilot</button>
+                <button class="seg-btn" data-recipe="chibi_hero">Chibi Hero</button>
+                <button class="seg-btn" data-recipe="carved_shrine">Relic Shrine</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="step-panel" data-panel="shape">
+            <div class="field-group">
+              <label class="field-label">3D BACKEND</label>
+              <div class="backend-list" id="backendList">
+                <button class="backend-row active" data-backend="instant">
+                  <span class="backend-name">Instant Engine</span>
+                  <span class="backend-meta mono">CPU · Ready</span>
+                </button>
+                <button class="backend-row" data-backend="triposg">
+                  <span class="backend-name">TripoSG</span>
+                  <span class="backend-meta mono" id="metaTripoSG">8 GB CUDA</span>
+                </button>
+                <button class="backend-row" data-backend="hunyuan3d">
+                  <span class="backend-name">Hunyuan3D-2.1</span>
+                  <span class="backend-meta mono" id="metaHunyuan">10 GB CUDA</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-head">
+                <label class="field-label">PROPORTIONS</label>
+                <button class="text-btn" id="btnResetShape">Reset</button>
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><span>Height</span><span class="mono" id="valHeight">100</span></div>
+                <input type="range" id="slHeight" min="60" max="140" step="1" value="100">
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><span>Head Scale</span><span class="mono" id="valHead">1.00</span></div>
+                <input type="range" id="slHead" min="0.7" max="1.5" step="0.02" value="1">
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><span>Waist Width</span><span class="mono" id="valWaist">1.00</span></div>
+                <input type="range" id="slWaist" min="0.7" max="1.4" step="0.02" value="1">
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><span>Coat Length</span><span class="mono" id="valCoat">1.00</span></div>
+                <input type="range" id="slCoat" min="0.5" max="1.3" step="0.02" value="1">
+              </div>
+            </div>
+          </section>
+
+          <section class="step-panel" data-panel="paint">
+            <div class="field-group">
+              <label class="field-label">SURFACE PALETTE</label>
+              <div class="swatch-grid" id="paletteButtons">
+                <button class="swatch-btn active" data-palette="pilot">
+                  <span class="swatch-chips"><i style="background:#e4e6ee"></i><i style="background:#3f63b8"></i><i style="background:#f6d3c0"></i></span>
+                  <span>Pilot</span>
+                </button>
+                <button class="swatch-btn" data-palette="ember">
+                  <span class="swatch-chips"><i style="background:#c8453a"></i><i style="background:#e0a040"></i><i style="background:#f4c9a8"></i></span>
+                  <span>Ember</span>
+                </button>
+                <button class="swatch-btn" data-palette="frost">
+                  <span class="swatch-chips"><i style="background:#4d6fae"></i><i style="background:#9fd8ee"></i><i style="background:#dfe8f4"></i></span>
+                  <span>Frost</span>
+                </button>
+                <button class="swatch-btn" data-palette="jade">
+                  <span class="swatch-chips"><i style="background:#3f8f72"></i><i style="background:#d8c070"></i><i style="background:#69cabb"></i></span>
+                  <span>Jade</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="toggle-row">
+                <span>Two-Tone Cel Shading</span>
+                <input type="checkbox" id="chkCel" checked>
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">NEURAL PBR TEXTURE</label>
+              <div class="spec-box">
+                <div class="spec-line"><span>Pipeline</span><span class="mono">Hunyuan3D-2.1</span></div>
+                <div class="spec-line"><span>Budget</span><span class="mono">512 px · 12 GB</span></div>
+              </div>
+              <button class="btn btn-secondary" id="btnPbrStage">Run PBR Stage</button>
+            </div>
+          </section>
+
+          <section class="step-panel" data-panel="rig">
+            <div class="field-group">
+              <div class="action-row">
+                <button class="btn btn-primary" id="btnAutoRig">Auto-Rig 88 Joints</button>
+              </div>
+              <label class="toggle-row">
+                <span>Show 88-Joint Overlay</span>
+                <input type="checkbox" id="chkBones" checked>
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+
+            <div class="field-group">
+              <div class="field-head">
+                <label class="field-label">POSE PRESETS</label>
+                <button class="text-btn" id="btnResetPose">Reset</button>
+              </div>
+              <div class="seg-grid seg-3" id="poseButtons">
+                <button class="seg-btn active" data-pose="neutral">Neutral</button>
+                <button class="seg-btn" data-pose="idle">Idle</button>
+                <button class="seg-btn" data-pose="wave">Wave</button>
+                <button class="seg-btn" data-pose="run">Run</button>
+                <button class="seg-btn" data-pose="combat">Combat</button>
+                <button class="seg-btn" data-pose="crouch">Crouch</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">JOINT MANIPULATOR</label>
+              <div class="select-grid">
+                <select id="selGroup" class="select-input"></select>
+                <select id="selJoint" class="select-input"></select>
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><span>Rotate X</span><span class="mono" id="valRotX">0&deg;</span></div>
+                <input type="range" id="slRotX" min="-120" max="120" step="1" value="0">
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><span>Rotate Y</span><span class="mono" id="valRotY">0&deg;</span></div>
+                <input type="range" id="slRotY" min="-120" max="120" step="1" value="0">
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-meta"><span>Rotate Z</span><span class="mono" id="valRotZ">0&deg;</span></div>
+                <input type="range" id="slRotZ" min="-120" max="120" step="1" value="0">
+              </div>
+            </div>
+          </section>
+
+          <section class="step-panel" data-panel="export">
+            <div class="field-group">
+              <label class="field-label">MESH SPECIFICATION</label>
+              <div class="spec-box">
+                <div class="spec-line"><span>Triangles</span><span class="mono" id="expTris">0</span></div>
+                <div class="spec-line"><span>Vertices</span><span class="mono" id="expVerts">0</span></div>
+                <div class="spec-line"><span>Skeleton</span><span class="mono" id="expJoints">88 joints</span></div>
+                <div class="spec-line"><span>Format</span><span class="mono">glTF 2.0 (.glb)</span></div>
+                <div class="spec-line"><span>Targets</span><span class="mono">Godot 4 · Spawn · Blender</span></div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="exportName">ASSET NAME</label>
+              <input type="text" id="exportName" class="text-input mono" value="anime_pilot">
+              <label class="toggle-row">
+                <span>Embed 88-Joint Skin</span>
+                <input type="checkbox" id="chkExportRig" checked>
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+
+            <div class="field-group">
+              <button class="btn btn-primary" id="btnExportGlb">Download .GLB</button>
+            </div>
+          </section>
+        </div>
+
+        <footer class="rail-footer">
+          <button class="btn btn-ghost" id="btnPrevStep">&larr; Prev</button>
+          <span class="mono step-counter" id="stepCounter">01 / 05</span>
+          <button class="btn btn-ghost" id="btnNextStep">Next &rarr;</button>
+        </footer>
+      </aside>
+
+      <main class="viewport-wrap">
+        <canvas id="viewport"></canvas>
+
+        <div class="hud-top-left mono" id="hudStats">
+          <span id="hudTris">0 tris</span>
+          <span class="hud-sep">&middot;</span>
+          <span id="hudJoints">88 joints</span>
+          <span class="hud-sep">&middot;</span>
+          <span id="hudPose">Neutral</span>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="cam-group">
+            <button class="cam-btn active" data-cam="iso">3/4</button>
+            <button class="cam-btn" data-cam="front">Front</button>
+            <button class="cam-btn" data-cam="side">Side</button>
+            <button class="cam-btn" data-cam="back">Back</button>
+          </div>
+          <div class="cam-group">
+            <button class="cam-btn" id="btnSpin">Spin</button>
+            <button class="cam-btn" id="btnWire">Wire</button>
+            <button class="cam-btn active" id="btnBonesHud">Bones</button>
+          </div>
+        </div>
+
+        <div class="hud-bottom-left mono">Drag Orbit &middot; Shift+Drag Pan &middot; Scroll Zoom</div>
+        <div class="hud-toast mono" id="hudToast"></div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

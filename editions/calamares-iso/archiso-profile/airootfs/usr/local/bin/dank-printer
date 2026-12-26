@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="/opt/dank-printer-studio"
+PORT="${PORT:-4173}"
+URL="http://127.0.0.1:${PORT}"
+SERVER_ONLY=0
+
+case "${1:-}" in
+  -h|--help)
+    echo "Usage: dank-printer [--server-only]"
+    exit 0
+    ;;
+  --server-only)
+    SERVER_ONLY=1
+    shift
+    ;;
+esac
+
+if [[ ! -f "${ROOT_DIR}/server.mjs" ]]; then
+  echo "dank-printer: missing ${ROOT_DIR}/server.mjs" >&2
+  exit 1
+fi
+
+command -v node >/dev/null 2>&1 || { echo "dank-printer: nodejs is required." >&2; exit 1; }
+
+if [[ "${SERVER_ONLY}" -eq 1 ]]; then
+  exec node "${ROOT_DIR}/server.mjs"
+fi
+
+SERVER_PID=""
+cleanup() {
+  if [[ -n "${SERVER_PID}" ]]; then
+    kill "${SERVER_PID}" 2>/dev/null || true
+  fi
+}
+
+if ! curl -fsS "${URL}/api/status" >/dev/null 2>&1; then
+  PORT="${PORT}" node "${ROOT_DIR}/server.mjs" >/dev/null 2>&1 &
+  SERVER_PID=$!
+  trap cleanup EXIT
+  for _ in $(seq 1 30); do
+    if curl -fsS "${URL}/api/status" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.2
+  done
+fi
+
+if command -v brave >/dev/null 2>&1; then
+  brave --app="${URL}" --window-size=1440,900
+elif command -v brave-browser >/dev/null 2>&1; then
+  brave-browser --app="${URL}" --window-size=1440,900
+elif command -v chromium >/dev/null 2>&1; then
+  chromium --app="${URL}" --window-size=1440,900
+else
+  echo "Open ${URL} in Brave"
+  if [[ -n "${SERVER_PID}" ]]; then
+    wait "${SERVER_PID}"
+  fi
+fi

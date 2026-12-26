@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+VERSION="0.3.22"
+DOWNLOAD_URL="https://github.com/Shard-Works-Studios/Off-Brand-Stream-Tools-Releases/releases/download/chatterbox-0.3.22/Chatterbox-0.3.22-x86_64.AppImage"
+EXPECTED_SHA256="65bc0e66900de3cd89914c30c5d3a227e376ffdfc8bac4b266bfbe6e0c8a8c3f"
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/chatterbox"
+APP_LINK="$APP_DIR/appimage"
+MODE="launch"
+
+if [[ "${1:-}" == "--install" ]]; then
+  MODE="install"
+  shift
+fi
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send --app-name="Chatterbox" --icon=audio-input-microphone "Chatterbox" "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+fail() {
+  echo "chatterbox: $1" >&2
+  notify "$1"
+  exit 1
+}
+
+installed_app() {
+  if [[ -x "$APP_LINK" ]]; then
+    readlink -f "$APP_LINK"
+    return 0
+  fi
+  local candidate
+  for candidate in "$HOME/Applications"/Chatterbox*.AppImage "$APP_DIR"/Chatterbox*.AppImage; do
+    if [[ -f "$candidate" && -x "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+install_app() {
+  local target actual_sha
+  command -v curl >/dev/null 2>&1 || fail "curl is required to download Chatterbox."
+  command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required to verify Chatterbox."
+  mkdir -p "$APP_DIR" "$HOME/Applications"
+  target="$HOME/Applications/Chatterbox-$VERSION-x86_64.AppImage"
+  notify "Downloading Chatterbox $VERSION..."
+  curl -fsSL --retry 3 --retry-delay 2 -o "$target.part" "$DOWNLOAD_URL" || { rm -f "$target.part"; fail "Downloading Chatterbox $VERSION failed."; }
+  actual_sha="$(sha256sum "$target.part" | awk '{print $1}')"
+  if [[ "$actual_sha" != "$EXPECTED_SHA256" ]]; then
+    rm -f "$target.part"
+    fail "Chatterbox checksum mismatch."
+  fi
+  if [[ "$(head -c 4 "$target.part" | od -An -tx1 | tr -d ' \n')" != "7f454c46" ]]; then
+    rm -f "$target.part"
+    fail "The downloaded Chatterbox file is not a Linux application."
+  fi
+  chmod +x "$target.part"
+  mv -f "$target.part" "$target"
+  ln -sfn "$target" "$APP_LINK"
+  notify "Chatterbox $VERSION installed."
+}
+
+if ! app="$(installed_app)"; then
+  install_app
+  app="$(installed_app)" || fail "Chatterbox was downloaded but could not be found."
+fi
+
+if [[ "$MODE" == "install" ]]; then
+  echo "Chatterbox is installed at $app"
+  exit 0
+fi
+
+if [[ -e /dev/fuse && -e /usr/lib/libfuse.so.2 ]]; then
+  exec "$app" "$@"
+fi
+exec "$app" --appimage-extract-and-run "$@"

@@ -173,6 +173,26 @@ status = "available"
 description = "Off-Brand Studio 0.3.23 Linux broadcaster AppImage from Shard Works Studios."
 
 [[tools]]
+id = "chatterbox"
+name = "Chatterbox"
+category = "audio_video_streaming"
+method = "setup"
+package = "dankos-setup-chatterbox"
+default_selected = false
+status = "available"
+description = "Chatterbox 0.3.22 stream chat and TTS companion AppImage from Shard Works Studios."
+
+[[tools]]
+id = "openreel-video"
+name = "OpenReel Video"
+category = "audio_video_streaming"
+method = "setup"
+package = "dankos-setup-openreel-video"
+default_selected = false
+status = "available"
+description = "OpenReel Video 2.0.5 local video editor AppImage with captions and audio tools."
+
+[[tools]]
 id = "steam"
 name = "Steam"
 category = "gaming_launchers"
@@ -264,13 +284,13 @@ description = "Local AI image generation plugin integrated directly inside Krita
 
 [[tools]]
 id = "dankprinter"
-name = "DankPrinter"
+name = "DankPrinter Studio"
 category = "local_ai"
-method = "planned"
-package = "dankprinter"
+method = "setup"
+package = "dankos-setup-dank-printer"
 default_selected = false
-status = "planned"
-description = "Reserved slot for Matt's custom local text-to-2D-to-3D model generation tool."
+status = "available"
+description = "Bundled DankPrinter Studio 3D character and model studio with 88-joint rigging and GLB export."
 
 # Creator & streaming platforms (open in Brave, never Firefox)
 [[tools]]

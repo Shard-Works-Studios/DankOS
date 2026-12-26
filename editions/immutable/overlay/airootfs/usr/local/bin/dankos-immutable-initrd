@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+
+root_mnt=""
+if [ -d /sysroot/etc ]; then
+    root_mnt="/sysroot"
+elif [ -d /new_root/etc ]; then
+    root_mnt="/new_root"
+else
+    exit 0
+fi
+
+root_dev=""
+root_fstype=""
+root_opts=""
+var_mounted=0
+
+while read -r dev mp fstype opts _rest; do
+    if [ "${mp}" = "${root_mnt}" ]; then
+        root_dev="${dev}"
+        root_fstype="${fstype}"
+        root_opts="${opts}"
+    elif [ "${mp}" = "${root_mnt}/var" ]; then
+        var_mounted=1
+    fi
+done < /proc/mounts
+
+is_ro=0
+case ",${root_opts}," in
+    *,ro,*) is_ro=1 ;;
+esac
+
+[ "${is_ro}" -eq 1 ] || exit 0
+
+modprobe overlay 2>/dev/null || true
+
+if [ "${var_mounted}" -eq 0 ] && [ "${root_fstype}" = "btrfs" ] && [ -n "${root_dev}" ]; then
+    if mount -t btrfs -o rw,noatime,compress=zstd:3,space_cache=v2,subvol=/@var "${root_dev}" "${root_mnt}/var" 2>/dev/null; then
+        var_mounted=1
+    fi
+fi
+
+if [ "${var_mounted}" -eq 1 ]; then
+    etc_upper="${root_mnt}/var/lib/dankos/etc-overlay/upper"
+    etc_work="${root_mnt}/var/lib/dankos/etc-overlay/work"
+else
+    mkdir -p /run/dankos-ro/var-upper /run/dankos-ro/var-work
+    mount -t overlay overlay         -o "lowerdir=${root_mnt}/var,upperdir=/run/dankos-ro/var-upper,workdir=/run/dankos-ro/var-work"         "${root_mnt}/var" 2>/dev/null || true
+    etc_upper="/run/dankos-ro/etc-upper"
+    etc_work="/run/dankos-ro/etc-work"
+fi
+
+if mkdir -p "${etc_upper}" "${etc_work}" 2>/dev/null; then
+    mount -t overlay overlay         -o "lowerdir=${root_mnt}/etc,upperdir=${etc_upper},workdir=${etc_work}"         "${root_mnt}/etc" 2>/dev/null || true
+fi

@@ -2,7 +2,16 @@
 
 build() {
     add_module overlay
+    add_binary sh
+    add_binary mount
+    add_binary modprobe
+    add_binary mkdir
+    add_file /usr/local/bin/dankos-immutable-initrd /usr/local/bin/dankos-immutable-initrd 755
     add_runscript
+    if type add_systemd_unit >/dev/null 2>&1; then
+        add_systemd_unit dankos-immutable-ro.service
+        add_symlink /usr/lib/systemd/system/initrd-root-fs.target.wants/dankos-immutable-ro.service ../dankos-immutable-ro.service
+    fi
 }
 
 help() {

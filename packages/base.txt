@@ -19,3 +19,4 @@ libnotify
 wpa_supplicant
 iwd
 wireless-regdb
+nodejs

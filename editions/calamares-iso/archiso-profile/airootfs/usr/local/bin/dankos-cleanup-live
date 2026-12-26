@@ -22,7 +22,6 @@ if [[ ! -f /boot/vmlinuz-linux ]]; then
 fi
 
 cat > /etc/mkinitcpio.d/linux.preset <<'EOF'
-ALL_config="/etc/mkinitcpio.conf"
 ALL_kver="/boot/vmlinuz-linux"
 
 PRESETS=('default' 'fallback')

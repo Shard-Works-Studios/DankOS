@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${1:-}" == "--gpu-workers" ]]; then
+  exec bash /opt/dank-printer-studio/install-gpu-workers.sh
+fi
+
+if [[ ! -f /opt/dank-printer-studio/server.mjs ]]; then
+  echo "dankos-setup-dank-printer: DankPrinter Studio is missing from /opt/dank-printer-studio." >&2
+  exit 1
+fi
+
+echo "DankPrinter Studio is bundled at /opt/dank-printer-studio (run 'dank-printer' to launch)."

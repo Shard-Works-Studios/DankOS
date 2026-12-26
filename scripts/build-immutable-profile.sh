@@ -46,7 +46,7 @@ ln -sfn ../dankos-immutable-update-check.timer "${OUT_PROFILE}/airootfs/etc/syst
 
 rm -f "${OUT_PROFILE}/airootfs/usr/share/applications/dankos-update.desktop"
 
-chmod 0755 "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-immutable-update" "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-arkdep-limine-sync" "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-install-immutable"
+chmod 0755 "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-immutable-update" "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-arkdep-limine-sync" "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-install-immutable" "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-immutable-initrd"
 
 cat "${MANIFESTS[@]}" | sed 's/#.*//' | tr -d '\r' | awk 'NF { print $1 }' | LC_ALL=C sort -u > "${OUT_PROFILE}/packages.x86_64"
 
@@ -61,6 +61,7 @@ awk '
     print "  [\"/usr/local/bin/dankos-arkdep-limine-sync\"]=\"0:0:755\""
     print "  [\"/usr/local/bin/dankos-immutable-update\"]=\"0:0:755\""
     print "  [\"/usr/local/bin/dankos-install-immutable\"]=\"0:0:755\""
+    print "  [\"/usr/local/bin/dankos-immutable-initrd\"]=\"0:0:755\""
     added = 1
   }
   { print }
@@ -111,6 +112,9 @@ check "Limine live menu branded for DankOS Immutable" grep -q 'DankOS Immutable 
 check "partition.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PROFILE}/airootfs/etc/calamares/modules/partition.conf"
 check "mount.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PROFILE}/airootfs/etc/calamares/modules/mount.conf"
 check "archiso.conf excludes kms hook" bash -c "! grep -qw 'kms' '${OUT_PROFILE}/airootfs/etc/mkinitcpio.conf.d/archiso.conf'"
+check "dankos-immutable-initrd present" has_exec "airootfs/usr/local/bin/dankos-immutable-initrd"
+check "dankos-immutable-ro.service present" has_file "airootfs/usr/lib/systemd/system/dankos-immutable-ro.service"
+check "dankos-cleanup-live omits ALL_config" bash -c "! grep -q '^ALL_config=' '${OUT_PROFILE}/airootfs/usr/local/bin/dankos-cleanup-live'"
 
 for p in plasma-desktop sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan python wl-clipboard inputplumber steam-devices bluez power-profiles-daemon fuse2 lutris goverlay protontricks lact archlinux-appstream-data virt-manager qemu-desktop libvirt edk2-ovmf; do
   check "package present: ${p}" pkg_present "${p}"

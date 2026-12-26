@@ -1,0 +1,15 @@
+[Unit]
+Description=Mount writable /var and /etc overlay for read-only DankOS Immutable root
+DefaultDependencies=no
+ConditionPathExists=/etc/initrd-release
+After=sysroot.mount
+Requires=sysroot.mount
+Before=initrd-root-fs.target initrd-fs.target initrd-switch-root.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/dankos-immutable-initrd
+
+[Install]
+WantedBy=initrd-root-fs.target

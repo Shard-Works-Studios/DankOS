@@ -56,4 +56,13 @@ file_permissions=(
   ["/usr/local/bin/codex"]="0:0:755"
   ["/usr/local/bin/codex-desktop"]="0:0:755"
   ["/usr/local/bin/dankos-update"]="0:0:755"
+  ["/usr/local/bin/dank-printer"]="0:0:755"
+  ["/usr/local/bin/dankos-setup-dank-printer"]="0:0:755"
+  ["/usr/local/bin/chatterbox"]="0:0:755"
+  ["/usr/local/bin/dankos-setup-chatterbox"]="0:0:755"
+  ["/usr/local/bin/openreel-video"]="0:0:755"
+  ["/usr/local/bin/dankos-setup-openreel-video"]="0:0:755"
+  ["/usr/local/bin/dankos-install-armor-tool"]="0:0:755"
+  ["/opt/dank-printer-studio/launch-desktop.sh"]="0:0:755"
+  ["/opt/dank-printer-studio/install-gpu-workers.sh"]="0:0:755"
 )

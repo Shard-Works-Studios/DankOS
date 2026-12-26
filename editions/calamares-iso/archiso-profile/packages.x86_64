@@ -65,6 +65,7 @@ mkinitcpio
 mkinitcpio-archiso
 mpg123
 networkmanager
+nodejs
 noto-fonts
 noto-fonts-emoji
 nvidia-open

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ZIP_SRC="/usr/share/dankos/tools/blender/shardscape_armor_tool.zip"
+DRY_RUN=0
+
+case "${1:-}" in
+  -h|--help)
+    echo "Usage: dankos-install-armor-tool [--dry-run]"
+    exit 0
+    ;;
+  --dry-run)
+    DRY_RUN=1
+    ;;
+esac
+
+[[ -f "${ZIP_SRC}" ]] || { echo "dankos-install-armor-tool: missing ${ZIP_SRC}" >&2; exit 1; }
+
+BLENDER_VER="$(blender --version 2>/dev/null | awk 'NR==1{split($2,a,"."); print a[1]"."a[2]}' || true)"
+[[ -n "${BLENDER_VER}" ]] || BLENDER_VER="4.3"
+TARGET_DIR="${HOME}/.config/blender/${BLENDER_VER}/scripts/addons"
+
+if [[ "${DRY_RUN}" -eq 1 ]]; then
+  echo "[dry-run] Would extract ${ZIP_SRC} into ${TARGET_DIR}"
+  exit 0
+fi
+
+mkdir -p "${TARGET_DIR}"
+python3 -m zipfile -e "${ZIP_SRC}" "${TARGET_DIR}"
+echo "Installed Shardscape Armor Tool add-on into ${TARGET_DIR}"
