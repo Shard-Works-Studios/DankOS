@@ -63,7 +63,9 @@ mod tests {
         assert_eq!(cb.status, ToolStatus::Available);
         assert_eq!(cb.method, InstallMethod::Setup);
         assert_eq!(cb.package, "dankos-setup-chatterbox");
-        let orv = cat.find("openreel-video").expect("OpenReel Video slot must exist");
+        let orv = cat
+            .find("openreel-video")
+            .expect("OpenReel Video slot must exist");
         assert_eq!(orv.status, ToolStatus::Available);
         assert_eq!(orv.method, InstallMethod::Setup);
         assert_eq!(orv.package, "dankos-setup-openreel-video");
