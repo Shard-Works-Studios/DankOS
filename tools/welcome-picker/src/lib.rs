@@ -41,9 +41,18 @@ mod tests {
         assert!(grouped.contains_key(&ToolCategory::GamingLaunchers));
         assert!(grouped.contains_key(&ToolCategory::LocalAi));
 
-        // Verify reserved custom slots exist cleanly
         let obst = cat.find("obst").expect("OBST slot must exist");
-        assert_eq!(obst.status, ToolStatus::Planned);
+        assert_eq!(obst.status, ToolStatus::Available);
+        assert_eq!(obst.method, InstallMethod::Setup);
+        assert_eq!(obst.package, "dankos-setup-off-brand-studio");
+        let cursor = cat.find("cursor").expect("Cursor slot must exist");
+        assert_eq!(cursor.status, ToolStatus::Available);
+        assert_eq!(cursor.method, InstallMethod::Setup);
+        assert_eq!(cursor.package, "dankos-setup-cursor");
+        let codex = cat.find("codex").expect("Codex slot must exist");
+        assert_eq!(codex.status, ToolStatus::Available);
+        assert_eq!(codex.method, InstallMethod::Setup);
+        assert_eq!(codex.package, "dankos-setup-codex");
         let dp = cat
             .find("dankprinter")
             .expect("DankPrinter slot must exist");

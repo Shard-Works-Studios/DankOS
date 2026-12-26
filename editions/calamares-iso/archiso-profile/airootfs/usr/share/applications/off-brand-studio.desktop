@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Off-Brand Studio
+Comment=Shard Works Studios broadcaster desktop app
+Exec=/usr/local/bin/off-brand-studio %U
+Icon=multimedia-video-player
+Terminal=false
+StartupWMClass=off-brand-studio
+Categories=AudioVideo;Video;Recorder;
+StartupNotify=true

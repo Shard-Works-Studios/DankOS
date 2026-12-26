@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Codex (ChatGPT Desktop)
+Comment=OpenAI ChatGPT and Codex desktop app for Linux
+Exec=/usr/local/bin/codex-desktop %U
+Icon=applications-development
+Terminal=false
+StartupWMClass=ChatGPT
+Categories=Development;
+StartupNotify=true

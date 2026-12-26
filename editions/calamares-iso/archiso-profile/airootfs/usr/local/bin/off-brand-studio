@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+VERSION="0.3.23"
+DOWNLOAD_URL="https://github.com/Shard-Works-Studios/Off-Brand-Stream-Tools-Releases/releases/download/broadcaster-alpha-0.3.23/Off-Brand-Studio-0.3.23-x86_64.AppImage"
+EXPECTED_SHA256="0d98093695e58fe9bd9b0897ce1bcb99ae85c03d67ae95a0c91e3d5dc4023dca"
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/off-brand-studio"
+APP_LINK="$APP_DIR/appimage"
+MODE="launch"
+
+if [[ "${1:-}" == "--install" ]]; then
+  MODE="install"
+  shift
+fi
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send --app-name="Off-Brand Studio" --icon=multimedia-video-player "Off-Brand Studio" "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+fail() {
+  echo "off-brand-studio: $1" >&2
+  notify "$1"
+  exit 1
+}
+
+installed_app() {
+  if [[ -x "$APP_LINK" ]]; then
+    readlink -f "$APP_LINK"
+    return 0
+  fi
+  local candidate
+  for candidate in "$HOME/Applications"/Off-Brand-Studio*.AppImage "$APP_DIR"/Off-Brand-Studio*.AppImage; do
+    if [[ -f "$candidate" && -x "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+install_app() {
+  local target actual_sha
+  command -v curl >/dev/null 2>&1 || fail "curl is required to download Off-Brand Studio."
+  command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required to verify Off-Brand Studio."
+  mkdir -p "$APP_DIR" "$HOME/Applications"
+  target="$HOME/Applications/Off-Brand-Studio-$VERSION-x86_64.AppImage"
+  notify "Downloading Off-Brand Studio $VERSION..."
+  curl -fsSL --retry 3 --retry-delay 2 -o "$target.part" "$DOWNLOAD_URL" || { rm -f "$target.part"; fail "Downloading Off-Brand Studio $VERSION failed."; }
+  actual_sha="$(sha256sum "$target.part" | awk '{print $1}')"
+  if [[ "$actual_sha" != "$EXPECTED_SHA256" ]]; then
+    rm -f "$target.part"
+    fail "Off-Brand Studio checksum mismatch."
+  fi
+  if [[ "$(head -c 4 "$target.part" | od -An -tx1 | tr -d ' \n')" != "7f454c46" ]]; then
+    rm -f "$target.part"
+    fail "The downloaded Off-Brand Studio file is not a Linux application."
+  fi
+  chmod +x "$target.part"
+  mv -f "$target.part" "$target"
+  ln -sfn "$target" "$APP_LINK"
+  notify "Off-Brand Studio $VERSION installed."
+}
+
+if ! app="$(installed_app)"; then
+  install_app
+  app="$(installed_app)" || fail "Off-Brand Studio was downloaded but could not be found."
+fi
+
+if [[ "$MODE" == "install" ]]; then
+  echo "Off-Brand Studio is installed at $app"
+  exit 0
+fi
+
+if [[ -e /dev/fuse && -e /usr/lib/libfuse.so.2 ]]; then
+  exec "$app" "$@"
+fi
+exec "$app" --appimage-extract-and-run "$@"

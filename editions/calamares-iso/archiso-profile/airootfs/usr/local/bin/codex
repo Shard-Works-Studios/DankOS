@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DOWNLOAD_URL="https://github.com/openai/codex/releases/latest/download/codex-x86_64-unknown-linux-musl.tar.gz"
+BIN_DIR="${XDG_BIN_HOME:-$HOME/.local/bin}"
+BIN_PATH="$BIN_DIR/codex"
+MODE="launch"
+
+if [[ "${1:-}" == "--install" ]]; then
+  MODE="install"
+  shift
+fi
+
+fail() {
+  echo "codex: $1" >&2
+  exit 1
+}
+
+install_cli() {
+  local tmpdir extracted
+  command -v curl >/dev/null 2>&1 || fail "curl is required to download Codex CLI."
+  command -v tar >/dev/null 2>&1 || fail "tar is required to extract Codex CLI."
+  tmpdir="$(mktemp -d)"
+  trap 'rm -rf "${tmpdir:-}"' RETURN
+  curl -fsSL --retry 3 --retry-delay 2 -o "$tmpdir/codex.tar.gz" "$DOWNLOAD_URL" || fail "Downloading Codex CLI failed."
+  tar -xzf "$tmpdir/codex.tar.gz" -C "$tmpdir" || fail "Extracting Codex CLI failed."
+  extracted="$(find "$tmpdir" -maxdepth 2 -type f -name 'codex*' ! -name '*.tar.gz' | head -n 1)"
+  [[ -n "$extracted" && -f "$extracted" ]] || fail "Codex CLI binary not found in archive."
+  if [[ "$(head -c 4 "$extracted" | od -An -tx1 | tr -d ' \n')" != "7f454c46" ]]; then
+    fail "The downloaded Codex CLI file is not a Linux binary."
+  fi
+  mkdir -p "$BIN_DIR"
+  install -m 0755 "$extracted" "$BIN_PATH.part"
+  mv -f "$BIN_PATH.part" "$BIN_PATH"
+}
+
+if [[ ! -x "$BIN_PATH" ]]; then
+  install_cli
+fi
+
+if [[ "$MODE" == "install" ]]; then
+  echo "Codex CLI is installed at $BIN_PATH"
+  exit 0
+fi
+
+exec "$BIN_PATH" "$@"

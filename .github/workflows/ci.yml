@@ -111,6 +111,13 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-grok-bot
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-off-brand-studio
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/off-brand-studio
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-cursor
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/cursor
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-codex
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/codex
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/codex-desktop
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update
             editions/cinnamon-iso/overlay/airootfs/usr/local/bin/dankos-cinnamon-live-defaults
             editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync

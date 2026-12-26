@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Cursor
+Comment=Cursor (Grok Build) AI code editor
+Exec=/usr/local/bin/cursor %F
+Icon=text-editor
+Terminal=false
+StartupWMClass=Cursor
+Categories=Development;IDE;
+StartupNotify=true

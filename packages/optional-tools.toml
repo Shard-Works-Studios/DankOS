@@ -164,13 +164,13 @@ description = "Open-source screen recording and livestreaming studio."
 
 [[tools]]
 id = "obst"
-name = "OBST (Off-Brand Studio)"
+name = "Off-Brand Studio"
 category = "audio_video_streaming"
-method = "planned"
-package = "obst"
+method = "setup"
+package = "dankos-setup-off-brand-studio"
 default_selected = false
-status = "planned"
-description = "Reserved slot for Matt's custom Off-Brand Studio streaming app once published."
+status = "available"
+description = "Off-Brand Studio 0.3.23 Linux broadcaster AppImage from Shard Works Studios."
 
 [[tools]]
 id = "steam"
@@ -312,6 +312,26 @@ package = "dankos-setup-grok-bot"
 default_selected = false
 status = "available"
 description = "Official Grok Bot desktop app for Linux (self-updating AppImage). Download page: https://grok.com/bot/download"
+
+[[tools]]
+id = "cursor"
+name = "Cursor (Grok Build)"
+category = "platforms"
+method = "setup"
+package = "dankos-setup-cursor"
+default_selected = false
+status = "available"
+description = "Official Cursor Linux desktop AppImage (auto-fetched from Cursor stable feed)."
+
+[[tools]]
+id = "codex"
+name = "Codex (CLI + ChatGPT Desktop)"
+category = "platforms"
+method = "setup"
+package = "dankos-setup-codex"
+default_selected = false
+status = "available"
+description = "Official OpenAI Codex Linux CLI binary and OpenAI ChatGPT/Codex Linux desktop app."
 
 # Optional desktop sessions (KDE Plasma 6 stays the default)
 [[tools]]
