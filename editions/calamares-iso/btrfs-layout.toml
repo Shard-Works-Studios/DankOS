@@ -1,4 +1,3 @@
-# Standard Btrfs subvolume layout for Edition A (Snapper + Limine compatible)
 [filesystem]
 type = "btrfs"
 mount_options = "noatime,compress=zstd:3,space_cache=v2"
@@ -10,6 +9,10 @@ mountpoint = "/"
 [[subvolumes]]
 name = "@home"
 mountpoint = "/home"
+
+[[subvolumes]]
+name = "@var"
+mountpoint = "/var"
 
 [[subvolumes]]
 name = "@var_log"

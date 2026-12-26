@@ -1,0 +1,12 @@
+#!/bin/bash
+
+build() {
+    add_module overlay
+    add_runscript
+}
+
+help() {
+    cat <<HELPEOF
+Mount writable /var and persistent /etc overlay when booting a read-only root.
+HELPEOF
+}

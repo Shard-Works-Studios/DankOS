@@ -94,7 +94,7 @@ done
 shared_wallpapers="$(find "${OUT_PROFILE}/airootfs/usr/share/wallpapers" -mindepth 1 -maxdepth 1 -type d | wc -l)"
 check "all 9 shared wallpapers present (found ${shared_wallpapers})" test "${shared_wallpapers}" -eq 9
 
-for imm in airootfs/etc/os-release airootfs/etc/dankos/immutable.conf airootfs/etc/arkdep/config airootfs/etc/arkdep/arkdep-build.toml airootfs/etc/arkdep/targets/amd.env airootfs/etc/arkdep/targets/nvidia.env airootfs/etc/calamares/settings.conf airootfs/etc/calamares/modules/shellprocess-immutable.conf airootfs/etc/calamares/branding/dank-os/branding.desc airootfs/etc/systemd/user/dankos-immutable-update-check.timer airootfs/etc/systemd/user/dankos-immutable-update-check.service airootfs/usr/share/applications/dankos-immutable-update.desktop; do
+for imm in airootfs/etc/os-release airootfs/etc/dankos/immutable.conf airootfs/etc/arkdep/config airootfs/etc/arkdep/arkdep-build.toml airootfs/etc/arkdep/targets/amd.env airootfs/etc/arkdep/targets/nvidia.env airootfs/etc/calamares/settings.conf airootfs/etc/calamares/modules/shellprocess-immutable.conf airootfs/etc/calamares/branding/dank-os/branding.desc airootfs/etc/systemd/user/dankos-immutable-update-check.timer airootfs/etc/systemd/user/dankos-immutable-update-check.service airootfs/usr/share/applications/dankos-immutable-update.desktop airootfs/etc/initcpio/hooks/dankos_immutable airootfs/etc/initcpio/install/dankos_immutable airootfs/etc/mkinitcpio.conf.d/90-dankos-immutable.conf; do
   check "immutable asset present: ${imm}" has_file "${imm}"
 done
 
@@ -108,6 +108,9 @@ check "mutable auto-updater timer symlink removed" no_path airootfs/etc/systemd/
 check "mutable updater desktop file replaced" no_path airootfs/usr/share/applications/dankos-update.desktop
 check "Calamares wired to shellprocess@immutable" grep -q 'shellprocess@immutable' "${OUT_PROFILE}/airootfs/etc/calamares/settings.conf"
 check "Limine live menu branded for DankOS Immutable" grep -q 'DankOS Immutable Live & Installer' "${OUT_PROFILE}/limine/limine.conf"
+check "partition.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PROFILE}/airootfs/etc/calamares/modules/partition.conf"
+check "mount.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PROFILE}/airootfs/etc/calamares/modules/mount.conf"
+check "archiso.conf excludes kms hook" bash -c "! grep -qw 'kms' '${OUT_PROFILE}/airootfs/etc/mkinitcpio.conf.d/archiso.conf'"
 
 for p in plasma-desktop sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan python wl-clipboard inputplumber steam-devices bluez power-profiles-daemon fuse2 lutris goverlay protontricks lact archlinux-appstream-data virt-manager qemu-desktop libvirt edk2-ovmf; do
   check "package present: ${p}" pkg_present "${p}"

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# dankos-install-immutable — Configures the installed Edition B (Immutable DankOS)
-# target inside the Calamares chroot: creates /arkdep layout, detects GPU stream,
-# captures initial read-only Btrfs baseline deployment, enables the immutable
-# auto-updater timer, and syncs the Spawn charcoal-gray Limine boot menu.
 set -euo pipefail
 
 DRY_RUN=0
@@ -55,7 +51,7 @@ detect_gpu_stream() {
 STREAM="$(detect_gpu_stream)"
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
-  echo "[dry-run] 1. Create /arkdep/{deployments,overlay,shared} layout"
+  echo "[dry-run] 1. Create /arkdep/{deployments,overlay,shared} and /var/lib/dankos/etc-overlay/{upper,work} layout"
   echo "[dry-run] 2. Set DANKOS_IMMUTABLE_STREAM=${STREAM} in /etc/dankos/immutable.conf"
   echo "[dry-run] 3. Capture initial read-only Btrfs baseline snapshot under /arkdep/deployments/dankos-initial/rootfs"
   echo "[dry-run] 4. Ensure /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer is enabled"
@@ -63,10 +59,8 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   exit 0
 fi
 
-# 1. Create Arkdep immutable layout
-install -d -m 0755 /arkdep/deployments /arkdep/overlay/etc /arkdep/shared /etc/dankos
+install -d -m 0755 /arkdep/deployments /arkdep/overlay/etc /arkdep/shared /etc/dankos /var/lib/dankos/etc-overlay/upper /var/lib/dankos/etc-overlay/work
 
-# 2. Record detected GPU stream in /etc/dankos/immutable.conf
 if [[ -f /etc/dankos/immutable.conf ]]; then
   sed -i "s|^DANKOS_IMMUTABLE_STREAM=.*|DANKOS_IMMUTABLE_STREAM=\"${STREAM}\"|" /etc/dankos/immutable.conf
 else
@@ -82,7 +76,6 @@ DANKOS_IMMUTABLE_REPO_URL="https://github.com/Shard-Works-Studios/DankOS/release
 EOF
 fi
 
-# 3. Capture initial read-only Btrfs baseline snapshot for instant rollback
 if command -v btrfs >/dev/null 2>&1 && [[ "$(stat -f -c %T / 2>/dev/null || true)" == "btrfs" ]]; then
   if [[ ! -d /arkdep/deployments/dankos-initial/rootfs ]]; then
     install -d -m 0755 /arkdep/deployments/dankos-initial
@@ -90,12 +83,10 @@ if command -v btrfs >/dev/null 2>&1 && [[ "$(stat -f -c %T / 2>/dev/null || true
   fi
 fi
 
-# 4. Ensure immutable auto-updater timer is enabled for all users (and mutable timer disabled)
 install -d -m 0755 /etc/systemd/user/timers.target.wants
 rm -f /etc/systemd/user/timers.target.wants/dankos-update-check.timer
 ln -sfn ../dankos-immutable-update-check.timer /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer
 
-# 5. Sync Limine boot entries with Spawn charcoal-gray theme & rollback section
 if [[ -x /usr/local/bin/dankos-arkdep-limine-sync ]]; then
   /usr/local/bin/dankos-arkdep-limine-sync || true
 fi
