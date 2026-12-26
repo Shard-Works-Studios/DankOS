@@ -116,6 +116,8 @@ check "dankos-immutable-initrd present" has_exec "airootfs/usr/local/bin/dankos-
 check "dankos-immutable-ro.service present" has_file "airootfs/usr/lib/systemd/system/dankos-immutable-ro.service"
 check "dankos-cleanup-live omits ALL_config" bash -c "! grep -q '^ALL_config=' '${OUT_PROFILE}/airootfs/usr/local/bin/dankos-cleanup-live'"
 check "SDDM configured for Wayland greeter" grep -qx 'DisplayServer=wayland' "${OUT_PROFILE}/airootfs/etc/sddm.conf.d/10-dankos-theme.conf"
+check "Game Mode shortcut uses Steam icon" grep -qx 'Icon=steam' "${OUT_PROFILE}/airootfs/usr/share/applications/dankos-gamemode.desktop"
+check "Plasma taskbar pins Game Mode shortcut" grep -q 'applications:dankos-gamemode.desktop' "${OUT_PROFILE}/airootfs/usr/share/plasma/look-and-feel/org.dankos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
 
 for p in plasma-desktop sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan python wl-clipboard inputplumber steam-devices bluez power-profiles-daemon fuse2 lutris goverlay protontricks lact archlinux-appstream-data virt-manager qemu-desktop libvirt edk2-ovmf; do
   check "package present: ${p}" pkg_present "${p}"

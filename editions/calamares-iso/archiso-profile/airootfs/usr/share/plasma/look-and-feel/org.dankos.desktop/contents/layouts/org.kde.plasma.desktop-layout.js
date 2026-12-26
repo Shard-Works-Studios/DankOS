@@ -13,5 +13,14 @@ for (var p = 0; p < allPanels.length; p++) {
             panelWidgets[w].currentConfigGroup = ["General"];
             panelWidgets[w].writeConfig("icon", "dankos-logo");
         }
+        if (panelWidgets[w].type === "org.kde.plasma.icontasks") {
+            panelWidgets[w].currentConfigGroup = ["General"];
+            panelWidgets[w].writeConfig("launchers", [
+                "preferred://filemanager",
+                "preferred://browser",
+                "applications:dankos-gamemode.desktop",
+                "applications:org.kde.konsole.desktop"
+            ]);
+        }
     }
 }
