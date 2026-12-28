@@ -35,6 +35,23 @@ mkdir -p "${WORK_DIR}" "${OUT_DIR}"
 BUILD_PROFILE="${WORK_DIR}/staged-profile"
 cp -a "${PROFILE_DIR}" "${BUILD_PROFILE}"
 
+GPU_DETECT_DIR="${REPO_ROOT}/tools/dankos-gpu-detect"
+if ! command -v cargo >/dev/null 2>&1; then
+  if command -v pacman >/dev/null 2>&1 && [[ "$(id -u)" -eq 0 ]]; then
+    pacman -S --noconfirm --needed rust
+  else
+    echo "error: cargo is required to build dankos-gpu-detect." >&2
+    exit 1
+  fi
+fi
+echo "Building dankos-gpu-detect (release)..."
+cargo build --release --locked --manifest-path "${GPU_DETECT_DIR}/Cargo.toml"
+install -Dm755 "${GPU_DETECT_DIR}/target/release/dankos-gpu-detect" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-gpu-detect"
+if [[ "$(readlink "${BUILD_PROFILE}/airootfs/usr/lib/systemd/user-environment-generators/30-dankos-kwin-drm")" != "../../../local/bin/dankos-gpu-detect" ]]; then
+  echo "error: 30-dankos-kwin-drm generator symlink is missing from the staged profile." >&2
+  exit 1
+fi
+
 if [[ -f "${LOCAL_REPO_DIR}/dankos.db.tar.zst" ]]; then
   echo "Local DankOS repo detected at ${LOCAL_REPO_DIR} — enabling [dankos] in staged profile..."
 

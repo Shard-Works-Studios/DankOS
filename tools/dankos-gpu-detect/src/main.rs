@@ -139,6 +139,55 @@ fn detect_profile(sysfs_root: &Path) -> GpuProfile {
     }
 }
 
+fn card_index(name: &str) -> Option<u32> {
+    name.strip_prefix("card")?.parse::<u32>().ok()
+}
+
+fn kwin_drm_devices(sysfs_root: &Path) -> Option<String> {
+    let drm_dir = sysfs_root.join("class/drm");
+    let mut cards: Vec<(u32, String)> = Vec::new();
+    for entry in fs::read_dir(&drm_dir).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if let Some(index) = card_index(&name) {
+            cards.push((index, name));
+        }
+    }
+    cards.sort();
+
+    let mut igpu: Vec<String> = Vec::new();
+    let mut nvidia: Vec<String> = Vec::new();
+    for (_, name) in cards {
+        let vendor = match read_trimmed(&drm_dir.join(&name).join("device/vendor")) {
+            Some(v) => v,
+            None => continue,
+        };
+        match vendor.as_str() {
+            "0x8086" | "0x1002" => igpu.push(name),
+            "0x10de" => nvidia.push(name),
+            _ => {}
+        }
+    }
+
+    if igpu.is_empty() || nvidia.is_empty() {
+        return None;
+    }
+    igpu.extend(nvidia);
+    let devices: Vec<String> = igpu
+        .iter()
+        .map(|name| format!("/dev/dri/{}", name))
+        .collect();
+    Some(format!("KWIN_DRM_DEVICES={}", devices.join(":")))
+}
+
+fn invoked_as_generator() -> bool {
+    env::args_os()
+        .next()
+        .map(PathBuf::from)
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .map(|n| n.ends_with("dankos-kwin-drm"))
+        .unwrap_or(false)
+}
+
 fn apply_profile(profile: GpuProfile, root: &Path, dry_run: bool) -> Result<(), String> {
     let modprobe_dir = root.join("etc/modprobe.d");
     let modprobe_path = modprobe_dir.join("dankos-gpu.conf");
@@ -200,6 +249,7 @@ fn main() {
     let mut only_cmdline = false;
     let mut only_profile = false;
     let mut only_stream = false;
+    let mut only_kwin_drm = invoked_as_generator();
 
     let mut i = 0;
     while i < args.len() {
@@ -225,8 +275,9 @@ fn main() {
             "--cmdline" => only_cmdline = true,
             "--profile" => only_profile = true,
             "--stream" => only_stream = true,
+            "--kwin-drm-devices" => only_kwin_drm = true,
             "-h" | "--help" => {
-                println!("Usage: dankos-gpu-detect [--sysfs DIR] [--root DIR] [--apply] [--dry-run] [--cmdline] [--profile] [--stream]");
+                println!("Usage: dankos-gpu-detect [--sysfs DIR] [--root DIR] [--apply] [--dry-run] [--cmdline] [--profile] [--stream] [--kwin-drm-devices]");
                 return;
             }
             other => {
@@ -235,6 +286,13 @@ fn main() {
             }
         }
         i += 1;
+    }
+
+    if only_kwin_drm {
+        if let Some(line) = kwin_drm_devices(&sysfs_root) {
+            println!("{}", line);
+        }
+        return;
     }
 
     let profile = detect_profile(&sysfs_root);
@@ -371,6 +429,89 @@ mod tests {
                 .unwrap()
                 .contains("blacklist nouveau")
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn add_drm_card(sysfs: &Path, card: &str, vendor: &str) {
+        let dev = sysfs.join("class/drm").join(card).join("device");
+        fs::create_dir_all(&dev).unwrap();
+        fs::write(dev.join("vendor"), format!("{}\n", vendor)).unwrap();
+    }
+
+    #[test]
+    fn kwin_drm_single_nvidia_is_unset() {
+        let dir = make_temp_dir("kwin-nvidia");
+        add_drm_card(&dir, "card0", "0x10de");
+        assert_eq!(kwin_drm_devices(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kwin_drm_single_amd_is_unset() {
+        let dir = make_temp_dir("kwin-amd");
+        add_drm_card(&dir, "card0", "0x1002");
+        assert_eq!(kwin_drm_devices(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kwin_drm_single_intel_is_unset() {
+        let dir = make_temp_dir("kwin-intel");
+        add_drm_card(&dir, "card0", "0x8086");
+        assert_eq!(kwin_drm_devices(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kwin_drm_vm_is_unset() {
+        let dir = make_temp_dir("kwin-vm");
+        add_drm_card(&dir, "card0", "0x1af4");
+        fs::create_dir_all(dir.join("class/drm/card0-Virtual-1")).unwrap();
+        assert_eq!(kwin_drm_devices(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kwin_drm_optimus_intel_first() {
+        let dir = make_temp_dir("kwin-opt-intel0");
+        add_drm_card(&dir, "card0", "0x8086");
+        add_drm_card(&dir, "card1", "0x10de");
+        fs::create_dir_all(dir.join("class/drm/card1-HDMI-A-1")).unwrap();
+        assert_eq!(
+            kwin_drm_devices(&dir).as_deref(),
+            Some("KWIN_DRM_DEVICES=/dev/dri/card0:/dev/dri/card1")
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kwin_drm_optimus_nvidia_numbered_first() {
+        let dir = make_temp_dir("kwin-opt-nv0");
+        add_drm_card(&dir, "card0", "0x10de");
+        add_drm_card(&dir, "card1", "0x8086");
+        assert_eq!(
+            kwin_drm_devices(&dir).as_deref(),
+            Some("KWIN_DRM_DEVICES=/dev/dri/card1:/dev/dri/card0")
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kwin_drm_amd_hybrid_amd_first() {
+        let dir = make_temp_dir("kwin-amd-hyb");
+        add_drm_card(&dir, "card0", "0x10de");
+        add_drm_card(&dir, "card1", "0x1002");
+        assert_eq!(
+            kwin_drm_devices(&dir).as_deref(),
+            Some("KWIN_DRM_DEVICES=/dev/dri/card1:/dev/dri/card0")
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn kwin_drm_missing_sysfs_is_unset() {
+        let dir = make_temp_dir("kwin-missing");
+        assert_eq!(kwin_drm_devices(&dir), None);
         let _ = fs::remove_dir_all(&dir);
     }
 }

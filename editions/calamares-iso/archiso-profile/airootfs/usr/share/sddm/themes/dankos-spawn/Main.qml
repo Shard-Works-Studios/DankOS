@@ -221,12 +221,11 @@ Rectangle {
                         height: 44 * root.uiScale
                         model: sessionModel
                         textRole: "name"
-                        currentIndex: sessionModel.lastIndex
                         font.family: root.uiFont
                         font.pixelSize: 14 * root.uiScale
                         contentItem: Text {
                             leftPadding: 14 * root.uiScale
-                            text: sessionCombo.displayText
+                            text: sessionCombo.currentIndex >= 0 ? sessionCombo.textAt(sessionCombo.currentIndex) : ""
                             color: root.muted
                             font: sessionCombo.font
                             verticalAlignment: Text.AlignVCenter
@@ -405,6 +404,35 @@ Rectangle {
         if (root.userCount > 0)
             return userCombo.currentText
         return userField.text
+    }
+
+    property bool sessionPicked: false
+
+    function pickPlasmaSession() {
+        if (root.sessionPicked || sessionProbe.count === 0)
+            return
+        var found = -1
+        for (var i = 0; i < sessionProbe.count; i++) {
+            var item = sessionProbe.itemAt(i)
+            if (item && item.sessionFile.split("/").pop() === "plasma.desktop") {
+                found = i
+                break
+            }
+        }
+        if (found < 0)
+            found = sessionModel.lastIndex
+        if (found >= 0)
+            sessionCombo.currentIndex = found
+        root.sessionPicked = true
+    }
+
+    Repeater {
+        id: sessionProbe
+        model: sessionModel
+        Item {
+            property string sessionFile: model.file !== undefined ? String(model.file) : ""
+        }
+        onItemAdded: Qt.callLater(root.pickPlasmaSession)
     }
 
     function doLogin() {
