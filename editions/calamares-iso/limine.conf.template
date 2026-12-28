@@ -16,4 +16,3 @@ wallpaper_style: stretched
     cmdline: root=UUID={{ROOT_UUID}} rootflags=subvol=/@ rw nvidia_drm.modeset=1 nvidia_drm.fbdev=1
     module_path: boot():/initramfs-linux-cachyos.img
 
-//Snapshots

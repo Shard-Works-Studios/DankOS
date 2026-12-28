@@ -240,9 +240,9 @@ EOF
     printf '%s\n' "${EAC_ENTRY_BLOCK}"
   fi
 
-  echo ""
-  echo "//Rollback Deployments"
   if [[ "${#DEPLOYMENTS[@]}" -gt "${rollback_start}" ]]; then
+    echo ""
+    echo "/Rollback Deployments"
     local i=0 dep="" dep_kernel="" dep_initrd="" dep_subvol=""
     for (( i = rollback_start; i < ${#DEPLOYMENTS[@]}; i++ )); do
       dep="${DEPLOYMENTS[i]}"
@@ -254,7 +254,7 @@ EOF
         dep_initrd="boot():/arkdep/${dep}/initramfs.img"
       fi
       cat <<EOF
-    /Rollback: ${dep}
+    //Rollback: ${dep}
         comment: Retained immutable deployment (read-only Btrfs snapshot)
         protocol: linux
         kernel_path: ${dep_kernel}

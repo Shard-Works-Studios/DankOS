@@ -111,7 +111,6 @@ ${WALLPAPER_BLOCK}
     cmdline: root=UUID=${ROOT_UUID}${ROOTFLAGS_OPT} rw${GPU_CMDLINE:+ ${GPU_CMDLINE}}
     module_path: boot():/initramfs-${KERNEL_NAME}.img
 ${EAC_ENTRY_BLOCK}
-//Snapshots
 EOF
 
 if [[ "${ROOT_FSTYPE}" == "btrfs" ]] && command -v snapper >/dev/null 2>&1 && [[ ! -f /etc/snapper/configs/root ]]; then
