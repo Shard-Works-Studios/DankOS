@@ -1,24 +1,5 @@
-# /boot/limine.conf — DankOS dual-entry layout (SAMPLE TEMPLATE)
-#
-# Entry 1 is the normal, flexible DankOS boot (full dev/tinkering freedom).
-# Entry 2 is "DankOS (EAC Anti-Cheat Mode)". It does NOT boot the kernel with
-# Limine's own "linux" protocol. CachyOS documents that booting an EAC kernel
-# through Limine does not pass Easy Anti-Cheat Linux v2 checks, because Limine
-# verifies kernels with its own hashes instead of the firmware's Secure Boot
-# signature check. Instead, entry 2 uses Limine's "efi_boot_entry" protocol:
-# Limine sets the UEFI BootNext variable to the firmware entry "DankOS EAC"
-# and warm-reboots, so the firmware itself starts the trusted, signed
-# systemd-boot, which then boots the trusted, signed EAC kernel.
-#
-# STATUS: blueprint only. The EAC entry is only written by the installer when
-# the trusted EAC files exist (see dankos-install-limine). DankOS does
-# not have a key on Epic's well-known list yet, so this cannot pass EAC today.
-
 timeout: 5
 graphics: yes
-# ---- DankOS Spawn charcoal-gray Limine theme (global options) ----
-# Palette (Spawn game app): obsidian 070708, charcoal 131314 / 202021,
-# text fafafa, muted 9ca3af, cyan-teal 3cc8d2, electric blue 719def.
 interface_branding: DankOS — Shard Works Studios
 interface_branding_colour: 6
 term_background: 070708
@@ -33,7 +14,7 @@ wallpaper_style: stretched
     comment: Normal boot. Full freedom for development and tinkering.
     protocol: linux
     kernel_path: boot():/vmlinuz-linux
-    cmdline: root=UUID={{ROOT_UUID}} rootflags=subvol=/@ rw quiet splash
+    cmdline: root=UUID={{ROOT_UUID}} rootflags=subvol=/@ rw nvidia_drm.modeset=1 nvidia_drm.fbdev=1
     module_path: boot():/initramfs-linux.img
 
 /DankOS (EAC Anti-Cheat Mode)

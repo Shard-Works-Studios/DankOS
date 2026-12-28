@@ -106,17 +106,17 @@ insmod all_video
 set gfxpayload=keep
 
 menuentry "DankOS Live & Installer (x86_64)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} cow_spacesize=10G copytoram=auto module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes console=tty0
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nouveau i915.modeset=1 amdgpu.modeset=1 nvidia_drm.modeset=1 nvidia_drm.fbdev=1 nvme_load=yes console=tty0
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 
 menuentry "DankOS Live & Installer (x86_64, Safe Graphics / nomodeset)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nvidia,nvidia_modeset,nvidia_uvm,nvidia_drm nomodeset nvme_load=yes console=tty0
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nouveau,nvidia,nvidia_modeset,nvidia_uvm,nvidia_drm nomodeset nvme_load=yes console=tty0
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 
 menuentry "DankOS Live & Installer (x86_64, Verbose / Debug)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} cow_spacesize=10G copytoram=auto module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes console=ttyS0,115200n8 console=tty0
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} archisolabel=${iso_label} cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nouveau i915.modeset=1 amdgpu.modeset=1 nvidia_drm.modeset=1 nvidia_drm.fbdev=1 nvme_load=yes console=ttyS0,115200n8 console=tty0
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 EOF
@@ -129,17 +129,17 @@ search --no-floppy --set=archiso_img_dev --file "\${iso_path}"
 probe --set archiso_img_dev_uuid --fs-uuid "\${archiso_img_dev}"
 
 menuentry "DankOS Live & Installer (x86_64)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} img_dev=UUID=\${archiso_img_dev_uuid} img_loop="\${iso_path}" cow_spacesize=10G copytoram=auto module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes console=tty0
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} img_dev=UUID=\${archiso_img_dev_uuid} img_loop="\${iso_path}" cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nouveau i915.modeset=1 amdgpu.modeset=1 nvidia_drm.modeset=1 nvidia_drm.fbdev=1 nvme_load=yes console=tty0
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 
 menuentry "DankOS Live & Installer (x86_64, Safe Graphics / nomodeset)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} img_dev=UUID=\${archiso_img_dev_uuid} img_loop="\${iso_path}" cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nvidia,nvidia_modeset,nvidia_uvm,nvidia_drm nomodeset nvme_load=yes console=tty0
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} img_dev=UUID=\${archiso_img_dev_uuid} img_loop="\${iso_path}" cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nouveau,nvidia,nvidia_modeset,nvidia_uvm,nvidia_drm nomodeset nvme_load=yes console=tty0
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 
 menuentry "DankOS Live & Installer (x86_64, Verbose / Debug)" {
-  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} img_dev=UUID=\${archiso_img_dev_uuid} img_loop="\${iso_path}" cow_spacesize=10G copytoram=auto module_blacklist=pcspkr i915.modeset=1 amdgpu.modeset=1 nvme_load=yes console=ttyS0,115200n8 console=tty0
+  linux /${install_dir}/boot/${arch}/vmlinuz-linux archisobasedir=${install_dir} img_dev=UUID=\${archiso_img_dev_uuid} img_loop="\${iso_path}" cow_spacesize=10G copytoram=auto module_blacklist=pcspkr,nouveau i915.modeset=1 amdgpu.modeset=1 nvidia_drm.modeset=1 nvidia_drm.fbdev=1 nvme_load=yes console=ttyS0,115200n8 console=tty0
   initrd /${install_dir}/boot/${arch}/initramfs-linux.img
 }
 EOF

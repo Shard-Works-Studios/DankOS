@@ -34,6 +34,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 detect_gpu_stream() {
+  if command -v dankos-gpu-detect >/dev/null 2>&1; then
+    dankos-gpu-detect --stream
+    return 0
+  fi
   if command -v lspci >/dev/null 2>&1; then
     local gpu_info=""
     gpu_info="$(lspci 2>/dev/null | grep -iE 'vga|3d|display' || true)"

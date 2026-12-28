@@ -84,6 +84,15 @@ if [[ "${ROOT_FSTYPE}" == "btrfs" ]]; then
   ROOTFLAGS_OPT=" rootflags=subvol=/@"
 fi
 
+GPU_CMDLINE=""
+if [[ -f /etc/dankos/gpu-cmdline ]]; then
+  GPU_CMDLINE="$(tr -d '\r\n' < /etc/dankos/gpu-cmdline)"
+elif command -v dankos-gpu-detect >/dev/null 2>&1; then
+  GPU_CMDLINE="$(dankos-gpu-detect --cmdline)"
+else
+  GPU_CMDLINE="nvidia_drm.modeset=1 nvidia_drm.fbdev=1"
+fi
+
 cat > "${LIMINE_CONF}" <<EOF
 timeout: 5
 graphics: yes
@@ -99,7 +108,7 @@ ${WALLPAPER_BLOCK}
 /DankOS
     protocol: linux
     kernel_path: boot():/vmlinuz-${KERNEL_NAME}
-    cmdline: root=UUID=${ROOT_UUID}${ROOTFLAGS_OPT} rw nvidia_drm.modeset=1
+    cmdline: root=UUID=${ROOT_UUID}${ROOTFLAGS_OPT} rw${GPU_CMDLINE:+ ${GPU_CMDLINE}}
     module_path: boot():/initramfs-${KERNEL_NAME}.img
 ${EAC_ENTRY_BLOCK}
 //Snapshots

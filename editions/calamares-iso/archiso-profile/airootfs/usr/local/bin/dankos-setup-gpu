@@ -3,6 +3,11 @@ set -euo pipefail
 
 log() { printf 'DankOS GPU setup: %s\n' "$*"; }
 
+if command -v dankos-gpu-detect >/dev/null 2>&1; then
+  log "running dankos-gpu-detect --apply..."
+  dankos-gpu-detect --apply
+fi
+
 if command -v chwd >/dev/null 2>&1; then
   log "running source-built chwd -a..."
   chwd -a || echo "warning: chwd -a returned non-zero; falling back to PCI vendor detection" >&2

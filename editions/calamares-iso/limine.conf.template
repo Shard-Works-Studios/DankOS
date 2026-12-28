@@ -1,9 +1,5 @@
-# Limine bootloader template (rendered from distro.toml)
 timeout: 5
 graphics: yes
-# ---- DankOS Spawn charcoal-gray Limine theme (global options) ----
-# Palette (Spawn game app): obsidian 070708, charcoal 131314 / 202021,
-# text fafafa, muted 9ca3af, cyan-teal 3cc8d2, electric blue 719def.
 interface_branding: {{DISPLAY_NAME}} — Shard Works Studios
 interface_branding_colour: 6
 term_background: 070708
@@ -17,8 +13,7 @@ wallpaper_style: stretched
 /{{DISPLAY_NAME}}
     protocol: linux
     kernel_path: boot():/vmlinuz-linux-cachyos
-    cmdline: root=UUID={{ROOT_UUID}} rootflags=subvol=/@ rw quiet splash
+    cmdline: root=UUID={{ROOT_UUID}} rootflags=subvol=/@ rw nvidia_drm.modeset=1 nvidia_drm.fbdev=1
     module_path: boot():/initramfs-linux-cachyos.img
 
-# Bootable Btrfs snapshots below are automatically synced by limine-snapper-sync
 //Snapshots
