@@ -52,17 +52,87 @@ detect_gpu_stream() {
   echo "dank-os-nvidia"
 }
 
+ensure_arkdep_subvolume() {
+  if ! command -v btrfs >/dev/null 2>&1; then
+    install -d -m 0755 /arkdep
+    return 0
+  fi
+  if [[ "$(stat -f -c %T / 2>/dev/null || true)" != "btrfs" ]]; then
+    install -d -m 0755 /arkdep
+    return 0
+  fi
+  if btrfs subvolume show /arkdep >/dev/null 2>&1; then
+    return 0
+  fi
+
+  local migrate=""
+  migrate="$(mktemp -d /var/tmp/dankos-arkdep.XXXXXX)"
+  if [[ -d /arkdep ]]; then
+    find /arkdep -mindepth 1 -maxdepth 1 -exec mv -t "${migrate}" {} +
+    rmdir /arkdep
+  fi
+  btrfs subvolume create /arkdep
+  if [[ -n "$(find "${migrate}" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+    find "${migrate}" -mindepth 1 -maxdepth 1 -exec mv -t /arkdep {} +
+  fi
+  rmdir "${migrate}"
+}
+
+ensure_arkdep_fstab() {
+  local fstab="/etc/fstab"
+  local root_line="" uuid="" opts="" arkdep_opts=""
+  [[ -f "${fstab}" ]] || return 0
+  if awk '$2 == "/arkdep" { found=1 } END { exit found ? 0 : 1 }' "${fstab}"; then
+    return 0
+  fi
+  root_line="$(awk '$2 == "/" && $3 == "btrfs" { print; exit }' "${fstab}")"
+  [[ -n "${root_line}" ]] || return 0
+  uuid="$(awk '{ print $1 }' <<< "${root_line}")"
+  opts="$(awk '{ print $4 }' <<< "${root_line}")"
+  if [[ "${opts}" == *subvol=* ]]; then
+    arkdep_opts="$(sed -E 's|subvol=[^,]*|subvol=/@/arkdep|' <<< "${opts}")"
+  else
+    arkdep_opts="subvol=/@/arkdep,${opts}"
+  fi
+  printf '%s  /arkdep         btrfs   %s  0 0\n' "${uuid}" "${arkdep_opts}" >> "${fstab}"
+}
+
+prepare_root_fstab_for_deployments() {
+  local fstab="/etc/fstab"
+  local tmp=""
+  [[ -f "${fstab}" ]] || return 0
+  tmp="$(mktemp "${fstab}.tmp.XXXXXX")"
+  awk '
+    $2 == "/" && $3 == "btrfs" {
+      gsub(/subvol=[^[:space:],]*,?/, "")
+      gsub(/,[[:space:]]/, " ")
+    }
+    { print }
+  ' "${fstab}" > "${tmp}"
+  chmod 0644 "${tmp}"
+  mv -f "${tmp}" "${fstab}"
+}
+
+disable_snapper_limine_sync() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable limine-snapper-sync.service >/dev/null 2>&1 || true
+  fi
+  rm -f /etc/systemd/system/multi-user.target.wants/limine-snapper-sync.service
+}
+
 STREAM="$(detect_gpu_stream)"
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
-  echo "[dry-run] 1. Create /arkdep/{deployments,overlay,shared} and /var/lib/dankos/etc-overlay/{upper,work} layout"
+  echo "[dry-run] 1. Create writable /arkdep subvolume and /var/lib/dankos/etc-overlay/{upper,work} layout"
   echo "[dry-run] 2. Set DANKOS_IMMUTABLE_STREAM=${STREAM} in /etc/dankos/immutable.conf"
   echo "[dry-run] 3. Capture initial read-only Btrfs baseline snapshot under /arkdep/deployments/dankos-initial/rootfs"
   echo "[dry-run] 4. Ensure /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer is enabled"
-  echo "[dry-run] 5. Run /usr/local/bin/dankos-arkdep-limine-sync to register Limine entries"
+  echo "[dry-run] 5. Keep /arkdep mounted writable and boot the read-only dankos-initial deployment"
+  echo "[dry-run] 6. Run /usr/local/bin/dankos-arkdep-limine-sync to register Limine entries"
   exit 0
 fi
 
+ensure_arkdep_subvolume
 install -d -m 0755 /arkdep/deployments /arkdep/overlay/etc /arkdep/shared /etc/dankos /var/lib/dankos/etc-overlay/upper /var/lib/dankos/etc-overlay/work
 
 if [[ -f /etc/dankos/immutable.conf ]]; then
@@ -80,10 +150,13 @@ DANKOS_IMMUTABLE_REPO_URL="https://github.com/Shard-Works-Studios/DankOS/release
 EOF
 fi
 
+ensure_arkdep_fstab
+prepare_root_fstab_for_deployments
+
 if command -v btrfs >/dev/null 2>&1 && [[ "$(stat -f -c %T / 2>/dev/null || true)" == "btrfs" ]]; then
   if [[ ! -d /arkdep/deployments/dankos-initial/rootfs ]]; then
     install -d -m 0755 /arkdep/deployments/dankos-initial
-    btrfs subvolume snapshot -r / /arkdep/deployments/dankos-initial/rootfs || true
+    btrfs subvolume snapshot -r / /arkdep/deployments/dankos-initial/rootfs
   fi
 fi
 
@@ -91,8 +164,10 @@ install -d -m 0755 /etc/systemd/user/timers.target.wants
 rm -f /etc/systemd/user/timers.target.wants/dankos-update-check.timer
 ln -sfn ../dankos-immutable-update-check.timer /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer
 
+disable_snapper_limine_sync
+
 if [[ -x /usr/local/bin/dankos-arkdep-limine-sync ]]; then
-  /usr/local/bin/dankos-arkdep-limine-sync || true
+  /usr/local/bin/dankos-arkdep-limine-sync
 fi
 
 echo "DankOS Immutable post-install setup complete (stream: ${STREAM})."

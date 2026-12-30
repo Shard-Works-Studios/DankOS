@@ -156,11 +156,50 @@ resolve_subvol_path() {
       return 0
     fi
   fi
-  if [[ -f "${BOOT_DIR}/arkdep/${dep}/vmlinuz" ]]; then
-    printf '/arkdep/deployments/%s/rootfs\n' "${dep}"
-  else
-    printf '/@/arkdep/deployments/%s/rootfs\n' "${dep}"
-  fi
+  printf '/@/arkdep/deployments/%s/rootfs\n' "${dep}"
+}
+
+deployment_bootable() {
+  local dep="$1"
+  [[ -d "${DEPLOYMENTS_DIR}/${dep}/rootfs" || -f "${BOOT_DIR}/arkdep/${dep}/vmlinuz" ]]
+}
+
+stage_deployment_boot_files() {
+  local dep="" kernel_src="" initrd_src=""
+  kernel_src="${BOOT_DIR}/vmlinuz-${KERNEL_NAME}"
+  initrd_src="${BOOT_DIR}/initramfs-${KERNEL_NAME}.img"
+  [[ -f "${kernel_src}" && -f "${initrd_src}" ]] || return 0
+  for dep in "${DEPLOYMENTS[@]}"; do
+    [[ -d "${DEPLOYMENTS_DIR}/${dep}/rootfs" ]] || continue
+    if [[ ! -f "${BOOT_DIR}/arkdep/${dep}/vmlinuz" ]]; then
+      install -Dm644 "${kernel_src}" "${BOOT_DIR}/arkdep/${dep}/vmlinuz"
+    fi
+    if [[ ! -f "${BOOT_DIR}/arkdep/${dep}/initramfs.img" ]]; then
+      install -Dm644 "${initrd_src}" "${BOOT_DIR}/arkdep/${dep}/initramfs.img"
+    fi
+  done
+}
+
+sync_root_fstab() {
+  local subvol="$1"
+  local fstab="/etc/fstab"
+  local tmp=""
+  [[ -f /etc/dankos/immutable.conf ]] || return 0
+  [[ -f "${fstab}" ]] || return 0
+  grep -Eq '^[^#[:space:]].*[[:space:]]/[[:space:]]+btrfs[[:space:]]' "${fstab}" || return 0
+  tmp="$(mktemp "${fstab}.tmp.XXXXXX")"
+  awk -v sv="${subvol}" '
+    $2 == "/" && $3 == "btrfs" {
+      if ($0 ~ /subvol=/) {
+        sub(/subvol=[^[:space:],]*/, "subvol=" sv)
+      } else {
+        $4 = "subvol=" sv "," $4
+      }
+    }
+    { print }
+  ' "${fstab}" > "${tmp}"
+  chmod 0644 "${tmp}"
+  mv -f "${tmp}" "${fstab}"
 }
 
 discover_deployments() {
@@ -232,18 +271,26 @@ ${WALLPAPER_BLOCK}
 EOF
 
   local rollback_start=0
-  if [[ "${#DEPLOYMENTS[@]}" -gt 0 && -f "${BOOT_DIR}/arkdep/${DEPLOYMENTS[0]}/vmlinuz" ]]; then
-    local active="${DEPLOYMENTS[0]}"
-    local active_subvol=""
+  local active="" active_subvol="" active_kernel="" active_initrd=""
+  if [[ "${#DEPLOYMENTS[@]}" -gt 0 ]] && deployment_bootable "${DEPLOYMENTS[0]}"; then
+    active="${DEPLOYMENTS[0]}"
     active_subvol="$(resolve_subvol_path "${active}")"
+    active_kernel="boot():/vmlinuz-${KERNEL_NAME}"
+    active_initrd="boot():/initramfs-${KERNEL_NAME}.img"
+    if [[ -f "${BOOT_DIR}/arkdep/${active}/vmlinuz" ]]; then
+      active_kernel="boot():/arkdep/${active}/vmlinuz"
+    fi
+    if [[ -f "${BOOT_DIR}/arkdep/${active}/initramfs.img" ]]; then
+      active_initrd="boot():/arkdep/${active}/initramfs.img"
+    fi
     rollback_start=1
     cat <<EOF
 /DankOS Immutable (${active})
     comment: Active Arkdep atomic deployment (read-only Btrfs root)
     protocol: linux
-    kernel_path: boot():/arkdep/${active}/vmlinuz
+    kernel_path: ${active_kernel}
     cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=${active_subvol} ro${GPU_CMDLINE:+ ${GPU_CMDLINE}}
-    module_path: boot():/arkdep/${active}/initramfs.img
+    module_path: ${active_initrd}
 EOF
   else
     cat <<EOF
@@ -251,7 +298,7 @@ EOF
     comment: Primary DankOS Immutable system
     protocol: linux
     kernel_path: boot():/vmlinuz-${KERNEL_NAME}
-    cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=/@ rw${GPU_CMDLINE:+ ${GPU_CMDLINE}}
+    cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=/@ ro${GPU_CMDLINE:+ ${GPU_CMDLINE}}
     module_path: boot():/initramfs-${KERNEL_NAME}.img
 EOF
   fi
@@ -290,6 +337,8 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   exit 0
 fi
 
+stage_deployment_boot_files
+
 if [[ -f "${LIMINE_WALLPAPER_SRC}" && ! -f "${LIMINE_WALLPAPER_DST}" ]]; then
   install -Dm644 "${LIMINE_WALLPAPER_SRC}" "${LIMINE_WALLPAPER_DST}"
 fi
@@ -301,5 +350,11 @@ render_limine_conf > "${TMP_CONF}"
 chmod 0644 "${TMP_CONF}"
 mv -f "${TMP_CONF}" "${LIMINE_CONF}"
 trap - EXIT
+
+if [[ "${#DEPLOYMENTS[@]}" -gt 0 ]] && deployment_bootable "${DEPLOYMENTS[0]}"; then
+  sync_root_fstab "$(resolve_subvol_path "${DEPLOYMENTS[0]}")"
+else
+  sync_root_fstab "/@"
+fi
 
 echo "Synced Limine boot entries at ${LIMINE_CONF} (${#DEPLOYMENTS[@]} deployment(s))."

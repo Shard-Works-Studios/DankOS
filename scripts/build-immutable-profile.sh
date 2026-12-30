@@ -114,6 +114,15 @@ check "mount.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PRO
 check "archiso.conf excludes kms hook" bash -c "! grep -qw 'kms' '${OUT_PROFILE}/airootfs/etc/mkinitcpio.conf.d/archiso.conf'"
 check "dankos-immutable-initrd present" has_exec "airootfs/usr/local/bin/dankos-immutable-initrd"
 check "dankos-immutable-ro.service present" has_file "airootfs/usr/lib/systemd/system/dankos-immutable-ro.service"
+fresh_immutable_boots_readonly() {
+  local tmp="" out=""
+  tmp="$(mktemp -d)"
+  mkdir -p "${tmp}/deployments/dankos-initial/rootfs" "${tmp}/boot"
+  out="$("${OUT_PROFILE}/airootfs/usr/local/bin/dankos-arkdep-limine-sync" --boot-dir "${tmp}/boot" --deployments-dir "${tmp}/deployments" --limine-conf "${tmp}/boot/limine.conf" --root-uuid 11111111-1111-1111-1111-111111111111 --kernel linux --dry-run)"
+  rm -rf "${tmp}"
+  grep -q "rootflags=subvol=/@/arkdep/deployments/dankos-initial/rootfs ro" <<< "${out}" && ! grep -q "subvol=/@ rw" <<< "${out}"
+}
+check "fresh immutable deployment boots read-only" fresh_immutable_boots_readonly
 check "dankos-cleanup-live omits ALL_config" bash -c "! grep -q '^ALL_config=' '${OUT_PROFILE}/airootfs/usr/local/bin/dankos-cleanup-live'"
 check "SDDM configured for Wayland greeter" grep -qx 'DisplayServer=wayland' "${OUT_PROFILE}/airootfs/etc/sddm.conf.d/10-dankos-theme.conf"
 check "Game Mode shortcut uses Steam icon" grep -qx 'Icon=steam' "${OUT_PROFILE}/airootfs/usr/share/applications/dankos-gamemode.desktop"
