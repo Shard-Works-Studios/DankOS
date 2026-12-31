@@ -64,15 +64,16 @@ impl SpeechToText for WhisperStt {
         state
             .full(params, &samples)
             .map_err(|e| format!("whisper transcribe: {e}"))?;
-        let n = state
-            .full_n_segments()
-            .map_err(|e| format!("whisper segments: {e}"))?;
+        let n = state.full_n_segments();
         let mut text = String::new();
         for i in 0..n {
             let segment = state
-                .full_get_segment_text(i)
+                .get_segment(i)
+                .ok_or_else(|| format!("whisper segment {i} missing"))?;
+            let piece = segment
+                .to_str()
                 .map_err(|e| format!("whisper segment: {e}"))?;
-            text.push_str(segment.trim());
+            text.push_str(piece.trim());
             text.push(' ');
         }
         Ok(text.trim().to_string())
