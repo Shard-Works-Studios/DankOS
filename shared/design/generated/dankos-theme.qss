@@ -1,0 +1,65 @@
+/* Generated from shared/design/tokens.json. Do not edit. */
+/* accent */
+/* accent.hover */
+/* accent.pressed */
+/* bg.base */
+/* bg.heroEnd */
+/* bg.raised */
+/* bg.sidebar */
+/* bg.surface */
+/* border.control */
+/* border.subtle */
+/* on.accent */
+/* status.error */
+/* status.errorBg */
+/* status.info */
+/* status.ok */
+/* status.warn */
+/* text.muted */
+/* text.primary */
+/* text.secondary */
+
+QWidget {
+  background: #070708;
+  color: #F2F2F3;
+  font-family: "Inter", "Noto Sans";
+  font-size: 14px;
+}
+QMainWindow, QDialog {
+  background: #070708;
+}
+QFrame#sidebar, QWidget#sidebar {
+  background: #131314;
+}
+QPushButton {
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 0 16px;
+  background: #202021;
+  color: #F2F2F3;
+  border: 1px solid #343438;
+}
+QPushButton#primary {
+  background: #3CC8D2;
+  color: #070708;
+  border: none;
+}
+QPushButton#primary:hover { background: #62D5DD; }
+QPushButton#primary:pressed { background: #2FB2BC; }
+QLineEdit {
+  min-height: 48px;
+  border-radius: 24px;
+  background: #202021;
+  color: #F2F2F3;
+  border: 1px solid #85858E;
+  padding: 0 16px;
+}
+QScrollBar:vertical {
+  width: 8px;
+  background: #070708;
+}
+QScrollBar::handle:vertical {
+  background: #343438;
+  border-radius: 4px;
+  min-height: 24px;
+}

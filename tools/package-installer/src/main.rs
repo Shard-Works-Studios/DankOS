@@ -17,6 +17,7 @@ OPTIONS:
     --check-edition                Print detected DankOS edition and allowed sources
     --install-appimage <PATH>      Integrate a local .AppImage into ~/Applications and menu
     --open-appimage <PATH>         Launch GUI focused on integrating the given .AppImage
+    --screen <NAME>                Open a named page: discover, browse, installed, updates, dankos, arch, aur, flatpak, appimage, settings
     gui                            Launch the native Wayland/X11 GUI (default)",
         env!("CARGO_PKG_VERSION")
     );
@@ -66,6 +67,19 @@ fn main() -> ExitCode {
         Some("--open-appimage") => {
             let path = args.get(1).cloned();
             match gui::run(detected, path) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => {
+                    eprintln!("GUI error: {err}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Some("--screen") => {
+            let page = args
+                .get(1)
+                .and_then(|value| gui::Page::parse(value))
+                .unwrap_or(gui::Page::Discover);
+            match gui::run_with_page(detected, None, page) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(err) => {
                     eprintln!("GUI error: {err}");

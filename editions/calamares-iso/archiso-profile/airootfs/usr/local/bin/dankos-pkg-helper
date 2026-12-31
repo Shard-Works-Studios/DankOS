@@ -18,18 +18,32 @@ validate_pkg() {
 }
 
 ACTION="${1:-}"
-TARGET="${2:-}"
+shift || true
+
+TARGETS=("$@")
+
+validate_all() {
+  if [[ "${#TARGETS[@]}" -eq 0 ]]; then
+    echo "Missing package name" >&2
+    exit 2
+  fi
+  local name
+  for name in "${TARGETS[@]}"; do
+    validate_pkg "${name}"
+  done
+}
 
 case "${ACTION}" in
   install)
-    validate_pkg "${TARGET}"
-    exec pacman -Sy --noconfirm --needed -- "${TARGET}"
+    validate_all
+    exec pacman -Sy --noconfirm --needed -- "${TARGETS[@]}"
     ;;
   remove)
-    validate_pkg "${TARGET}"
-    exec pacman -Rns --noconfirm -- "${TARGET}"
+    validate_all
+    exec pacman -Rns --noconfirm -- "${TARGETS[@]}"
     ;;
   install-local)
+    TARGET="${TARGETS[0]:-}"
     if [[ -z "${TARGET}" || ! -f "${TARGET}" ]]; then
       echo "Package file does not exist: ${TARGET}" >&2
       exit 2
@@ -49,7 +63,7 @@ case "${ACTION}" in
     exec pacman -Sy --noconfirm
     ;;
   *)
-    echo "Usage: dankos-pkg-helper {install <pkg>|remove <pkg>|install-local <file>|sync}" >&2
+    echo "Usage: dankos-pkg-helper {install <pkg...>|remove <pkg...>|install-local <file>|sync}" >&2
     exit 2
     ;;
 esac

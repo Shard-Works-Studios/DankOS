@@ -1,0 +1,10 @@
+[package]
+name = "dankos-welcome"
+version = "0.2.0"
+edition = "2021"
+description = "DankOS Welcome app with system status, one-click fixes, and updater"
+license = "MIT"
+
+[dependencies]
+dankos-design = { path = "../../shared/design" }
+iced = { version = "0.14", features = ["tokio", "svg", "image"] }

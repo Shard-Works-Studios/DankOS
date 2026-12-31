@@ -51,8 +51,8 @@ impl Edition {
 }
 
 pub fn detect_edition() -> Edition {
-    let conf_path = env::var("DANKOS_IMMUTABLE_CONF")
-        .unwrap_or_else(|_| DEFAULT_IMMUTABLE_CONF.to_string());
+    let conf_path =
+        env::var("DANKOS_IMMUTABLE_CONF").unwrap_or_else(|_| DEFAULT_IMMUTABLE_CONF.to_string());
     detect_edition_from_path(Path::new(&conf_path))
 }
 

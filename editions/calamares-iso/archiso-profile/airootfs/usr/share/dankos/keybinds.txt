@@ -1,0 +1,22 @@
+DankOS keybind cheat sheet
+
+Plasma
+  Super                 Open the application launcher
+  Super+Return          Open Konsole
+  Super+Space           Open KRunner
+  Super+Q or Alt+F4     Close the focused window
+  Super+1..4            Switch desktop
+  Super+M               Maximize the focused window
+  Super+F               Fullscreen the focused window
+  Super+Shift+T         Toggle Krohnkite tiling
+
+DankOS apps
+  Ctrl+F                Search
+  Ctrl+,                Settings
+  Alt+F4                Close the window
+
+Hyprland (optional session)
+  Super+Return          Terminal
+  Super+Space           App menu
+  Super+Q               Close window
+  Super+1..9            Switch workspace

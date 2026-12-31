@@ -1,16 +1,16 @@
 pkgname=dankos-package-installer
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="DankOS native Rust two-tab package installer for Arch, AUR, Flatpak, and AppImages"
+pkgdesc="DankOS package installer for Arch, AUR, Flatpak, AppImage, and the DankOS repo"
 arch=('x86_64')
 url="https://github.com/Shard-Works-Studios/DankOS"
 license=('MIT')
-depends=('gcc-libs' 'polkit' 'curl' 'fuse2')
+depends=('gcc-libs' 'polkit' 'curl' 'fuse2' 'dankos-design')
 makedepends=('cargo' 'rust')
 optdepends=(
   'paru: build and install AUR packages'
   'flatpak: search, install, and run Flathub apps'
-  'archlinux-appstream-data: rich AppStream package descriptions'
+  'archlinux-appstream-data: rich AppStream package descriptions and icons'
 )
 options=('!lto')
 
@@ -41,5 +41,9 @@ check() {
 }
 
 package() {
+  local root
+  root="$(_repo_root)"
   install -Dm755 "${srcdir}/target/release/dankos-package-installer" "${pkgdir}/usr/bin/dankos-package-installer"
+  install -Dm644 "${root}/assets/icons/dankos-package-installer.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dankos-package-installer.svg"
+  install -Dm644 "${root}/editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dankos-package-installer.desktop" "${pkgdir}/usr/share/applications/dankos-package-installer.desktop"
 }

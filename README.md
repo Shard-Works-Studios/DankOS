@@ -28,7 +28,10 @@ All OS identity, ISO label, studio branding, and edition defaults live in `distr
 - `editions/immutable/` — **Edition B:** Arkdep + **Limine** + separate pre-built NVIDIA and AMD atomic Btrfs images.
 - `editions/cinnamon/` — **Future Edition C:** Placeholder for the separate Arch + Cinnamon-inspired OS build.
 - `scripts/` — Shared build & manifest sync scripts (`sync-iso-packages.sh`, `build-iso.sh`).
-- `tools/welcome-picker/` — Custom Rust Welcome & Optional Tool Picker (clean library core + CLI validator, ready for `iced` Wayland UI).
+- `shared/design/` — Shared DankOS design tokens, fonts, Qt theme generation, and iced widgets.
+- `tools/dankos-welcome/` — DankOS Welcome app (status, one-click fixes, updater).
+- `tools/welcome-picker/` — Optional tool catalog CLI used by the installer.
+- `tools/package-installer/` — DankOS Package Installer.
 - `tools/dankos-update/` — Rust system updater with one-click full-system updates and one-command rollback (`docs/updater.md`).
 - `.github/workflows/` — Automated CI validation (`ci.yml`) and manual ISO builder (`build-calamares-iso.yml`).
 
