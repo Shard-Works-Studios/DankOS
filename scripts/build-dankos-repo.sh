@@ -95,6 +95,9 @@ build_local_repo_pkg() {
   fi
   run_as_builder "cd '${stage}' && DANKOS_REPO_ROOT='${REPO_ROOT}' makepkg -s --noconfirm --needed"
   copy_built_packages "${stage}"
+  if [[ "${pkg}" == "dankos-design" ]]; then
+    install_built_dep "${stage}"
+  fi
 }
 
 build_aur_package() {

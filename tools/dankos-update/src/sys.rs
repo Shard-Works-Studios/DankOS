@@ -29,8 +29,11 @@ pub fn command_exists(name: &str) -> bool {
 }
 
 pub fn run(program: &str, args: &[&str]) -> io::Result<Output> {
-    Command::new(program)
-        .args(args)
+    let mut cmd = Command::new(program);
+    if program == "snapper" {
+        cmd.env("LC_ALL", "C");
+    }
+    cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -38,7 +41,11 @@ pub fn run(program: &str, args: &[&str]) -> io::Result<Output> {
 }
 
 pub fn run_inherit(program: &str, args: &[&str]) -> io::Result<i32> {
-    let status = Command::new(program)
+    let mut cmd = Command::new(program);
+    if program == "snapper" {
+        cmd.env("LC_ALL", "C");
+    }
+    let status = cmd
         .args(args)
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())

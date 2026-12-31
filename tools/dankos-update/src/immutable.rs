@@ -418,7 +418,7 @@ pub fn rollback_immutable(cfg: &UpdateConfig, target: Option<&str>, dry_run: boo
     let chosen = if let Some(id) = target {
         id.to_string()
     } else {
-        deps[1].clone()
+        select_rollback_target(&deps, active_deployment().as_deref())
     };
     let dep_dir = rooted_deployments(cfg).join(&chosen);
     if !dep_dir.join("rootfs").is_dir() && prefix().is_none() {
@@ -623,4 +623,38 @@ fn new_deployment_id() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     format!("dankos-{secs}")
+}
+
+pub fn active_deployment() -> Option<String> {
+    crate::sys::read_to_string(&rooted("/arkdep/active"))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub fn select_rollback_target(deps: &[String], active: Option<&str>) -> String {
+    if let Some(cur) = active {
+        if let Some(idx) = deps.iter().position(|d| d == cur) {
+            if idx + 1 < deps.len() {
+                return deps[idx + 1].clone();
+            }
+            if let Some(other) = deps.iter().find(|d| d.as_str() != cur) {
+                return other.clone();
+            }
+        }
+    }
+    deps.get(1).or_else(|| deps.first()).cloned().unwrap_or_default()
+}
+
+#[cfg(test)]
+mod rollback_tests {
+    use super::*;
+
+    #[test]
+    fn rollback_steps_backward_through_deployments_and_wraps() {
+        let deps = vec!["dep-3".into(), "dep-2".into(), "dep-1".into()];
+        assert_eq!(select_rollback_target(&deps, Some("dep-3")), "dep-2");
+        assert_eq!(select_rollback_target(&deps, Some("dep-2")), "dep-1");
+        assert_eq!(select_rollback_target(&deps, Some("dep-1")), "dep-3");
+        assert_eq!(select_rollback_target(&deps, None), "dep-2");
+    }
 }

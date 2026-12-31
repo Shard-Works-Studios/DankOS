@@ -259,6 +259,9 @@ fn cmd_boot_guard(edition: Edition, cfg: &UpdateConfig) -> i32 {
                     let _ = write_active_and_sync(cfg, &previous);
                 }
             }
+            if prefix().is_none() {
+                let _ = dankos_update::sys::run_priv("systemctl", &["--no-block", "reboot"]);
+            }
             0
         }
         Ok(None) => 0,

@@ -37,10 +37,8 @@ jobs:
             tools/dankos-keybinds/target
             tools/dankos-welcome/target
             shared/design/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-update/Cargo.lock', 'tools/dankos-gamemode/Cargo.lock', 'tools/dankos-keybinds/Cargo.lock', 'tools/dankos-welcome/Cargo.lock', 'shared/design/Cargo.lock') }}
-
             tools/dank-builder/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-update/Cargo.lock', 'tools/dankos-gamemode/Cargo.lock', 'tools/dankos-keybinds/Cargo.lock', 'tools/dankos-welcome/Cargo.lock', 'shared/design/Cargo.lock', 'tools/dank-builder/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -312,7 +310,6 @@ jobs:
             exit 1
           fi
           echo "OK: Policy compliance checks passed."
- ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
 
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
         run: |

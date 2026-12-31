@@ -3,7 +3,7 @@ set -euo pipefail
 
 BIN="${DANKOS_UPDATE_BIN:-/usr/lib/dankos/dankos-update}"
 if [[ -x "${BIN}" ]]; then
-  exec "${BIN}" --edition regular "$@"
+  exec "${BIN}" "$@"
 fi
 
 echo "error: ${BIN} is missing; install the dankos-update bundle or rebuild the ISO." >&2
