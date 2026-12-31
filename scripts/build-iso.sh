@@ -68,7 +68,7 @@ install -Dm755 "${VOICE_DIR}/target/release/dankos-voice" "${BUILD_PROFILE}/airo
 
 UPDATE_DIR="${REPO_ROOT}/tools/dankos-update"
 echo "Building dankos-update (release)..."
-cargo build --release --locked --manifest-path "${UPDATE_DIR}/Cargo.toml"
+RUSTFLAGS="-C target-cpu=x86-64-v2" cargo build --release --locked --manifest-path "${UPDATE_DIR}/Cargo.toml"
 install -Dm755 "${UPDATE_DIR}/target/release/dankos-update" "${BUILD_PROFILE}/airootfs/usr/lib/dankos/dankos-update"
 
 for required in \

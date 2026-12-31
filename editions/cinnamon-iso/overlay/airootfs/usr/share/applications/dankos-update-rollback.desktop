@@ -3,7 +3,7 @@ Type=Application
 Name=Roll back last update
 GenericName=System Rollback
 Comment=Restore the pre-update Btrfs snapshot and reboot if needed
-Exec=xdg-terminal-exec env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-update --rollback
+Exec=/usr/local/bin/dankos-update --gui
 Icon=dankos-logo
 Terminal=false
 Categories=System;Settings;PackageManager;

@@ -167,7 +167,14 @@ discover_deployments() {
   if [[ ! -d "${DEPLOYMENTS_DIR}" ]]; then
     return 0
   fi
-  find "${DEPLOYMENTS_DIR}" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' 2>/dev/null     | sort -rn     | awk '{ print $2 }'
+  local active=""
+  if [[ -f /arkdep/active ]]; then
+    active="$(tr -d '\r\n' < /arkdep/active)"
+  fi
+  if [[ -n "${active}" && -d "${DEPLOYMENTS_DIR}/${active}" ]]; then
+    printf '%s\n' "${active}"
+  fi
+  find "${DEPLOYMENTS_DIR}" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' 2>/dev/null     | sort -rn     | awk -v active="${active}" '{ if ($2 != active) print $2 }'
 }
 
 if [[ "${STATUS_ONLY}" -eq 1 ]]; then

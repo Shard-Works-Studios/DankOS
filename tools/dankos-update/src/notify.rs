@@ -121,54 +121,16 @@ fn notify_choice(body: &str, actions: &[(&str, &str)]) -> Option<String> {
     }
 }
 
-pub fn launch_update_terminal(immutable: bool) {
-    launch_terminal(immutable, "--apply");
-}
-
-pub fn launch_rollback_terminal(immutable: bool) {
-    launch_terminal(immutable, "--rollback");
-}
-
-fn launch_terminal(immutable: bool, mode: &str) {
-    let bin = updater_bin(immutable);
-    if command_exists("konsole") {
-        let _ = Command::new("setsid")
-            .args([
-                "-f",
-                "konsole",
-                "-e",
-                "env",
-                "DANKOS_UPDATE_PAUSE=1",
-                bin,
-                mode,
-            ])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        return;
-    }
-    if command_exists("xdg-terminal-exec") {
-        let _ = Command::new("setsid")
-            .args([
-                "-f",
-                "xdg-terminal-exec",
-                "env",
-                "DANKOS_UPDATE_PAUSE=1",
-                bin,
-                mode,
-            ])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-    }
-}
-
-fn updater_bin(immutable: bool) -> &'static str {
-    if immutable {
+pub fn launch_update_window(immutable: bool) {
+    let bin = if immutable {
         "/usr/local/bin/dankos-immutable-update"
     } else {
         "/usr/local/bin/dankos-update"
-    }
+    };
+    let _ = Command::new("setsid")
+        .args(["-f", bin, "--gui"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }

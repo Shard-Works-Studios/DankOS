@@ -23,10 +23,12 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
         return 0;
     }
 
+    crate::progress::step("snapshot", "Saving a restore point");
     let mut progress = notify_progress(None, "Creating pre-update snapshot…");
     let pre = match create_pre_snapshot() {
         Ok(id) => id,
         Err(err) => {
+            crate::progress::fail("DANKOS-UPD-SNAPSHOT", "Could not save a restore point");
             eprintln!("error: refusing to update without a snapshot: {err}");
             notify_progress(progress.as_deref(), "Update aborted: snapshot failed");
             return 1;
@@ -40,8 +42,10 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
     }
     .save();
 
+    crate::progress::step("packages", "Updating system packages");
     progress = notify_progress(progress.as_deref(), "Updating Arch packages…");
     if let Err(code) = upgrade_arch(cfg) {
+        crate::progress::fail("DANKOS-UPD-PACMAN", "Package update failed");
         eprintln!("error: Arch package update failed");
         let _ = create_post_snapshot(&pre);
         let _ = UpdateState {
@@ -55,8 +59,10 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
     }
 
     if pending.aur_count() > 0 || command_exists("paru") || command_exists("yay") {
+        crate::progress::step("apps", "Updating extra applications");
         progress = notify_progress(progress.as_deref(), "Updating AUR packages…");
         if let Err(code) = upgrade_aur() {
+            crate::progress::fail("DANKOS-UPD-AUR", "Extra application update failed");
             eprintln!("error: AUR update failed");
             let _ = create_post_snapshot(&pre);
             let _ = UpdateState {
@@ -71,15 +77,30 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
     }
 
     if command_exists("flatpak") {
+        crate::progress::step("apps", "Updating apps");
         progress = notify_progress(progress.as_deref(), "Updating Flatpak applications…");
         let code = run_inherit("flatpak", &["update", "-y"]).unwrap_or(1);
         if code != 0 {
-            eprintln!("warning: Flatpak update exited with status {code}");
+            crate::progress::fail("DANKOS-UPD-FLATPAK", "App update failed");
+            eprintln!("error: Flatpak update failed with status {code}");
+            let _ = UpdateState {
+                pre_snapshot: pre,
+                reboot_required: false,
+                last_result: "failed".into(),
+            }
+            .save();
+            notify_progress(progress.as_deref(), "Update failed during Flatpak");
+            return 1;
         }
     }
 
+    crate::progress::step("boot", "Preparing the next boot");
     progress = notify_progress(progress.as_deref(), "Creating post-update snapshot…");
     if let Err(err) = create_post_snapshot(&pre) {
+        crate::progress::fail(
+            "DANKOS-UPD-SNAPSHOT",
+            "Could not save the finished restore point",
+        );
         eprintln!("error: post-update snapshot failed: {err}");
         notify_progress(
             progress.as_deref(),
@@ -96,6 +117,8 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
         }
     }
 
+    let _ = crate::limine::pin_root_subvol("/@");
+    let _ = crate::boot::arm("/@", &crate::limine::snapshot_subvol(&pre));
     let reboot_required = os_update_needs_reboot(pending, false);
     let _ = UpdateState {
         pre_snapshot: pre,
@@ -238,11 +261,14 @@ pub fn rollback_regular(dry_run: bool) -> i32 {
     let pre = match resolve_pre_snapshot() {
         Some(id) => id,
         None => {
+            crate::progress::fail("DANKOS-UPD-ROLLBACK", "No restore point is available");
             eprintln!("error: no pre-update snapshot found; nothing to roll back to.");
             return 1;
         }
     };
+    crate::progress::step("restore", "Finding the last restore point");
     println!("Rolling back to pre-update snapshot {pre}…");
+    crate::progress::step("restore", "Restoring the previous system");
     if command_exists("snapper") {
         let (code, _, stderr) = run_priv_capture("snapper", &["-c", "root", "rollback", &pre]);
         if code != 0 {
@@ -262,12 +288,19 @@ pub fn rollback_regular(dry_run: bool) -> i32 {
             eprintln!("warning: limine-snapper-sync exited with status {code}");
         }
     }
+    let subvol = crate::limine::snapshot_subvol(&pre);
+    if let Err(err) = crate::limine::pin_root_subvol(&subvol) {
+        eprintln!("error: {err}");
+        return 1;
+    }
+    let _ = crate::boot::arm(&subvol, "/@");
     let _ = UpdateState {
         pre_snapshot: pre.clone(),
         reboot_required: true,
         last_result: "rolled-back".into(),
     }
     .save();
+    crate::progress::step("boot", "Preparing the next boot");
     println!("Rollback staged for snapshot {pre}. Reboot to finish.");
     0
 }

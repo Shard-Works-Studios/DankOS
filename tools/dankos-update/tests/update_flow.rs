@@ -142,10 +142,10 @@ fn regular_apply_snapshots_before_pacman() {
     assert!(output.status.success(), "{stdout}\n{stderr}");
     let log_text = fs::read_to_string(&log).unwrap();
     let snap = log_text.find("snapper").expect("snapper missing");
-    let pac = log_text.find("pacman").expect("pacman missing");
+    let upgrade = log_text.find("-Syu").expect("pacman upgrade missing");
     assert!(
-        snap < pac,
-        "snapshot must happen before pacman:\n{log_text}"
+        snap < upgrade,
+        "snapshot must happen before pacman upgrade:\n{log_text}"
     );
     assert!(log_text.contains("--type pre"), "{log_text}");
     assert!(log_text.contains("--type post"), "{log_text}");

@@ -59,26 +59,8 @@ pub fn run_capture(program: &str, args: &[&str]) -> (i32, String, String) {
 }
 
 pub fn run_priv(program: &str, args: &[&str]) -> io::Result<i32> {
-    if is_root() || prefix().is_some() {
+    if is_root() || prefix().is_some() || privileged() {
         return run_inherit(program, args);
-    }
-    if command_exists("sudo") {
-        let mut sudo_args = vec!["-n", program];
-        sudo_args.extend_from_slice(args);
-        let code = run_inherit("sudo", &sudo_args)?;
-        if code == 0 {
-            return Ok(0);
-        }
-    }
-    if command_exists("pkexec") {
-        let mut pk_args = vec![program];
-        pk_args.extend_from_slice(args);
-        return run_inherit("pkexec", &pk_args);
-    }
-    if command_exists("sudo") {
-        let mut sudo_args = vec![program];
-        sudo_args.extend_from_slice(args);
-        return run_inherit("sudo", &sudo_args);
     }
     Err(io::Error::new(
         io::ErrorKind::PermissionDenied,
@@ -87,15 +69,37 @@ pub fn run_priv(program: &str, args: &[&str]) -> io::Result<i32> {
 }
 
 pub fn run_priv_capture(program: &str, args: &[&str]) -> (i32, String, String) {
-    if is_root() || prefix().is_some() {
+    if is_root() || prefix().is_some() || privileged() {
         return run_capture(program, args);
     }
-    if command_exists("sudo") {
-        let mut sudo_args = vec!["-n", program];
-        sudo_args.extend_from_slice(args);
-        return run_capture("sudo", &sudo_args);
+    (1, String::new(), "root privileges required".to_string())
+}
+
+pub fn privileged() -> bool {
+    env::var("DANKOS_UPDATE_PRIVILEGED").ok().as_deref() == Some("1")
+}
+
+pub fn elevate(args: &[String]) -> i32 {
+    if is_root() || prefix().is_some() {
+        return 0;
     }
-    run_capture(program, args)
+    let helper = rooted("/usr/lib/dankos/dankos-update");
+    let helper_s = if helper.is_file() {
+        helper.to_string_lossy().into_owned()
+    } else {
+        env::current_exe()
+            .ok()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "dankos-update".to_string())
+    };
+    if !command_exists("pkexec") {
+        eprintln!("error: pkexec is required for org.dankos.update");
+        return 1;
+    }
+    let mut pk_args = vec![helper_s, "--privileged".to_string()];
+    pk_args.extend(args.iter().cloned());
+    let refs: Vec<&str> = pk_args.iter().map(String::as_str).collect();
+    run_inherit("pkexec", &refs).unwrap_or(1)
 }
 
 pub fn is_root() -> bool {

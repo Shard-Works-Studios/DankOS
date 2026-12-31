@@ -107,12 +107,12 @@ done
 check "os-release branded for DankOS Immutable" grep -q '^NAME="DankOS Immutable"' "${OUT_PROFILE}/airootfs/etc/os-release"
 check "immutable auto-updater timer enabled" test "$(readlink "${OUT_PROFILE}/airootfs/etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer")" = "../dankos-immutable-update-check.timer"
 check "immutable updater preset enabled" grep -q 'enable dankos-immutable-update-check.timer' "${OUT_PROFILE}/airootfs/usr/lib/systemd/user-preset/90-dankos-immutable-update.preset"
-check "optional update sources default off" grep -q 'image_stream_enabled=false' "${OUT_PROFILE}/airootfs/etc/dankos/update.conf"
+check "signed update sources default on" grep -q 'image_stream_enabled=true' "${OUT_PROFILE}/airootfs/etc/dankos/update.conf"
 check "mutable auto-updater timer symlink removed" no_path airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer
 check "mutable updater desktop file replaced" no_path airootfs/usr/share/applications/dankos-update.desktop
 check "mutable rollback desktop file replaced" no_path airootfs/usr/share/applications/dankos-update-rollback.desktop
 check "immutable rollback desktop present" has_file airootfs/usr/share/applications/dankos-immutable-update-rollback.desktop
-check "immutable updater tray autostart present" has_file airootfs/etc/xdg/autostart/dankos-update-tray.desktop
+check "immutable updater tray autostart removed" no_path airootfs/etc/xdg/autostart/dankos-update-tray.desktop
 check "Calamares wired to shellprocess@immutable" grep -q 'shellprocess@immutable' "${OUT_PROFILE}/airootfs/etc/calamares/settings.conf"
 check "Limine live menu branded for DankOS Immutable" grep -q 'DankOS Immutable Live & Installer' "${OUT_PROFILE}/limine/limine.conf"
 check "partition.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PROFILE}/airootfs/etc/calamares/modules/partition.conf"

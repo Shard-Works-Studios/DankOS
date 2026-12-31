@@ -1,38 +1,43 @@
+use dankos_update::boot::{check_and_fallback, mark_complete};
 use dankos_update::check::{
     evaluate_check, format_check_line, format_notify_body, should_notify, CheckOutcome, Edition,
 };
 use dankos_update::collect::collect_pending;
 use dankos_update::config::UpdateConfig;
 use dankos_update::edition::{detect_edition, parse_edition_flag};
-use dankos_update::immutable::{apply_immutable, print_immutable_status, rollback_immutable};
-use dankos_update::net::is_online;
-use dankos_update::notify::{
-    launch_rollback_terminal, launch_update_terminal, notify_plain, notify_result,
-    notify_update_action,
+use dankos_update::gui::{parse_screen, run_gui, Screen};
+use dankos_update::immutable::{
+    apply_immutable, print_immutable_status, rollback_immutable, write_active_and_sync,
 };
+use dankos_update::limine::pin_root_subvol;
+use dankos_update::migrate::{migrate, rollback_migration};
+use dankos_update::net::is_online;
+use dankos_update::notify::{launch_update_window, notify_plain, notify_update_action};
 use dankos_update::regular::{apply_regular, print_regular_status, rollback_regular};
-use dankos_update::state::UpdateState;
-use dankos_update::tray::{request_reboot, run_tray};
+use dankos_update::sys::{elevate, is_root, prefix};
 use std::env;
-use std::io::{self, Write};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
-    Update,
+    Gui,
     Apply,
     Check,
     Notify,
     Status,
     Rollback,
-    Tray,
-    Reboot,
+    Migrate,
+    RollbackMigration,
+    BootGuard,
+    BootComplete,
 }
 
 struct Cli {
     mode: Mode,
     dry_run: bool,
+    privileged: bool,
     edition: Option<Edition>,
     rollback_target: Option<String>,
+    screen: Option<Screen>,
 }
 
 fn main() {
@@ -45,28 +50,48 @@ fn main() {
             std::process::exit(2);
         }
     };
+    if cli.privileged {
+        env::set_var("DANKOS_UPDATE_PRIVILEGED", "1");
+    }
     let edition = detect_edition(&argv0, cli.edition);
-    let code = run(edition, cli);
-    pause_if_requested();
-    std::process::exit(code);
+    std::process::exit(run(edition, cli));
 }
 
 fn parse_cli(args: Vec<String>) -> Result<Cli, String> {
     let mut cli = Cli {
-        mode: Mode::Update,
+        mode: Mode::Gui,
         dry_run: false,
+        privileged: false,
         edition: None,
         rollback_target: None,
+        screen: None,
     };
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--gui" => cli.mode = Mode::Gui,
+            "--screen" => {
+                i += 1;
+                let Some(value) = args.get(i) else {
+                    return Err(
+                        "error: --screen requires idle, updating, done, error, or rollback".into(),
+                    );
+                };
+                cli.screen = parse_screen(value);
+                if cli.screen.is_none() {
+                    return Err(format!("error: unknown screen: {value}"));
+                }
+                cli.mode = Mode::Gui;
+            }
             "--check" => cli.mode = Mode::Check,
             "--notify" => cli.mode = Mode::Notify,
             "--apply" => cli.mode = Mode::Apply,
             "--status" => cli.mode = Mode::Status,
-            "--tray" => cli.mode = Mode::Tray,
-            "--reboot" => cli.mode = Mode::Reboot,
+            "--boot-guard" => cli.mode = Mode::BootGuard,
+            "--boot-complete" => cli.mode = Mode::BootComplete,
+            "--migrate" => cli.mode = Mode::Migrate,
+            "--rollback-migration" => cli.mode = Mode::RollbackMigration,
+            "--privileged" => cli.privileged = true,
             "--dry-run" => cli.dry_run = true,
             "--rollback" => {
                 cli.mode = Mode::Rollback;
@@ -103,14 +128,20 @@ fn print_usage() {
 System updater for DankOS Regular and Immutable editions.
 
 Options:
+  --gui             Open the native updater window.
+  --screen NAME     Open the window on idle, updating, done, error, or rollback.
   --check           Check pending updates and print a summary.
   --notify          Check pending updates and send a KDE notification
                     with an Update now action when updates exist.
   --apply           Apply pending updates. Always takes a snapshot first.
   --status          Show updater, snapshot, and timer state.
   --rollback [ID]   Restore the pre-update snapshot or previous deployment.
-  --tray            Show the DankOS Updater tray item.
-  --reboot          Reboot after a staged update or rollback.
+  --migrate         Move a 29.1 install onto the updater and rollback layout.
+  --rollback-migration
+                    Restore the pre-migration snapshot and boot layout.
+  --boot-guard      Count a pending boot and fall back after a failed boot.
+  --boot-complete   Mark the current boot healthy.
+  --privileged      Run the already-authorized root helper.
   --edition NAME    Force regular or immutable behavior.
   --dry-run         Print planned actions without modifying the system.
   -h, --help        Show this help message and exit."
@@ -120,7 +151,14 @@ Options:
 fn run(edition: Edition, cli: Cli) -> i32 {
     let cfg = UpdateConfig::load();
     match cli.mode {
-        Mode::Check => cmd_check(edition, &cfg),
+        Mode::Gui => run_gui(edition == Edition::Immutable, cli.screen),
+        Mode::Check => {
+            println!(
+                "{}",
+                format_check_line(edition, &current_outcome(edition, &cfg))
+            );
+            0
+        }
         Mode::Notify => cmd_notify(edition, &cfg),
         Mode::Status => {
             match edition {
@@ -129,20 +167,49 @@ fn run(edition: Edition, cli: Cli) -> i32 {
             }
             0
         }
-        Mode::Rollback => cmd_rollback(edition, &cfg, cli.rollback_target.as_deref(), cli.dry_run),
-        Mode::Tray => run_tray(edition == Edition::Immutable),
-        Mode::Reboot => {
-            request_reboot();
+        Mode::BootGuard => cmd_boot_guard(edition, &cfg),
+        Mode::BootComplete => {
+            let _ = mark_complete();
             0
         }
-        Mode::Update | Mode::Apply => cmd_apply(edition, &cfg, cli.dry_run),
+        Mode::Rollback => cmd_privileged(edition, &cli, || match edition {
+            Edition::Regular => rollback_regular(cli.dry_run),
+            Edition::Immutable => {
+                rollback_immutable(&cfg, cli.rollback_target.as_deref(), cli.dry_run)
+            }
+        }),
+        Mode::Apply => cmd_privileged(edition, &cli, || cmd_apply(edition, &cfg, cli.dry_run)),
+        Mode::Migrate => cmd_privileged(edition, &cli, || migrate(edition, cli.dry_run)),
+        Mode::RollbackMigration => {
+            cmd_privileged(edition, &cli, || rollback_migration(edition, cli.dry_run))
+        }
     }
 }
 
-fn cmd_check(edition: Edition, cfg: &UpdateConfig) -> i32 {
-    let outcome = current_outcome(edition, cfg);
-    println!("{}", format_check_line(edition, &outcome));
-    0
+fn cmd_privileged(edition: Edition, cli: &Cli, work: impl FnOnce() -> i32) -> i32 {
+    if cli.dry_run || is_root() || prefix().is_some() || cli.privileged {
+        return work();
+    }
+    let mut args = vec![
+        "--edition".to_string(),
+        match edition {
+            Edition::Regular => "regular".to_string(),
+            Edition::Immutable => "immutable".to_string(),
+        },
+    ];
+    match cli.mode {
+        Mode::Apply => args.push("--apply".into()),
+        Mode::Migrate => args.push("--migrate".into()),
+        Mode::RollbackMigration => args.push("--rollback-migration".into()),
+        Mode::Rollback => {
+            args.push("--rollback".into());
+            if let Some(target) = &cli.rollback_target {
+                args.push(target.clone());
+            }
+        }
+        _ => {}
+    }
+    elevate(&args)
 }
 
 fn cmd_notify(edition: Edition, cfg: &UpdateConfig) -> i32 {
@@ -155,9 +222,7 @@ fn cmd_notify(edition: Edition, cfg: &UpdateConfig) -> i32 {
     };
     let body = format_notify_body(edition, &pending);
     if notify_update_action(&body) {
-        launch_update_terminal(edition == Edition::Immutable);
-    } else if std::env::var_os("DANKOS_UPDATE_NOTIFY_LOG").is_some() {
-        notify_plain("DankOS Updater", &body);
+        launch_update_window(edition == Edition::Immutable);
     }
     0
 }
@@ -170,80 +235,43 @@ fn cmd_apply(edition: Edition, cfg: &UpdateConfig, dry_run: bool) -> i32 {
         };
     }
     if !is_online() {
+        dankos_update::progress::fail("DANKOS-UPD-OFFLINE", "No network connection");
         eprintln!("No network; skipped update.");
         notify_plain("DankOS Updater", "No network; skipped update.");
         return 1;
     }
     let pending = collect_pending(edition, cfg);
-    let code = match edition {
+    match edition {
         Edition::Regular => apply_regular(cfg, &pending, false),
         Edition::Immutable => apply_immutable(cfg, &pending, false),
-    };
-    finish_with_feedback(edition, code, true);
-    code
+    }
 }
 
-fn cmd_rollback(edition: Edition, cfg: &UpdateConfig, target: Option<&str>, dry_run: bool) -> i32 {
-    let code = match edition {
-        Edition::Regular => rollback_regular(dry_run),
-        Edition::Immutable => rollback_immutable(cfg, target, dry_run),
-    };
-    if !dry_run {
-        finish_with_feedback(edition, code, false);
-    }
-    code
-}
-
-fn finish_with_feedback(edition: Edition, code: i32, after_update: bool) {
-    if env::var_os("DANKOS_UPDATE_PREFIX").is_some() {
-        return;
-    }
-    let state = UpdateState::load();
-    let success = code == 0;
-    let body = if success {
-        if state.reboot_required {
-            if after_update {
-                "The full system update finished. Reboot to complete it.".to_string()
-            } else {
-                "Rollback is staged. Reboot to finish.".to_string()
+fn cmd_boot_guard(edition: Edition, cfg: &UpdateConfig) -> i32 {
+    match check_and_fallback() {
+        Ok(Some(previous)) => {
+            eprintln!("Boot failed; falling back to {previous}");
+            match edition {
+                Edition::Regular => {
+                    let _ = pin_root_subvol(&previous);
+                }
+                Edition::Immutable => {
+                    let _ = write_active_and_sync(cfg, &previous);
+                }
             }
-        } else if after_update {
-            "The full system update finished.".to_string()
-        } else {
-            "Rollback finished.".to_string()
+            0
         }
-    } else if after_update {
-        "The update did not finish. You can roll back the last snapshot.".to_string()
-    } else {
-        "Rollback failed.".to_string()
-    };
-    let action = notify_result(
-        success,
-        &body,
-        success && state.reboot_required,
-        after_update && (!success || state.reboot_required),
-    );
-    match action.as_deref() {
-        Some("reboot") => request_reboot(),
-        Some("rollback") => launch_rollback_terminal(edition == Edition::Immutable),
-        _ => {}
+        Ok(None) => 0,
+        Err(err) => {
+            eprintln!("error: {err}");
+            1
+        }
     }
 }
 
 fn current_outcome(edition: Edition, cfg: &UpdateConfig) -> CheckOutcome {
-    let online = is_online();
-    if !online {
+    if !is_online() {
         return CheckOutcome::Offline;
     }
     evaluate_check(true, collect_pending(edition, cfg))
-}
-
-fn pause_if_requested() {
-    if env::var("DANKOS_UPDATE_PAUSE").ok().as_deref() == Some("1") {
-        println!();
-        print!("Press Enter to close...");
-        let _ = io::stdout().flush();
-        let mut buf = String::new();
-        let _ = io::stdin().read_line(&mut buf);
-    }
 }

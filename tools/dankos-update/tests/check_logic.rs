@@ -33,6 +33,6 @@ fn check_logic_handles_offline_and_optional_sources() {
     };
     assert_eq!(evaluate_check(false, pending), CheckOutcome::Offline);
     let cfg = UpdateConfig::default();
-    assert!(!cfg.dankos_repo_ready());
-    assert!(!cfg.image_stream_ready());
+    assert!(cfg.dankos_repo_ready());
+    assert!(cfg.image_stream_ready());
 }

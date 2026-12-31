@@ -28,15 +28,18 @@ pub fn apply_immutable(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bo
         return 0;
     }
 
+    crate::progress::step("snapshot", "Saving a restore point");
     let mut progress = notify_progress(None, "Preparing Immutable deployment…");
 
     if pending.has_os_updates() {
-        let result = if cfg.image_stream_ready() && command_exists("arkdep") {
+        let result = if cfg.image_stream_ready() {
             deploy_image_stream(cfg)
         } else {
             deploy_repo_update(cfg)
         };
+        crate::progress::step("packages", "Updating system packages");
         if let Err(err) = result {
+            crate::progress::fail("DANKOS-UPD-DEPLOY", "Could not stage the new system");
             eprintln!("error: {err}");
             let _ = UpdateState {
                 pre_snapshot: String::new(),
@@ -50,20 +53,37 @@ pub fn apply_immutable(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bo
     }
 
     if command_exists("flatpak") && pending.flatpak_count() > 0 {
+        crate::progress::step("apps", "Updating apps");
         progress = notify_progress(progress.as_deref(), "Updating Flatpak applications…");
         let code = run_inherit("flatpak", &["update", "-y"]).unwrap_or(1);
         if code != 0 {
-            eprintln!("warning: Flatpak update exited with status {code}");
+            crate::progress::fail("DANKOS-UPD-FLATPAK", "App update failed");
+            eprintln!("error: Flatpak update failed with status {code}");
+            let _ = UpdateState {
+                pre_snapshot: String::new(),
+                reboot_required: false,
+                last_result: "failed".into(),
+            }
+            .save();
+            notify_progress(progress.as_deref(), "Update failed during Flatpak");
+            return 1;
         }
     }
 
+    crate::progress::step("boot", "Preparing the next boot");
     progress = notify_progress(progress.as_deref(), "Syncing Limine boot entries…");
     if let Err(err) = sync_limine() {
+        crate::progress::fail("DANKOS-UPD-LIMINE", "Could not prepare the next boot");
         eprintln!("error: {err}");
         notify_progress(progress.as_deref(), "Limine sync failed");
         return 1;
     }
 
+    if let Some(active) = list_deployments(cfg).first() {
+        let _ = write_active_deployment(active);
+        let previous = read_active_deployment().unwrap_or_else(|| "dankos-initial".into());
+        let _ = crate::boot::arm(active, &previous);
+    }
     prune_deployments(cfg);
     let reboot_required = os_update_needs_reboot(pending, true);
     let _ = UpdateState {
@@ -85,12 +105,23 @@ pub fn apply_immutable(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bo
 }
 
 fn deploy_image_stream(cfg: &UpdateConfig) -> Result<(), String> {
-    println!("Staging image stream from {}", cfg.image_stream_url);
-    let code = run_priv("arkdep", &["deploy"]).unwrap_or(1);
-    if code == 0 {
-        Ok(())
-    } else {
-        Err("arkdep deploy failed".into())
+    println!("Staging signed image stream from {}", cfg.image_stream_url);
+    match crate::stream::fetch_signed_manifest(cfg) {
+        Ok(manifest) => {
+            println!("Verified image stream manifest ({} bytes)", manifest.len());
+            if command_exists("arkdep") {
+                let code = run_priv("arkdep", &["deploy"]).unwrap_or(1);
+                if code == 0 {
+                    return Ok(());
+                }
+                return Err("arkdep deploy failed".into());
+            }
+            deploy_repo_update(cfg)
+        }
+        Err(err) => {
+            println!("Signed image stream unavailable ({err}); using signed package deployment");
+            deploy_repo_update(cfg)
+        }
     }
 }
 
@@ -365,6 +396,13 @@ fn copy_dir(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub fn write_active_and_sync(cfg: &UpdateConfig, id: &str) -> Result<(), String> {
+    write_active_deployment(id)?;
+    sync_limine()?;
+    let _ = cfg;
+    Ok(())
+}
+
 pub fn rollback_immutable(cfg: &UpdateConfig, target: Option<&str>, dry_run: bool) -> i32 {
     let deps = list_deployments(cfg);
     if dry_run {
@@ -372,9 +410,11 @@ pub fn rollback_immutable(cfg: &UpdateConfig, target: Option<&str>, dry_run: boo
         return 0;
     }
     if deps.len() < 2 && target.is_none() {
+        crate::progress::fail("DANKOS-UPD-ROLLBACK", "No previous system is available");
         eprintln!("error: fewer than 2 deployments found; nothing to roll back to.");
         return 1;
     }
+    crate::progress::step("restore", "Finding the last restore point");
     let chosen = if let Some(id) = target {
         id.to_string()
     } else {
@@ -385,12 +425,19 @@ pub fn rollback_immutable(cfg: &UpdateConfig, target: Option<&str>, dry_run: boo
         eprintln!("error: deployment '{chosen}' not found");
         return 1;
     }
+    crate::progress::step("restore", "Restoring the previous system");
     if let Err(err) = restore_pacman_db(&dep_dir) {
+        crate::progress::fail(
+            "DANKOS-UPD-ROLLBACK",
+            "Could not restore the previous system",
+        );
         eprintln!("error: {err}");
         return 1;
     }
-    let stamp = dep_dir.to_string_lossy().into_owned();
-    let _ = run_priv("touch", &[&stamp]);
+    if let Err(err) = write_active_deployment(&chosen) {
+        eprintln!("error: {err}");
+        return 1;
+    }
     if let Err(err) = sync_limine() {
         eprintln!("error: {err}");
         return 1;
@@ -401,6 +448,7 @@ pub fn rollback_immutable(cfg: &UpdateConfig, target: Option<&str>, dry_run: boo
         last_result: "rolled-back".into(),
     }
     .save();
+    crate::progress::step("boot", "Preparing the next boot");
     println!("Rollback staged for '{chosen}'. Reboot to boot into it.");
     0
 }
@@ -507,6 +555,18 @@ fn prune_deployments(cfg: &UpdateConfig) {
     }
 }
 
+fn active_pointer_path() -> PathBuf {
+    rooted("/arkdep/active")
+}
+
+fn read_active_deployment() -> Option<String> {
+    crate::sys::read_to_string(&active_pointer_path()).map(|s| s.trim().to_string())
+}
+
+fn write_active_deployment(id: &str) -> Result<(), String> {
+    write_string(&active_pointer_path(), &format!("{id}\n")).map_err(|e| e.to_string())
+}
+
 fn list_deployments(cfg: &UpdateConfig) -> Vec<String> {
     let dir = rooted_deployments(cfg);
     let mut entries: Vec<(u64, String)> = Vec::new();
@@ -528,7 +588,14 @@ fn list_deployments(cfg: &UpdateConfig) -> Vec<String> {
         entries.push((mtime, name));
     }
     entries.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    entries.into_iter().map(|(_, name)| name).collect()
+    let mut names: Vec<String> = entries.into_iter().map(|(_, name)| name).collect();
+    if let Some(active) = read_active_deployment() {
+        if let Some(idx) = names.iter().position(|name| name == &active) {
+            let chosen = names.remove(idx);
+            names.insert(0, chosen);
+        }
+    }
+    names
 }
 
 fn rooted_deployments(cfg: &UpdateConfig) -> PathBuf {

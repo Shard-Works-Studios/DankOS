@@ -14,10 +14,12 @@ pub struct UpdateConfig {
 impl Default for UpdateConfig {
     fn default() -> Self {
         Self {
-            dankos_repo_enabled: false,
-            dankos_repo_url: String::new(),
-            image_stream_enabled: false,
-            image_stream_url: String::new(),
+            dankos_repo_enabled: true,
+            dankos_repo_url:
+                "https://github.com/Shard-Works-Studios/DankOS/releases/latest/download".to_string(),
+            image_stream_enabled: true,
+            image_stream_url:
+                "https://github.com/Shard-Works-Studios/DankOS/releases/latest/download".to_string(),
             keep_deployments: 3,
             deployments_dir: PathBuf::from("/arkdep/deployments"),
         }
@@ -135,19 +137,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_keep_optional_sources_off() {
+    fn defaults_enable_signed_sources() {
         let cfg = UpdateConfig::default();
-        assert!(!cfg.dankos_repo_enabled);
-        assert!(!cfg.image_stream_enabled);
-        assert!(!cfg.dankos_repo_ready());
-        assert!(!cfg.image_stream_ready());
+        assert!(cfg.dankos_repo_enabled);
+        assert!(cfg.image_stream_enabled);
+        assert!(cfg.dankos_repo_ready());
+        assert!(cfg.image_stream_ready());
         assert_eq!(cfg.keep_deployments, 3);
     }
 
     #[test]
     fn enabling_repo_requires_url() {
         let mut cfg = UpdateConfig::default();
-        cfg.apply_text("dankos_repo_enabled=true\n");
+        cfg.apply_text("dankos_repo_enabled=true\ndankos_repo_url=\n");
         assert!(cfg.dankos_repo_enabled);
         assert!(!cfg.dankos_repo_ready());
         cfg.apply_text(
@@ -162,8 +164,8 @@ mod tests {
         cfg.apply_text(
             "DANKOS_IMMUTABLE_REPO_URL=\"https://github.com/Shard-Works-Studios/DankOS/releases/latest/download\"\n",
         );
-        assert!(!cfg.image_stream_enabled);
-        assert!(!cfg.image_stream_ready());
+        assert!(cfg.image_stream_enabled);
+        assert!(cfg.image_stream_ready());
         assert!(!cfg.image_stream_url.is_empty());
     }
 
