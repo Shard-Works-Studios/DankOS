@@ -31,7 +31,7 @@ impl CategoryFilter {
             Self::Category(ToolCategory::GamingLaunchers) => "Gaming Launchers",
             Self::Category(ToolCategory::LocalAi) => "Local AI",
             Self::Category(ToolCategory::Platforms) => "Platforms",
-            Self::Category(ToolCategory::DesktopSessions) => "Desktop Sessions",
+            Self::Category(ToolCategory::DesktopSessions) => "Sessions",
         }
     }
 

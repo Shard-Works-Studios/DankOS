@@ -11,6 +11,7 @@ keep_deployments = 3
 base = "../../packages/base.txt"
 desktop = "../../packages/desktop-kde-omarchy.txt"
 gaming = "../../packages/gaming-mode.txt"
+performance = "../../packages/performance.txt"
 
 [targets.nvidia]
 env_file = "targets/nvidia.env"

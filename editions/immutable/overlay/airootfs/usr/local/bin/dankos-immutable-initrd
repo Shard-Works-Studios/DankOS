@@ -53,3 +53,10 @@ fi
 if mkdir -p "${etc_upper}" "${etc_work}" 2>/dev/null; then
     mount -t overlay overlay         -o "lowerdir=${root_mnt}/etc,upperdir=${etc_upper},workdir=${etc_work}"         "${root_mnt}/etc" 2>/dev/null || true
 fi
+
+usr_local_upper="${root_mnt}/var/lib/dankos/usr-local-overlay/usr/local"
+usr_local_work="${root_mnt}/var/lib/dankos/usr-local-overlay/work"
+if [ "${var_mounted}" -eq 1 ] && mkdir -p "${usr_local_upper}" "${usr_local_work}" 2>/dev/null; then
+    mkdir -p "${root_mnt}/usr/local"
+    mount -t overlay overlay         -o "lowerdir=${root_mnt}/usr/local,upperdir=${usr_local_upper},workdir=${usr_local_work}"         "${root_mnt}/usr/local" 2>/dev/null || true
+fi

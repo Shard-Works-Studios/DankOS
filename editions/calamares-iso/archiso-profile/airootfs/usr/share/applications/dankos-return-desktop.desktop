@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Return to Desktop
+Comment=Leave DankOS Game Mode and return to the Wayland desktop
+Exec=/usr/local/bin/dankos-return-to-desktop
+Icon=dankos-logo
+Terminal=false
+Categories=Game;
+StartupNotify=false

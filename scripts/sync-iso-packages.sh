@@ -9,6 +9,7 @@ SOURCES=(
   "${REPO_ROOT}/packages/desktop-kde-omarchy.txt"
   "${REPO_ROOT}/packages/gaming-mode.txt"
   "${REPO_ROOT}/packages/gaming-next.txt"
+  "${REPO_ROOT}/packages/performance.txt"
   "${REPO_ROOT}/packages/vm-overlay.txt"
   "${REPO_ROOT}/packages/dankbot.txt"
   "${REPO_ROOT}/editions/calamares-iso/packages-live.txt"
