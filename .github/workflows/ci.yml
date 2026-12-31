@@ -30,8 +30,9 @@ jobs:
             ~/.cargo/git
             tools/welcome-picker/target
             tools/dankos-copilotd/target
+            tools/dankos-voice/target
             tools/package-installer/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -52,6 +53,24 @@ jobs:
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
           cargo test
+
+      - name: Run dankos-voice format, lint & tests
+        working-directory: tools/dankos-voice
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ clang libclang-dev
+          export CC=gcc CXX=g++
+          export GGML_NATIVE=OFF
+          export GGML_AVX512=OFF
+          export GGML_AVX512_VBMI=OFF
+          export GGML_AVX512_VNNI=OFF
+          export GGML_AVX512_BF16=OFF
+          export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-C target-cpu=x86-64-v2"
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --locked
+          ../../scripts/build-dankos-voice.sh release
+          ../../scripts/check-voice-no-avx512.sh target/release/dankos-voice
 
       - name: Run package-installer tests
         working-directory: tools/package-installer
@@ -92,6 +111,8 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pacman-keyring
+            editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-autostart
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-invite
@@ -111,6 +132,10 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-grok-bot
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-grokbot-enable
+            scripts/test-grokbot-service.sh
+            scripts/build-dankos-voice.sh
+            scripts/check-voice-no-avx512.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-off-brand-studio
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/off-brand-studio
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-cursor
@@ -153,6 +178,20 @@ jobs:
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-invite --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-route --help >/dev/null
           grep -qx ollama packages/dankbot.txt
+          grep -qx kwallet-pam packages/desktop-kde-omarchy.txt
+          grep -qx archlinux-keyring packages/base.txt
+          grep -q 'dankos-pacman-keyring' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+          grep -q 'ID_INPUT_KEYBOARD' editions/calamares-iso/archiso-profile/airootfs/etc/udev/rules.d/70-dankos-copilot.rules
+          grep -qx 'backend = "local"' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/copilot.toml
+          grep -qx 'hold_ms = 400' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/copilot.toml
+          test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-copilotd.service
+          test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.socket
+          test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service
+          grep -qx 'ListenStream=127.0.0.1:8765' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-voice.socket
+          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=0' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
+          grep -q 'whisper_vocabulary' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/voice.toml
+          ./scripts/test-grokbot-service.sh
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run --mode local | grep -q 'backend = "local"'
           grep -qx ollama-vulkan packages/dankbot.txt
           grep -qx python packages/dankbot.txt
           grep -qx wl-clipboard packages/dankbot.txt

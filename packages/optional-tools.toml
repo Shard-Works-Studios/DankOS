@@ -3,6 +3,16 @@
 # Nothing here except default_selected = true (Steam) is installed unless the user checks it.
 
 [[tools]]
+id = "dankbot"
+name = "DankBot"
+category = "local_ai"
+method = "planned"
+package = "dankos-copilotd"
+default_selected = false
+status = "available"
+description = "Built into both DankOS ISO editions. Hold Super for about 400 ms to talk. Tap Super opens the launcher."
+
+[[tools]]
 id = "godot"
 name = "Godot Engine"
 category = "game_dev"

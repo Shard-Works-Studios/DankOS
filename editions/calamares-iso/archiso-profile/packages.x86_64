@@ -2,6 +2,7 @@ alsa-plugins
 amd-ucode
 arch-install-scripts
 archlinux-appstream-data
+archlinux-keyring
 base
 base-devel
 bluedevil
@@ -22,6 +23,7 @@ gamescope
 giflib
 git
 glfw
+gnupg
 gnutls
 goverlay
 gptfdisk
@@ -32,6 +34,8 @@ intel-ucode
 iwd
 kate
 konsole
+kwallet
+kwallet-pam
 kwin
 lact
 lib32-alsa-plugins

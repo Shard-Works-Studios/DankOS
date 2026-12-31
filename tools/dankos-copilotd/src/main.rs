@@ -1,7 +1,3 @@
-//! dankos-copilotd: tap Super = KDE menu (untouched), hold Super = push-to-talk to your bot.
-//!
-//! Idle cost: the process sleeps in poll() until a key event arrives. No timers, no mic, no GPU.
-
 mod actions;
 mod audio;
 mod backend;
@@ -13,6 +9,7 @@ use actions::Decision;
 use audio::Recorder;
 use config::{Backend, Config};
 use input::{Listener, MenuCancel};
+use std::process::{Command, Stdio};
 use std::time::Instant;
 use tap_hold::{Input, Output, TapHold};
 
@@ -29,9 +26,19 @@ fn running_apps() -> Vec<String> {
     names
 }
 
+fn notify(summary: &str, body: &str) {
+    let _ = Command::new("notify-send")
+        .args(["-a", "DankBot", "-i", "dankos-logo", summary, body])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
 fn main() {
     if let Err(e) = run() {
         eprintln!("dankos-copilotd: {e}");
+        notify("DankBot", &e);
         std::process::exit(1);
     }
 }
@@ -81,20 +88,32 @@ fn run() -> Result<(), String> {
                     let _ = cancel.tap();
                     if paused_for_gaming(&cfg) {
                         eprintln!("dankos-copilotd: local AI paused while gaming/production app is active");
+                        notify(
+                            "DankBot",
+                            "Paused while a game or production app is running.",
+                        );
                         continue;
                     }
                     match Recorder::start() {
                         Ok(r) => {
                             recorder = Some(r);
                             talk_started = now();
+                            notify("DankBot – Listening…", "Release Super to send.");
                         }
-                        Err(e) => eprintln!("dankos-copilotd: cannot start pw-record: {e}"),
+                        Err(e) => {
+                            eprintln!("dankos-copilotd: cannot start pw-record: {e}");
+                            notify("DankBot", &format!("Cannot start the microphone: {e}"));
+                        }
                     }
                 }
                 Some(Output::StopTalk) => {
                     if let Some(r) = recorder.take() {
-                        if let Ok(wav) = r.stop() {
-                            handle_clip(&cfg, wav);
+                        match r.stop() {
+                            Ok(wav) => handle_clip(&cfg, wav),
+                            Err(e) => {
+                                eprintln!("dankos-copilotd: recording failed: {e}");
+                                notify("DankBot", &format!("Recording failed: {e}"));
+                            }
                         }
                     }
                 }
@@ -107,7 +126,6 @@ fn run() -> Result<(), String> {
             }
         }
 
-        // Safety cap: stop very long recordings.
         if recorder.is_some() && now() - talk_started > cfg.max_record_secs * 1000 {
             if let Some(r) = recorder.take() {
                 if let Ok(wav) = r.stop() {
@@ -151,25 +169,40 @@ fn handle_clip(cfg: &Config, wav: Vec<u8>) {
                 "dankos-copilotd: heard {:?}, reply {:?}",
                 resp.transcript, resp.reply
             );
+            let body = if resp.transcript.trim().is_empty() {
+                resp.reply.clone()
+            } else {
+                format!("{}\n{}", resp.transcript, resp.reply)
+            };
+            notify("DankBot", &body);
             for action in &resp.actions {
                 match actions::decide(action) {
                     Decision::Run => {
                         if let Err(e) = actions::run_safe(action) {
                             eprintln!("dankos-copilotd: {}: {e}", action.kind);
+                            notify("DankBot", &format!("{}: {e}", action.kind));
                         }
                     }
                     Decision::NeedsConfirmation => {
                         eprintln!(
                             "dankos-copilotd: {:?} {:?} needs your yes first (not run)",
                             action.kind, action.target
-                        )
+                        );
+                        notify(
+                            "DankBot",
+                            &format!("{} {} needs your yes first.", action.kind, action.target),
+                        );
                     }
                     Decision::Refuse => {
-                        eprintln!("dankos-copilotd: refused action {:?}", action.kind)
+                        eprintln!("dankos-copilotd: refused action {:?}", action.kind);
+                        notify("DankBot", &format!("Refused action {}", action.kind));
                     }
                 }
             }
         }
-        Err(e) => eprintln!("dankos-copilotd: bot request failed: {e}"),
+        Err(e) => {
+            eprintln!("dankos-copilotd: bot request failed: {e}");
+            notify("DankBot", &format!("Could not reach DankBot: {e}"));
+        }
     }
 }

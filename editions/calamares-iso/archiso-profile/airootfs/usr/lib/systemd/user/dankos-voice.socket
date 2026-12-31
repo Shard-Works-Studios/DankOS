@@ -1,0 +1,10 @@
+[Unit]
+Description=DankOS DankBot voice socket
+PartOf=graphical-session.target
+
+[Socket]
+ListenStream=127.0.0.1:8765
+Accept=no
+
+[Install]
+WantedBy=graphical-session.target

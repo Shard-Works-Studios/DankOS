@@ -37,11 +37,11 @@ impl CategoryFilter {
 
     const ALL_TABS: [Self; 8] = [
         Self::All,
+        Self::Category(ToolCategory::LocalAi),
         Self::Category(ToolCategory::GameDev),
         Self::Category(ToolCategory::Art3d2d),
         Self::Category(ToolCategory::AudioVideoStreaming),
         Self::Category(ToolCategory::GamingLaunchers),
-        Self::Category(ToolCategory::LocalAi),
         Self::Category(ToolCategory::Platforms),
         Self::Category(ToolCategory::DesktopSessions),
     ];
@@ -265,6 +265,9 @@ impl WelcomeApp {
                     ))
                     .size(14)
                     .color(SPAWN_TEXT_MUTED),
+                    text("DankBot is built in. Hold Super for about 400 ms to talk. Tap Super opens the launcher.")
+                        .size(14)
+                        .color(SPAWN_CYAN),
                 ]
                 .spacing(4),
                 Space::with_width(Length::Fill),

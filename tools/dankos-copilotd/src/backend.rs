@@ -1,6 +1,3 @@
-//! DankBot protocol client (see protocol.md).
-//! http:// goes straight over TCP; https:// is handed to the system `curl`.
-
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -24,7 +21,6 @@ pub struct AudioInput {
 
 #[derive(Serialize, Default)]
 pub struct Context {
-    /// Names of running apps (from /proc), so the bot knows what is open.
     pub running_apps: Vec<String>,
 }
 
@@ -44,7 +40,6 @@ pub struct Action {
     pub kind: String,
     #[serde(default)]
     pub target: String,
-    /// "safe" (run it), "confirm" (ask Matt first), anything else is refused.
     #[serde(default)]
     pub tier: String,
 }
@@ -142,7 +137,6 @@ fn run_with_stdin(mut cmd: std::process::Command, input: &[u8]) -> std::io::Resu
     Ok(out.stdout)
 }
 
-/// Minimal standard base64 encoder (avoids an extra dependency).
 pub fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
@@ -189,7 +183,6 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
             let (mut s, _) = listener.accept().unwrap();
-            // Read headers, then the full body (closing early would reset the client).
             let mut data = Vec::new();
             let mut buf = [0u8; 4096];
             let split = loop {
