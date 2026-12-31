@@ -31,7 +31,8 @@ jobs:
             tools/welcome-picker/target
             tools/dankos-copilotd/target
             tools/package-installer/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
+            tools/dankos-gamemode/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-gamemode/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -56,6 +57,13 @@ jobs:
       - name: Run package-installer tests
         working-directory: tools/package-installer
         run: |
+          cargo test --locked
+
+      - name: Run dankos-gamemode format, lint & tests
+        working-directory: tools/dankos-gamemode
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
           cargo test --locked
 
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
@@ -100,6 +108,8 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-eac-check
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode-session
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-performance
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-features
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
@@ -138,6 +148,9 @@ jobs:
           fi
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-performance --help >/dev/null
+          cargo run --locked --manifest-path tools/dankos-gamemode/Cargo.toml -- --help >/dev/null
+          ./scripts/check-wayland-vulkan.sh
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --help >/dev/null

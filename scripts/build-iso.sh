@@ -47,6 +47,11 @@ fi
 echo "Building dankos-gpu-detect (release)..."
 cargo build --release --locked --manifest-path "${GPU_DETECT_DIR}/Cargo.toml"
 install -Dm755 "${GPU_DETECT_DIR}/target/release/dankos-gpu-detect" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-gpu-detect"
+
+GAMEMODE_DIR="${REPO_ROOT}/tools/dankos-gamemode"
+echo "Building dankos-gamemode (release)..."
+cargo build --release --manifest-path "${GAMEMODE_DIR}/Cargo.toml"
+install -Dm755 "${GAMEMODE_DIR}/target/release/dankos-gamemode" "${BUILD_PROFILE}/airootfs/usr/lib/dankos/dankos-gamemode"
 if [[ "$(readlink "${BUILD_PROFILE}/airootfs/usr/lib/systemd/user-environment-generators/30-dankos-kwin-drm")" != "../../../local/bin/dankos-gpu-detect" ]]; then
   echo "error: 30-dankos-kwin-drm generator symlink is missing from the staged profile." >&2
   exit 1
