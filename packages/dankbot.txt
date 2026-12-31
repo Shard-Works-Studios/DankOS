@@ -2,3 +2,11 @@ ollama
 ollama-vulkan
 python
 wl-clipboard
+qtermwidget
+qt6-base
+qt6-svg
+spectacle
+xdg-desktop-portal-kde
+pipewire
+libnotify
+tailscale

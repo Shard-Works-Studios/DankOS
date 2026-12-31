@@ -91,7 +91,10 @@ power-profiles-daemon
 protontricks
 python
 qemu-desktop
+qt6-base
+qt6-svg
 qt6-wayland
+qtermwidget
 rsync
 scx-scheds
 sddm
@@ -105,6 +108,7 @@ steam
 steam-devices
 sudo
 syslinux
+tailscale
 ttf-jetbrains-mono-nerd
 ttf-liberation
 umu-launcher

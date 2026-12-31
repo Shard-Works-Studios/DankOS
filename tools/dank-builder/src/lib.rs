@@ -1,0 +1,25 @@
+pub mod actions;
+pub mod bot_connect;
+pub mod compact;
+pub mod coords;
+pub mod errors;
+pub mod freefall;
+pub mod funnel;
+pub mod hardware;
+pub mod hermes;
+pub mod mcp;
+pub mod migrate;
+pub mod notify;
+pub mod ollama;
+pub mod paths;
+pub mod remote;
+pub mod safety;
+pub mod speech;
+pub mod tokens;
+pub mod vocab;
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const FREEFALL_PORT: u16 = 8775;
+pub const VOICE_PORT: u16 = 8765;
+pub const MCP_PORT: u16 = 8780;
+pub const HOLD_MS: u64 = 400;

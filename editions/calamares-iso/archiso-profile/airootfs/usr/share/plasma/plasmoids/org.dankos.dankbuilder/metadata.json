@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "org.dankos.dankbuilder",
+        "Name": "Dank Builder",
+        "Description": "Open Dank Builder",
+        "Icon": "dank-builder",
+        "Category": "Utilities",
+        "License": "MIT"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

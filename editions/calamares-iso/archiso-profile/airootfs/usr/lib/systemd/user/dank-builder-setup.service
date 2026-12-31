@@ -1,0 +1,7 @@
+[Unit]
+Description=Dank Builder first-login setup and migration
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/dank-builder --migrate

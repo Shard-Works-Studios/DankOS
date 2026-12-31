@@ -33,6 +33,8 @@ All OS identity, ISO label, studio branding, and edition defaults live in `distr
 - `tools/welcome-picker/` — Optional tool catalog CLI used by the installer.
 - `tools/package-installer/` — DankOS Package Installer.
 - `tools/dankos-update/` — Rust system updater with one-click full-system updates and one-command rollback (`docs/updater.md`).
+- `tools/dank-builder/` — Dank Builder, the standalone Hermes + Freefall + Ollama agent app.
+- `docs/dank-builder/credits.md` — Upstream credits for Dank Builder.
 - `.github/workflows/` — Automated CI validation (`ci.yml`) and manual ISO builder (`build-calamares-iso.yml`).
 
 ## Verify Locally

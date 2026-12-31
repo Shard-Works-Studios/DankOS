@@ -82,6 +82,19 @@ echo "Building dankos-update (release)..."
 RUSTFLAGS="-C target-cpu=x86-64-v2" cargo build --release --locked --manifest-path "${UPDATE_DIR}/Cargo.toml"
 install -Dm755 "${UPDATE_DIR}/target/release/dankos-update" "${BUILD_PROFILE}/airootfs/usr/lib/dankos/dankos-update"
 
+BUILDER_DIR="${REPO_ROOT}/tools/dank-builder"
+echo "Building Dank Builder (release)..."
+cargo build --release --locked --manifest-path "${BUILDER_DIR}/Cargo.toml"
+install -Dm755 "${BUILDER_DIR}/target/release/dank-builder" "${BUILD_PROFILE}/airootfs/usr/bin/dank-builder"
+install -Dm755 "${BUILDER_DIR}/target/release/dank-builder-mcp" "${BUILD_PROFILE}/airootfs/usr/bin/dank-builder-mcp"
+install -Dm755 "${BUILDER_DIR}/target/release/dank-builder-backend" "${BUILD_PROFILE}/airootfs/usr/bin/dank-builder-backend"
+if command -v cmake >/dev/null 2>&1; then
+  cmake -S "${BUILDER_DIR}/ui" -B "${BUILDER_DIR}/ui/build" -DCMAKE_BUILD_TYPE=Release
+  cmake --build "${BUILDER_DIR}/ui/build"
+  install -Dm755 "${BUILDER_DIR}/ui/build/dank-builder-ui" "${BUILD_PROFILE}/airootfs/usr/bin/dank-builder-ui"
+fi
+install -Dm755 "${REPO_ROOT}/integrations/dank-builder/hermes/dank-builder-hermes" "${BUILD_PROFILE}/airootfs/usr/bin/dank-builder-hermes"
+
 for required in \
   airootfs/usr/local/bin/dankos-copilotd \
   airootfs/usr/local/bin/dankos-voice \
@@ -135,6 +148,8 @@ arch=""
 source "${BUILD_PROFILE}/profiledef.sh"
 
 "${REPO_ROOT}/scripts/fetch-freefall.sh" "${BUILD_PROFILE}/airootfs"
+"${REPO_ROOT}/integrations/dank-builder/freefall/apply-port.sh" "${BUILD_PROFILE}/airootfs/opt/dankos/freefall"
+"${REPO_ROOT}/scripts/fetch-hermes.sh" "${BUILD_PROFILE}/airootfs/opt/dankos/hermes"
 
 freefall_exec_count=0
 while IFS= read -r -d '' bin; do

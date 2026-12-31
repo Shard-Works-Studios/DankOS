@@ -38,6 +38,9 @@ jobs:
             tools/dankos-welcome/target
             shared/design/target
           key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-update/Cargo.lock', 'tools/dankos-gamemode/Cargo.lock', 'tools/dankos-keybinds/Cargo.lock', 'tools/dankos-welcome/Cargo.lock', 'shared/design/Cargo.lock') }}
+
+            tools/dank-builder/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -127,6 +130,13 @@ jobs:
           grep -q 'Meta+Left' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
           ! grep -E '^[^#]*Meta
 
+      - name: Run Dank Builder format, lint & tests
+        working-directory: tools/dank-builder
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --locked
+
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
         run: |
           ./scripts/sync-iso-packages.sh --check
@@ -157,6 +167,9 @@ jobs:
             scripts/build-immutable-iso.sh
             scripts/build-update-bundle.sh
             scripts/fetch-freefall.sh
+            scripts/fetch-hermes.sh
+            integrations/dank-builder/freefall/apply-port.sh
+            integrations/dank-builder/hermes/dank-builder-hermes
             packaging/kernels/build-kernels.sh
             editions/calamares-iso/archiso-profile/profiledef.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
@@ -385,7 +398,7 @@ jobs:
             editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable
           )
           bash -n "${SCRIPTS[@]}"
-          bash -n packaging/dankos-welcome/PKGBUILD packaging/dankos-package-installer/PKGBUILD packaging/openbattlenet/PKGBUILD packaging/chwd/PKGBUILD
+          bash -n packaging/dankos-welcome/PKGBUILD packaging/dankos-package-installer/PKGBUILD packaging/dankos-dankbuilder/PKGBUILD packaging/openbattlenet/PKGBUILD packaging/chwd/PKGBUILD
           if command -v shellcheck >/dev/null 2>&1; then
             shellcheck "${SCRIPTS[@]}"
           fi
@@ -432,7 +445,11 @@ jobs:
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.socket
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service
           grep -qx 'ListenStream=127.0.0.1:8765' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-voice.socket
-          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=0' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
+          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=30s' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
+          grep -qx 'Name=Dank Builder' editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dank-builder.desktop
+          test ! -e editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dankos-dankbot.desktop
+          grep -q '8775' integrations/dank-builder/freefall/port-8775.patch
+          grep -q 'd8778557d325ba4ad5c7da02ec9717c7e7b72e66' scripts/fetch-hermes.sh
           grep -q 'whisper_vocabulary' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/voice.toml
           ./scripts/test-grokbot-service.sh
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run --mode local | grep -q 'backend = "local"'

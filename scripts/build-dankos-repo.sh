@@ -24,6 +24,7 @@ DEFAULT_PACKAGES=(
   dankos-design
   dankos-welcome
   dankos-package-installer
+  dankos-dankbuilder
   brave-bin
   limine-snapper-sync
   calamares
@@ -139,7 +140,7 @@ fi
 for pkg in "${TARGETS[@]}"; do
   echo "==> Building package: ${pkg}"
   case "${pkg}" in
-    dankos-design|dankos-welcome|dankos-package-installer)
+    dankos-design|dankos-welcome|dankos-package-installer|dankos-dankbuilder)
       build_local_repo_pkg "${pkg}"
       ;;
     chwd|openbattlenet)

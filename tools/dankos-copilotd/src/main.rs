@@ -28,7 +28,7 @@ fn running_apps() -> Vec<String> {
 
 fn notify(summary: &str, body: &str) {
     let _ = Command::new("notify-send")
-        .args(["-a", "DankBot", "-i", "dankos-logo", summary, body])
+        .args(["-a", "Dank Builder", "-i", "dank-builder", summary, body])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
