@@ -34,7 +34,8 @@ jobs:
             tools/package-installer/target
             tools/dankos-update/target
             tools/dankos-gamemode/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-update/Cargo.lock', 'tools/dankos-gamemode/Cargo.lock') }}
+            tools/dankos-keybinds/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-update/Cargo.lock', 'tools/dankos-gamemode/Cargo.lock', 'tools/dankos-keybinds/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -98,6 +99,22 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test --locked
 
+      - name: Run dankos-keybinds format, lint, tests, and shortcut emit check
+        working-directory: tools/dankos-keybinds
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --locked
+          cargo clippy --features gui --all-targets -- -D warnings
+          cargo test --features gui --locked
+          cargo build --locked
+          ./target/debug/dankos-keybinds emit | cmp - ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
+          cmp ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc ../../editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/kglobalshortcutsrc
+          grep -q 'krohnkiteEnabled=false' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kwinrc
+          grep -q 'Meta+K' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
+          grep -q 'Meta+Left' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
+          ! grep -E '^[^#]*Meta
+
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
         run: |
           ./scripts/sync-iso-packages.sh --check
@@ -149,6 +166,181 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-keybinds-sync
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pkg-helper
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-return-to-desktop
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-grok-bot
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-grokbot-enable
+            scripts/test-grokbot-service.sh
+            scripts/build-dankos-voice.sh
+            scripts/check-voice-no-avx512.sh
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-off-brand-studio
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/off-brand-studio
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-cursor
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/cursor
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-codex
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/codex
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/codex-desktop
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dank-printer
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-dank-printer
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/chatterbox
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-chatterbox
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/openreel-video
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-openreel-video
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-armor-tool
+            editions/cinnamon-iso/overlay/airootfs/usr/local/bin/dankos-cinnamon-live-defaults
+            editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync
+            editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update
+            editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable
+          )
+          bash -n "${SCRIPTS[@]}"
+          bash -n packaging/dankos-welcome/PKGBUILD packaging/dankos-package-installer/PKGBUILD packaging/openbattlenet/PKGBUILD packaging/chwd/PKGBUILD
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck "${SCRIPTS[@]}"
+          fi
+          cargo build --locked --manifest-path tools/dankos-update/Cargo.toml
+          export DANKOS_UPDATE_BIN="${GITHUB_WORKSPACE}/tools/dankos-update/target/debug/dankos-update"
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --rollback --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --migrate --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --rollback-migration --dry-run >/dev/null
+          test -f editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dankos-update-rollback.desktop
+          test ! -f editions/calamares-iso/archiso-profile/airootfs/etc/xdg/autostart/dankos-update-tray.desktop
+          test -f editions/calamares-iso/archiso-profile/airootfs/usr/share/polkit-1/actions/org.dankos.update.policy
+          grep -q 'AgenticLinux' docs/updater.md
+          grep -q 'AgentUX' docs/updater.md
+          grep -q 'Bazzite' docs/updater.md
+          grep -q 'Arkdep' docs/updater.md
+          grep -q 'SteamOS' docs/updater.md
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-performance --help >/dev/null
+          cargo run --locked --manifest-path tools/dankos-gamemode/Cargo.toml -- --help >/dev/null
+          ./scripts/check-wayland-vulkan.sh
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --detect >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --detect-gpu >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-invite --help >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-route --help >/dev/null
+          grep -qx ollama packages/dankbot.txt
+          grep -qx kwallet-pam packages/desktop-kde-omarchy.txt
+          grep -qx archlinux-keyring packages/base.txt
+          grep -q 'dankos-pacman-keyring' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+          grep -q 'ID_INPUT_KEYBOARD' editions/calamares-iso/archiso-profile/airootfs/etc/udev/rules.d/70-dankos-copilot.rules
+          grep -qx 'backend = "local"' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/copilot.toml
+          grep -qx 'hold_ms = 400' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/copilot.toml
+          test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-copilotd.service
+          test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.socket
+          test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service
+          grep -qx 'ListenStream=127.0.0.1:8765' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-voice.socket
+          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=0' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
+          grep -q 'whisper_vocabulary' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/voice.toml
+          ./scripts/test-grokbot-service.sh
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run --mode local | grep -q 'backend = "local"'
+          grep -qx ollama-vulkan packages/dankbot.txt
+          grep -qx python packages/dankbot.txt
+          grep -qx wl-clipboard packages/dankbot.txt
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --help >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --dry-run >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --status >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --rollback --dry-run >/dev/null
+          grep -q 'enable dankos-update-check.timer' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user-preset/90-dankos-update.preset
+          test "$(readlink editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer)" = "../dankos-update-check.timer"
+          grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
+          grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
+          grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          if grep -q TrustAll editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
+            echo "error: pacman.conf must not use TrustAll" >&2
+            exit 1
+          fi
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --help >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --dry-run >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable --help >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable --dry-run >/dev/null
+
+      - name: Verify policy compliance (no CachyOS repos, no Firefox)
+        run: |
+          if grep -iE 'cachyos' editions/calamares-iso/archiso-profile/pacman.conf | grep -vq '^#'; then
+            echo "error: CachyOS repo reference found in pacman.conf" >&2
+            exit 1
+          fi
+          if grep -qx 'firefox' editions/calamares-iso/archiso-profile/packages.x86_64; then
+            echo "error: firefox must not be included in packages.x86_64 (DankOS uses Brave)" >&2
+            exit 1
+          fi
+          if grep -qx 'firefox' packages/desktop-cinnamon.txt; then
+            echo "error: firefox must not be included in packages/desktop-cinnamon.txt (DankOS uses Brave)" >&2
+            exit 1
+          fi
+          echo "OK: Policy compliance checks passed."
+ ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
+
+      - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
+        run: |
+          ./scripts/sync-iso-packages.sh --check
+          ./scripts/build-cinnamon-profile.sh --check
+          ./scripts/build-immutable-profile.sh --check
+
+      - name: Verify Calamares branding assets exist
+        run: |
+          BRAND_DIR="editions/calamares-iso/archiso-profile/airootfs/etc/calamares/branding/dank-os"
+          for key in productLogo productIcon productWelcome; do
+            file=$(awk -v k="$key:" '$1 == k { gsub(/"/, "", $2); print $2 }' "$BRAND_DIR/branding.desc")
+            if [[ -z "$file" || ! -f "$BRAND_DIR/$file" ]]; then
+              echo "error: Calamares branding.desc $key ('$file') is missing in $BRAND_DIR" >&2
+              exit 1
+            fi
+          done
+          echo "OK: Calamares branding assets verified."
+
+      - name: Verify shell script syntax, PKGBUILD syntax & shellcheck
+        run: |
+          SCRIPTS=(
+            scripts/sync-iso-packages.sh
+            scripts/build-iso.sh
+            scripts/build-dankos-repo.sh
+            scripts/build-cinnamon-profile.sh
+            scripts/build-cinnamon-iso.sh
+            scripts/build-immutable-profile.sh
+            scripts/build-immutable-iso.sh
+            scripts/build-update-bundle.sh
+            scripts/fetch-freefall.sh
+            packaging/kernels/build-kernels.sh
+            editions/calamares-iso/archiso-profile/profiledef.sh
+            editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pacman-keyring
+            editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-autostart
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-invite
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-route
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-eac-check
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gamemode-session
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-performance
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-features
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-gaming-mode
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-keybinds-sync
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pkg-helper
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-return-to-desktop
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu

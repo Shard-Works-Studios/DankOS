@@ -5,6 +5,7 @@
 /tools/dankos-gpu-detect/target/
 /tools/dankos-update/target/
 /tools/dankos-gamemode/target/
+/tools/dankos-keybinds/target/
 editions/calamares-iso/archiso-profile/airootfs/opt/dankos/freefall/
 *.iso
 *.img

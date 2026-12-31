@@ -16,6 +16,7 @@ All OS identity, ISO label, studio branding, and edition defaults live in `distr
 - `distro.toml` — OS identity (`DankOS` / `dank-os`), ISO label (`DANKOS_01`), studio branding, and edition defaults.
 - `docs/architecture-spec.md` — Full engineering architecture spec.
 - `docs/wayland-gamemode-performance.md` — Wayland defaults, Game Mode, Vulkan, and performance credits.
+- `docs/keybinds.md` — Omarchy-style KWin keybinds, tiling toggle, and shortcut cheat sheet.
 - `packages/` — Shared declarative package manifests:
   - `base.txt` — Core standalone Arch Linux base
   - `desktop-kde-omarchy.txt` — Minimal KDE Plasma 6 Wayland + Brave + Omarchy-inspired tools

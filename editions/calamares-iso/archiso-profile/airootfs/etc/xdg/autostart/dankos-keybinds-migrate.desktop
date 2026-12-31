@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Keybind Migration
+Comment=Merge DankOS shortcut defaults into this user without overwriting custom binds
+Exec=/usr/local/bin/dankos-keybinds migrate
+Icon=dankos-logo
+Terminal=false
+NoDisplay=true
+X-KDE-autostart-after=panel
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;

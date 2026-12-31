@@ -56,6 +56,11 @@ GAMEMODE_DIR="${REPO_ROOT}/tools/dankos-gamemode"
 echo "Building dankos-gamemode (release)..."
 cargo build --release --manifest-path "${GAMEMODE_DIR}/Cargo.toml"
 install -Dm755 "${GAMEMODE_DIR}/target/release/dankos-gamemode" "${BUILD_PROFILE}/airootfs/usr/lib/dankos/dankos-gamemode"
+
+KEYBINDS_DIR="${REPO_ROOT}/tools/dankos-keybinds"
+echo "Building dankos-keybinds (release)..."
+cargo build --release --locked --features gui --manifest-path "${KEYBINDS_DIR}/Cargo.toml"
+install -Dm755 "${KEYBINDS_DIR}/target/release/dankos-keybinds" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-keybinds"
 if [[ "$(readlink "${BUILD_PROFILE}/airootfs/usr/lib/systemd/user-environment-generators/30-dankos-kwin-drm")" != "../../../local/bin/dankos-gpu-detect" ]]; then
   echo "error: 30-dankos-kwin-drm generator symlink is missing from the staged profile." >&2
   exit 1

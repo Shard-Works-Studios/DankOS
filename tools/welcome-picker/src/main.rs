@@ -11,6 +11,25 @@ fn main() {
 
     // When compiled with `--features gui` and launched with no arguments (or `--autostart`),
     // open the native Wayland/X11 Welcome & Tool Picker window directly.
+    if args.len() == 2 && args[1] == "shortcuts" {
+        let status = std::process::Command::new("/usr/local/bin/dankos-keybinds")
+            .arg("overlay")
+            .status()
+            .or_else(|_| {
+                std::process::Command::new("dankos-keybinds")
+                    .arg("overlay")
+                    .status()
+            });
+        match status {
+            Ok(s) if s.success() => return,
+            Ok(s) => process::exit(s.code().unwrap_or(1)),
+            Err(err) => {
+                eprintln!("error: could not launch dankos-keybinds overlay: {err}");
+                process::exit(1);
+            }
+        }
+    }
+
     if args.len() == 1 || (args.len() == 2 && args[1] == "--autostart") {
         let is_autostart = args.len() == 2 && args[1] == "--autostart";
         if is_autostart && executor::is_welcome_done(&executor::default_config_dir()) {
@@ -54,6 +73,7 @@ fn print_usage() {
     eprintln!("Usage:");
     eprintln!("  welcome-picker gui [distro.toml optional-tools.toml]");
     eprintln!("  welcome-picker --autostart");
+    eprintln!("  welcome-picker shortcuts");
     eprintln!("  welcome-picker validate <distro.toml> <optional-tools.toml>");
     eprintln!("  welcome-picker list <optional-tools.toml>");
     eprintln!("  welcome-picker plan <optional-tools.toml> <id1> [id2 ...]");

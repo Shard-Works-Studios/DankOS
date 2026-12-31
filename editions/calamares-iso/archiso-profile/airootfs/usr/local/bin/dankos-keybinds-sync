@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SRC_ROOT="${DANKOS_KEYBINDS_SRC:-}"
+REPO_URL="${DANKOS_REPO_URL:-https://github.com/Shard-Works-Studios/DankOS.git}"
+AIROOT_REL="editions/calamares-iso/archiso-profile/airootfs"
+
+run_priv() {
+  if [[ "${EUID}" -eq 0 ]]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
+
+install_file() {
+  local src="$1" dest="$2" mode="$3"
+  [[ -f "${src}" ]] || return 0
+  run_priv install -Dm"${mode}" "${src}" "${dest}"
+}
+
+resolve_src() {
+  if [[ -n "${SRC_ROOT}" && -d "${SRC_ROOT}" ]]; then
+    printf '%s\n' "${SRC_ROOT}"
+    return 0
+  fi
+  if [[ -d /usr/share/dankos/keybinds-overlay ]]; then
+    printf '%s\n' /usr/share/dankos/keybinds-overlay
+    return 0
+  fi
+  if [[ -x /usr/local/bin/dankos-keybinds && -f /usr/share/dankos/keybinds/defaults.toml ]]; then
+    printf '%s\n' ""
+    return 0
+  fi
+  if command -v git >/dev/null 2>&1; then
+    local tmp
+    tmp="$(mktemp -d)"
+    if git clone --depth 1 "${REPO_URL}" "${tmp}/DankOS" >/dev/null 2>&1; then
+      printf '%s\n' "${tmp}/DankOS/${AIROOT_REL}"
+      printf '%s\n' "${tmp}" > /tmp/dankos-keybinds-sync-tmp
+      return 0
+    fi
+    rm -rf "${tmp}"
+  fi
+  printf '%s\n' ""
+}
+
+build_binary_if_needed() {
+  local repo_root="$1"
+  if [[ -x /usr/local/bin/dankos-keybinds ]]; then
+    return 0
+  fi
+  if [[ -n "${repo_root}" && -f "${repo_root}/tools/dankos-keybinds/Cargo.toml" ]] && command -v cargo >/dev/null 2>&1; then
+    cargo build --release --locked --features gui --manifest-path "${repo_root}/tools/dankos-keybinds/Cargo.toml"
+    run_priv install -Dm755 "${repo_root}/tools/dankos-keybinds/target/release/dankos-keybinds" /usr/local/bin/dankos-keybinds
+  fi
+}
+
+sync_from_airootfs() {
+  local root="$1"
+  [[ -n "${root}" && -d "${root}" ]] || return 0
+  install_file "${root}/usr/share/dankos/keybinds/defaults.toml" /usr/share/dankos/keybinds/defaults.toml 644
+  install_file "${root}/etc/xdg/kglobalshortcutsrc" /etc/xdg/kglobalshortcutsrc 644
+  install_file "${root}/etc/xdg/kwinrc" /etc/xdg/kwinrc 644
+  install_file "${root}/etc/xdg/konsolerc" /etc/xdg/konsolerc 644
+  install_file "${root}/etc/xdg/kwinrulesrc" /etc/xdg/kwinrulesrc 644
+  install_file "${root}/etc/xdg/autostart/dankos-keybinds-migrate.desktop" /etc/xdg/autostart/dankos-keybinds-migrate.desktop 644
+  install_file "${root}/usr/share/applications/dankos-keybinds-overlay.desktop" /usr/share/applications/dankos-keybinds-overlay.desktop 644
+  install_file "${root}/usr/share/applications/dankos-krohnkite-toggle.desktop" /usr/share/applications/dankos-krohnkite-toggle.desktop 644
+  install_file "${root}/usr/local/bin/dankos-krohnkite-toggle" /usr/local/bin/dankos-krohnkite-toggle 755
+  install_file "${root}/usr/local/bin/dankos-keybinds-sync" /usr/local/bin/dankos-keybinds-sync 755
+  if [[ -f "${root}/usr/local/bin/dankos-keybinds" ]]; then
+    install_file "${root}/usr/local/bin/dankos-keybinds" /usr/local/bin/dankos-keybinds 755
+  fi
+}
+
+main() {
+  local src="" repo_root=""
+  src="$(resolve_src)"
+  if [[ -n "${src}" && "${src}" == */airootfs ]]; then
+    repo_root="${src%/editions/calamares-iso/archiso-profile/airootfs}"
+  fi
+  sync_from_airootfs "${src}"
+  build_binary_if_needed "${repo_root}"
+  if [[ -f /tmp/dankos-keybinds-sync-tmp ]]; then
+    rm -rf "$(cat /tmp/dankos-keybinds-sync-tmp)"
+    rm -f /tmp/dankos-keybinds-sync-tmp
+  fi
+  if [[ -x /usr/local/bin/dankos-keybinds ]]; then
+    if [[ "${EUID}" -eq 0 && -n "${SUDO_USER:-}" ]]; then
+      sudo -u "${SUDO_USER}" /usr/local/bin/dankos-keybinds migrate || true
+    elif [[ "${EUID}" -ne 0 ]]; then
+      /usr/local/bin/dankos-keybinds migrate || true
+    fi
+  fi
+}
+
+main "$@"
