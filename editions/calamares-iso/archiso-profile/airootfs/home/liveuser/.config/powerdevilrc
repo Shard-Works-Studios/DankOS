@@ -1,21 +1,23 @@
-[AC][DPMSControl]
-idleTime=0
-lockBeforeTurnOff=0
+[AC][Display]
+DimDisplayWhenIdle=false
+TurnOffDisplayWhenIdle=false
+LockBeforeTurnOffDisplay=false
 
-[AC][DimDisplay]
-idleTime=0
+[AC][SuspendAndShutdown]
+AutoSuspendAction=0
 
-[AC][SuspendSession]
-idleTime=0
-suspendType=0
+[Battery][Display]
+DimDisplayWhenIdle=false
+TurnOffDisplayWhenIdle=false
+LockBeforeTurnOffDisplay=false
 
-[Battery][DPMSControl]
-idleTime=0
-lockBeforeTurnOff=0
+[Battery][SuspendAndShutdown]
+AutoSuspendAction=0
 
-[Battery][DimDisplay]
-idleTime=0
+[LowBattery][Display]
+DimDisplayWhenIdle=false
+TurnOffDisplayWhenIdle=false
+LockBeforeTurnOffDisplay=false
 
-[Battery][SuspendSession]
-idleTime=0
-suspendType=0
+[LowBattery][SuspendAndShutdown]
+AutoSuspendAction=0

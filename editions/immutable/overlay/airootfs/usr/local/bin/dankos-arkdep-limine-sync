@@ -2,9 +2,29 @@
 set -euo pipefail
 
 CONF_FILE="${DANKOS_IMMUTABLE_CONF:-/etc/dankos/immutable.conf}"
-if [[ -f "${CONF_FILE}" ]]; then
-  source "${CONF_FILE}"
-fi
+
+load_immutable_conf_key() {
+  local conf_file="$1"
+  local key="$2"
+  local line value
+  [[ -f "${conf_file}" ]] || return 0
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    line="${line%$'\r'}"
+    [[ "${line}" =~ ^[[:space:]]*${key}=(.*)$ ]] || continue
+    value="${BASH_REMATCH[1]}"
+    if [[ "${value}" =~ ^\"(.*)\"$ ]]; then
+      value="${BASH_REMATCH[1]}"
+    elif [[ "${value}" =~ ^\'(.*)\'$ ]]; then
+      value="${BASH_REMATCH[1]}"
+    fi
+    printf -v "${key}" '%s' "${value}"
+    return 0
+  done < "${conf_file}"
+}
+
+load_immutable_conf_key "${CONF_FILE}" ARKDEP_BOOT_DIR
+load_immutable_conf_key "${CONF_FILE}" ARKDEP_DEPLOYMENTS_DIR
+load_immutable_conf_key "${CONF_FILE}" DANKOS_LIMINE_CONF
 
 BOOT_DIR="${ARKDEP_BOOT_DIR:-/boot}"
 DEPLOYMENTS_DIR="${ARKDEP_DEPLOYMENTS_DIR:-/arkdep/deployments}"
