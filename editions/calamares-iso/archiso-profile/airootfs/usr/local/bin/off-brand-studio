@@ -15,7 +15,7 @@ fi
 
 notify() {
   if command -v notify-send >/dev/null 2>&1; then
-    notify-send --app-name="Off-Brand Studio" --icon=multimedia-video-player "Off-Brand Studio" "$1" >/dev/null 2>&1 || true
+    notify-send --app-name="Off-Brand Studio" --icon=off-brand-studio "Off-Brand Studio" "$1" >/dev/null 2>&1 || true
   fi
 }
 

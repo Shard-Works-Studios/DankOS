@@ -1,10 +1,3 @@
-//! Shared execution engine for DankOS Welcome & Optional Tool Picker.
-//!
-//! Used by both the CLI (`apply`) and the native `iced` GUI so command
-//! generation, GPU-aware Ollama package selection, AppImage installs with
-//! their `.desktop` entries, and first-boot autostart markers live in one
-//! clean place.
-
 use crate::planner::InstallPlan;
 use std::env;
 use std::fs;
@@ -51,11 +44,9 @@ pub enum StepKind {
         program: String,
         args: Vec<String>,
     },
-    /// Runs a user-level shell script (no elevation), e.g. an AppImage install.
     Shell {
         script: String,
         args: Vec<String>,
-        /// Human-readable summary shown in plan previews and logs.
         summary: String,
     },
 }
@@ -76,7 +67,6 @@ impl ExecutionStep {
                     format!("{program} {}", args.join(" "))
                 }
             }
-            // Show the user-facing summary instead of the full install script.
             StepKind::Shell { summary, .. } => summary.clone(),
         }
     }
@@ -98,8 +88,6 @@ pub struct ExecutionReport {
     pub succeeded: bool,
 }
 
-/// Detects the primary discrete/integrated GPU vendor by scanning Linux sysfs
-/// PCI display controller devices (class `0x03xxxx`).
 pub fn detect_gpu_vendor() -> GpuVendor {
     let mut found_amd = false;
     let mut found_intel = false;
@@ -108,7 +96,6 @@ pub fn detect_gpu_vendor() -> GpuVendor {
         for entry in entries.flatten() {
             let path = entry.path();
             let class = fs::read_to_string(path.join("class")).unwrap_or_default();
-            // PCI base class 0x03 = Display controller (VGA / 3D / Display)
             if !class.trim().starts_with("0x03") {
                 continue;
             }
@@ -131,7 +118,6 @@ pub fn detect_gpu_vendor() -> GpuVendor {
     }
 }
 
-/// Returns the best Arch package name for Ollama given the detected GPU vendor.
 pub fn resolve_ollama_package(gpu: GpuVendor) -> &'static str {
     match gpu {
         GpuVendor::Nvidia => "ollama-cuda",
@@ -140,8 +126,6 @@ pub fn resolve_ollama_package(gpu: GpuVendor) -> &'static str {
     }
 }
 
-/// Produces a GPU-adjusted copy of `InstallPlan` (e.g. swapping `ollama` for
-/// `ollama-cuda` on NVIDIA or `ollama-rocm` on AMD).
 pub fn resolve_plan_for_gpu(plan: &InstallPlan, gpu: GpuVendor) -> InstallPlan {
     let mut resolved = plan.clone();
     let ollama_pkg = resolve_ollama_package(gpu);
@@ -160,14 +144,6 @@ pub fn resolve_plan_for_gpu(plan: &InstallPlan, gpu: GpuVendor) -> InstallPlan {
     resolved
 }
 
-/// Per-user AppImage install script. Arguments: `$1` = download URL,
-/// `$2` = AppImage file name, `$3` = app id, `$4` = applications directory.
-///
-/// Installs the AppImage to `~/.local/bin/<file>`, writes a small launcher
-/// `~/.local/bin/<id>-desktop` (runs the AppImage directly when FUSE and
-/// libfuse2 are available, otherwise falls back to
-/// `--appimage-extract-and-run`), and writes
-/// `<applications>/<id>-desktop.desktop` so the app shows in the KDE menu.
 const APPIMAGE_INSTALL_SCRIPT: &str = r#"set -eu
 bin="$HOME/.local/bin"
 launcher="$bin/$3-desktop"
@@ -177,25 +153,14 @@ chmod +x "$bin/$2.part"
 mv -f "$bin/$2.part" "$bin/$2"
 printf '#!/bin/sh\nif [ -e /dev/fuse ] && [ -e /usr/lib/libfuse.so.2 ]; then\n  exec "$HOME/.local/bin/%s" "$@"\nfi\nexec "$HOME/.local/bin/%s" --appimage-extract-and-run "$@"\n' "$2" "$2" > "$launcher"
 chmod +x "$launcher"
-printf '[Desktop Entry]\nType=Application\nName=Spawn\nComment=Official Spawn desktop app (https://www.spawn.co/download)\nExec="%s"\nIcon=applications-games\nTerminal=false\nCategories=Game;Development;\n' "$launcher" > "$4/$3-desktop.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Spawn\nComment=Official Spawn desktop app (https://www.spawn.co/download)\nExec="%s"\nIcon=spawn-desktop\nTerminal=false\nCategories=Game;Development;\n' "$launcher" > "$4/$3-desktop.desktop"
 "#;
 
-/// Per-user Brave web-app shortcut script. Arguments: `$1` = https URL,
-/// `$2` = app id, `$3` = display name, `$4` = applications directory.
-///
-/// Writes `<applications>/<id>-desktop.desktop`, which opens the site as a
-/// standalone app window in Brave (DankOS's default browser, never Firefox).
-/// `$3` is passed as an argument, so names with spaces or `&` stay intact.
 const BRAVE_SHORTCUT_SCRIPT: &str = r#"set -eu
 mkdir -p "$4"
 printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s (opens in Brave)\nExec=brave --app=%s\nIcon=dankos-%s\nTerminal=false\nCategories=Network;\nStartupNotify=true\n' "$3" "$3" "$1" "$2" > "$4/dankos-$2.desktop"
 "#;
 
-/// Per-user setup-script runner. Arguments: `$1` = script path, `$2` = app id.
-///
-/// Runs a whitelisted DankOS setup script (see `manifest::KNOWN_SETUP_SCRIPTS`)
-/// as the logged-in user; the script asks for admin rights itself (pkexec)
-/// only for the system package install.
 const SETUP_RUN_SCRIPT: &str = r#"set -eu
 if [ ! -x "$1" ]; then
   echo "setup script $1 is not installed" >&2
@@ -204,7 +169,6 @@ fi
 exec "$1" "$2"
 "#;
 
-/// AppImage file name for a tool id (`spawn` -> `Spawn.AppImage`).
 pub fn appimage_file_name(id: &str) -> String {
     let mut chars = id.chars();
     match chars.next() {
@@ -213,7 +177,6 @@ pub fn appimage_file_name(id: &str) -> String {
     }
 }
 
-/// Human-readable install command for an AppImage tool (plan previews).
 pub fn appimage_install_command(id: &str, url: &str) -> String {
     appimage_install_command_for_file(&appimage_file_name(id), url)
 }
@@ -222,7 +185,6 @@ fn appimage_install_command_for_file(file: &str, url: &str) -> String {
     format!("curl -fSL -o ~/.local/bin/{file} {url} && chmod +x ~/.local/bin/{file}")
 }
 
-/// Default user XDG applications directory (`~/.local/share/applications`).
 pub fn default_applications_dir() -> PathBuf {
     if let Ok(xdg_data) = env::var("XDG_DATA_HOME") {
         if !xdg_data.trim().is_empty() {
@@ -236,7 +198,6 @@ pub fn default_applications_dir() -> PathBuf {
         .join("applications")
 }
 
-/// Default user DankOS config directory (`~/.config/dankos`).
 pub fn default_config_dir() -> PathBuf {
     if let Ok(xdg_cfg) = env::var("XDG_CONFIG_HOME") {
         if !xdg_cfg.trim().is_empty() {
@@ -247,13 +208,10 @@ pub fn default_config_dir() -> PathBuf {
     PathBuf::from(home).join(".config").join("dankos")
 }
 
-/// Returns `true` if the user has already completed or dismissed the first-boot
-/// Welcome Picker (`~/.config/dankos/welcome-done`).
 pub fn is_welcome_done(config_dir: &Path) -> bool {
     config_dir.join("welcome-done").is_file()
 }
 
-/// Writes the `welcome-done` marker so autostart will not nag on future logins.
 pub fn mark_welcome_done(config_dir: &Path) -> Result<PathBuf, String> {
     fs::create_dir_all(config_dir)
         .map_err(|e| format!("failed to create {}: {e}", config_dir.display()))?;
@@ -263,7 +221,6 @@ pub fn mark_welcome_done(config_dir: &Path) -> Result<PathBuf, String> {
     Ok(marker)
 }
 
-/// Builds the ordered list of concrete installation steps for an `InstallPlan`.
 pub fn build_steps(
     plan: &InstallPlan,
     gpu: GpuVendor,
@@ -392,7 +349,6 @@ pub fn build_steps(
     steps
 }
 
-/// Executes (or dry-runs) a prepared slice of `ExecutionStep`s.
 pub fn execute_steps(steps: &[ExecutionStep], gpu: GpuVendor, dry_run: bool) -> ExecutionReport {
     let mut outcomes = Vec::with_capacity(steps.len());
     let mut all_ok = true;
@@ -524,7 +480,6 @@ mod tests {
         let _ = fs::remove_dir_all(&home);
         let fake_bin = home.join("fakebin");
         fs::create_dir_all(&fake_bin).unwrap();
-        // Fake curl writes a stub AppImage instead of downloading.
         let curl = fake_bin.join("curl");
         fs::write(
             &curl,
@@ -684,7 +639,6 @@ echo stub > "$out"
             "/usr/local/bin/dankos-setup-hyprland hyprland-session"
         );
 
-        // Run the setup runner against a stub script, then against a missing one.
         let home = env::temp_dir().join(format!("dankos-setup-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&home);
         fs::create_dir_all(&home).unwrap();

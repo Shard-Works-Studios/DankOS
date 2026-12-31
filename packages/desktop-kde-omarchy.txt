@@ -3,6 +3,8 @@
 plasma-desktop
 kwin
 sddm
+kwallet
+kwallet-pam
 konsole
 dolphin
 kate

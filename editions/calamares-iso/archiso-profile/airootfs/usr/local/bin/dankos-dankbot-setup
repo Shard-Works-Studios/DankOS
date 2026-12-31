@@ -409,15 +409,13 @@ set_toml_value() {
 sync_copilot_config() {
   local file="$DANKBOT_COPILOT_CONFIG"
   if [[ "$DRY_RUN" -eq 1 ]]; then
-    if [[ "$DANKBOT_MODE" == "local" ]]; then
-      echo "[dry-run] would leave $file unchanged (hold-Super local mode needs a DankBot protocol server, not Ollama)"
-    else
-      echo "[dry-run] would set backend = \"$DANKBOT_MODE\" in $file"
-    fi
+    echo "[dry-run] would set backend = \"$DANKBOT_MODE\" in $file"
     return
   fi
   if [[ "$DANKBOT_MODE" == "local" ]]; then
-    echo "Left $file unchanged: hold-Super local mode needs a DankBot protocol server on 127.0.0.1:8765, which Ollama does not provide."
+    set_toml_value "$file" "" backend "\"local\""
+    set_toml_value "$file" local url "\"http://127.0.0.1:8765\""
+    echo "Synced $file"
     return
   fi
   set_toml_value "$file" "" backend "\"$DANKBOT_MODE\""

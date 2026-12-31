@@ -1,0 +1,2 @@
+enable dankos-voice.service
+enable dankos-copilotd.service

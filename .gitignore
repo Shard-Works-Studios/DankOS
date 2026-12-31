@@ -1,5 +1,6 @@
 /tools/welcome-picker/target/
 /tools/dankos-copilotd/target/
+/tools/dankos-voice/target/
 /tools/package-installer/target/
 /tools/dankos-gpu-detect/target/
 editions/calamares-iso/archiso-profile/airootfs/opt/dankos/freefall/
