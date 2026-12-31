@@ -1,36 +1,16 @@
-//! Tap-vs-hold state machine for the Super key.
-//!
-//! Pure logic with no OS calls, so every case is unit-testable.
-//! Times are milliseconds from any monotonic clock.
-//!
-//! Rules (see architecture.md):
-//! - Super down, released before `hold_ms`, no other key/button: TAP. Do nothing;
-//!   KDE Plasma opens/closes the app menu itself on release.
-//! - Super down + any other key or mouse button before `hold_ms`: COMBO
-//!   (e.g. Super+Left). Do nothing; KDE handles the shortcut.
-//! - Super held alone for `hold_ms`: HOLD. Cancel KDE's pending menu toggle and
-//!   start recording.
-//! - Super released after HOLD: stop recording and send.
-//! - Another key pressed while recording: cancel and throw the audio away.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
     SuperDown,
     SuperUp,
-    /// Any other key press, or a mouse/tablet button press.
     OtherDown,
-    /// Timer fired: Super has been down for `hold_ms`.
     Timeout,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(clippy::enum_variant_names)]
 pub enum Output {
-    /// Hold detected: inject the menu-cancel key, then start the mic.
     StartTalk,
-    /// Super released after a hold: stop the mic and send the clip.
     StopTalk,
-    /// Another key was pressed while talking: stop the mic and drop the clip.
     CancelTalk,
 }
 
@@ -56,7 +36,6 @@ impl TapHold {
         }
     }
 
-    /// Milliseconds until the hold threshold, if Super is down alone.
     pub fn timeout_in(&self, now: u64) -> Option<u64> {
         match self.state {
             State::Pressed { since } => Some((since + self.hold_ms).saturating_sub(now)),
@@ -83,7 +62,6 @@ impl TapHold {
                 self.state = Combo;
                 return Some(Output::CancelTalk);
             }
-            // Super released while talking was already cancelled: just reset.
             (Combo, SuperDown) | (Talking, SuperDown) | (Pressed { .. }, SuperDown) => {}
             _ => {}
         }
@@ -113,8 +91,6 @@ mod tests {
     #[test]
     fn combo_does_nothing() {
         assert!(run(&[(0, SuperDown), (80, OtherDown), (150, SuperUp)]).is_empty());
-        // Super+Left where Left comes after the hold threshold still counts as a combo
-        // only if Left arrived first; here Left arrives first.
         assert!(run(&[(0, SuperDown), (900, OtherDown), (950, SuperUp)]).is_empty());
     }
 

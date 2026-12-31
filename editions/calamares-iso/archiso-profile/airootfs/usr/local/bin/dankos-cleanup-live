@@ -8,6 +8,10 @@ rm -f /etc/mkinitcpio.conf.d/archiso.conf
 rm -f /etc/skel/Desktop/calamares.desktop
 rm -f /etc/systemd/system/systemd-firstboot.service
 
+if [[ -x /usr/local/bin/dankos-pacman-keyring ]]; then
+  /usr/local/bin/dankos-pacman-keyring
+fi
+
 if id -u liveuser >/dev/null 2>&1; then
   userdel -rf liveuser || true
 fi

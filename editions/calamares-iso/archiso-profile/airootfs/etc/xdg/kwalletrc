@@ -1,0 +1,10 @@
+[Wallet]
+Enabled=true
+First Use=false
+Default Wallet=kdewallet
+Close When Idle=false
+Close on Screensaver=false
+Leave Open=true
+Prompt on Open=false
+
+[Auto Deny]

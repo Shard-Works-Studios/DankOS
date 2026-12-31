@@ -56,20 +56,8 @@ Response:
 
 Rules: the desktop, not the bot, has the final say. A `safe` tier on an unknown or changing action is upgraded to **confirm**. Unknown tiers are refused. Deletes, deploys, releases, sends, and sudo always need Matt's explicit yes.
 
-## dankbot-server on Matt's laptop (outline)
+## Local dankos-voice server
 
-Pieces:
-1. **Speech-to-text**: `whisper.cpp` `whisper-server` (POST `/inference`), model `small` or `base.en` on the RTX 2080 Ti.
-2. **Brain**: `Ollama` with a tool-calling model. System prompt lists the allowed action types and tiers, and tells it to answer with JSON only.
-3. **Text-to-speech** (optional replies): `piper` (CPU, fast).
-4. **dankbot-server**: small HTTP service on port **8765** that checks the bearer token, calls Whisper, calls Ollama, validates the JSON actions, and returns the response above.
+DankOS ships `dankos-voice` on `127.0.0.1:8765`. It implements `GET /v1/health` and `POST /v1/turn`, transcribes WAV locally with Whisper, and sends the text to local Ollama. The local backend does not require a bearer token because the server binds to localhost only.
 
-Run options:
-- **Native (Arch/CachyOS on the laptop)**: install `ollama`, build `whisper.cpp` with CUDA, add a systemd service `dankbot-server.service`. Simplest.
-- **Docker**: one compose file with `ollama`, `whisper-server`, and `dankbot-server`, NVIDIA runtime for the GPU.
-
-Idle VRAM: set Ollama `keep_alive` short (or `0`) and run Whisper per request so the laptop GPU is free when nobody is talking. For the **local** backend on the gaming PC the same rule applies: unload right after each answer.
-
-Network: `http://dankbot.local:8765` (mDNS) or the Tailscale IP. Open port 8765 only on LAN/Tailscale.
-
-Nothing here has been installed or deployed. Setting up the laptop needs Matt's yes.
+LAN and cloud bots can still speak the same protocol on port 8765.

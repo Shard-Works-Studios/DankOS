@@ -1,6 +1,3 @@
-//! Read-only keyboard listener (never grabs devices, so KDE still gets every key)
-//! plus one virtual uinput keyboard used only to cancel KDE's pending "tap Super" menu toggle.
-
 use evdev::uinput::VirtualDevice;
 use evdev::{AttributeSet, Device, EventType, InputEvent, KeyCode};
 use std::io;
@@ -13,20 +10,18 @@ pub struct Listener {
 }
 
 impl Listener {
-    /// Opens every device that has a Super key or mouse buttons, read-only.
     pub fn open() -> io::Result<Self> {
         let mut devices = Vec::new();
         for (_, dev) in evdev::enumerate() {
             let name = dev.name().unwrap_or_default();
             if name.starts_with(NAME_PREFIX_VIRTUAL) {
-                continue; // never listen to our own virtual keyboard
+                continue;
             }
             let keys = dev.supported_keys();
             let interesting = keys.is_some_and(|k| {
                 k.contains(KeyCode::KEY_LEFTMETA) || k.contains(KeyCode::KEY_RIGHTMETA)
             });
             if interesting {
-                // Non-blocking so drain() never waits on a quiet keyboard.
                 dev.set_nonblocking(true)?;
                 devices.push(dev);
             }
@@ -34,7 +29,7 @@ impl Listener {
         if devices.is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
-                "no readable input devices (is the user in the 'input' group?)",
+                "no readable keyboard devices (need uaccess on ID_INPUT_KEYBOARD event nodes)",
             ));
         }
         Ok(Self { devices })
@@ -44,7 +39,6 @@ impl Listener {
         self.devices.len()
     }
 
-    /// Blocks until input arrives or `timeout_ms` passes (-1 = forever).
     pub fn wait(&self, timeout_ms: i32) -> io::Result<()> {
         let mut fds: Vec<libc::pollfd> = self
             .devices
@@ -65,8 +59,6 @@ impl Listener {
         Ok(())
     }
 
-    /// Drains pending events. Returns (super changes, other presses):
-    /// super changes are `true` for press, `false` for release.
     pub fn drain(&mut self) -> (Vec<bool>, bool) {
         let mut supers = Vec::new();
         let mut other = false;
@@ -76,7 +68,7 @@ impl Listener {
             };
             for ev in events {
                 if ev.event_type() != EventType::KEY || ev.value() == 2 {
-                    continue; // ignore repeats and non-key events
+                    continue;
                 }
                 let code = KeyCode::new(ev.code());
                 let pressed = ev.value() == 1;
@@ -91,8 +83,6 @@ impl Listener {
     }
 }
 
-/// Virtual keyboard that taps F24. KWin treats any non-modifier key press as
-/// "not a modifier-only shortcut", so releasing Super afterwards does not open the menu.
 pub struct MenuCancel {
     dev: VirtualDevice,
 }

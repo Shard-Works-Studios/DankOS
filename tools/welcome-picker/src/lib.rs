@@ -33,6 +33,8 @@ mod tests {
         let cat =
             ToolCatalog::from_file(path).expect("optional-tools.toml should parse and validate");
         assert!(cat.tools.len() >= 25, "expected full verified tool catalog");
+        assert_eq!(cat.tools[0].id, "dankbot");
+        assert_eq!(cat.tools[0].name, "DankBot");
 
         let grouped = cat.grouped();
         assert!(grouped.contains_key(&ToolCategory::GameDev));

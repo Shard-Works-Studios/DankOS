@@ -1,10 +1,3 @@
-//! Carries out the bot's structured actions, gated by permission tier.
-//!
-//! - safe:    open things (launch app, open URL in Brave, focus/tile a window). Runs directly.
-//! - confirm: anything that changes the system, deletes, installs, deploys, sends, or uses sudo.
-//!   Never runs automatically; Matt must say yes first.
-//! - other:   refused.
-
 use crate::backend::Action;
 use std::process::{Command, Stdio};
 
@@ -27,7 +20,6 @@ pub fn decide(action: &Action) -> Decision {
     }
 }
 
-/// Only allow plain app ids / desktop ids, never shell text.
 fn is_plain_id(s: &str) -> bool {
     !s.is_empty()
         && s.chars()
@@ -43,7 +35,6 @@ pub fn run_safe(action: &Action) -> Result<(), String> {
     };
     match action.kind.as_str() {
         "launch_app" if is_plain_id(&action.target) => {
-            // gtk-launch resolves the .desktop id, same as clicking it in the menu.
             let mut c = Command::new("gtk-launch");
             c.arg(&action.target);
             spawn(c)

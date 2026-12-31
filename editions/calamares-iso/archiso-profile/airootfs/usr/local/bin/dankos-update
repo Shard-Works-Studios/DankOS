@@ -171,6 +171,7 @@ cmd_update() {
     fi
     echo "[dry-run] 4. Close paired post-update Snapper snapshot and run limine-snapper-sync (if active)"
     echo "[dry-run] 5. Check for orphan packages (pacman -Qtdq)"
+    echo "[dry-run] 6. Enable Grok Bot with /usr/local/bin/dankos-grokbot-enable"
     return 0
   fi
 
@@ -239,6 +240,11 @@ cmd_update() {
         fi
       fi
     fi
+  fi
+
+  if [[ -x /usr/local/bin/dankos-grokbot-enable ]]; then
+    echo "-> Enabling Grok Bot user service..."
+    /usr/local/bin/dankos-grokbot-enable || true
   fi
 
   echo ""

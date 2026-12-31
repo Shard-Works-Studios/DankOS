@@ -1,5 +1,7 @@
 # Custom Arch-Based Gaming & Production OS — Engineering Architecture Spec
 
+DankBot is built into both ISO editions. Hold Super for about 400 ms to talk. Tap Super opens the launcher. Default models are fetched once on first boot, and the voice stack stays idle until a turn needs it.
+
 **OS Name:** `DankOS` (`dank-os`, single-file configurable via `repo/distro.toml`)  
 **Studio:** Shard Works Studios  
 **Target Hardware:** NVIDIA Desktop (RTX 3060 / Turing+ open kernel modules) & AMD Handheld/Desktop (Steam Deck / Radeon)  

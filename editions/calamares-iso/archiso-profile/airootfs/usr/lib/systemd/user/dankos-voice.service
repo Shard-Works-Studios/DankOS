@@ -1,0 +1,9 @@
+[Unit]
+Description=DankOS local DankBot voice server
+Requires=dankos-voice.socket
+After=dankos-voice.socket
+
+[Service]
+ExecStart=/usr/local/bin/dankos-voice
+Restart=on-failure
+RestartSec=2

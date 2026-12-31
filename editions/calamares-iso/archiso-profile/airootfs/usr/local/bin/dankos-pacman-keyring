@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  echo "dankos-pacman-keyring: must run as root" >&2
+  exit 1
+fi
+
+if ! command -v pacman-key >/dev/null 2>&1; then
+  echo "dankos-pacman-keyring: pacman-key is missing" >&2
+  exit 1
+fi
+
+install -d -m 755 /etc/pacman.d/gnupg
+
+if [[ ! -f /etc/pacman.d/gnupg/pubring.gpg && ! -f /etc/pacman.d/gnupg/pubring.kbx ]]; then
+  pacman-key --init
+fi
+
+keyrings=()
+if [[ -d /usr/share/pacman/keyrings ]]; then
+  for trusted in /usr/share/pacman/keyrings/*-trusted; do
+    [[ -f "${trusted}" ]] || continue
+    name="$(basename "${trusted}" -trusted)"
+    keyrings+=("${name}")
+  done
+fi
+
+if [[ "${#keyrings[@]}" -eq 0 ]]; then
+  pacman-key --populate archlinux
+else
+  pacman-key --populate "${keyrings[@]}"
+fi
+
+if [[ ! -d /etc/pacman.d/gnupg ]]; then
+  echo "dankos-pacman-keyring: /etc/pacman.d/gnupg is still missing" >&2
+  exit 1
+fi
+
+echo "DankOS pacman keyring is ready."
