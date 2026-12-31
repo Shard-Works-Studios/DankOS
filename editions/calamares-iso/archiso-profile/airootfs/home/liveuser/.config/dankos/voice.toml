@@ -1,7 +1,7 @@
 listen = "127.0.0.1:8765"
 whisper_model = "base.en"
 ollama_url = "http://127.0.0.1:11434"
-ollama_model = "qwen2.5:3b"
+ollama_model = "qwen3.5:4b"
 ollama_unit = "dankos-ollama.service"
-idle_secs = 15
-whisper_vocabulary = ["DankOS", "Dank Builder", "DankBot", "Shardscape", "Shardfall", "Shard Works Studios", "Matt"]
+idle_secs = 60
+whisper_vocabulary = ["DankOS", "Dank Builder", "Shardscape", "DankBot", "Brave", "Off-Brand Studio", "DankPrinter"]

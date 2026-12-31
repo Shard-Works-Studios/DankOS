@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HERMES_OLLAMA_UNIT="dankos-ollama.service"
+HERMES_OLLAMA_URL="http://127.0.0.1:11434"
+HERMES_ROOT="${DANKBUILDER_HERMES_ROOT:-/opt/dankos/hermes}"
+
+hermes_ollama_running() {
+  curl -fsS --max-time 2 "$HERMES_OLLAMA_URL/api/version" >/dev/null 2>&1
+}
+
+if ! hermes_ollama_running; then
+  systemctl --user start "$HERMES_OLLAMA_UNIT" >/dev/null 2>&1 || true
+  for _ in $(seq 1 30); do
+    hermes_ollama_running && break
+    sleep 1
+  done
+fi
+
+if ! hermes_ollama_running; then
+  echo "dank-builder-hermes: local Ollama did not start on $HERMES_OLLAMA_URL" >&2
+  exit 1
+fi
+
+exec "$HERMES_ROOT/bin/hermes" "$@"

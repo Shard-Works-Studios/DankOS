@@ -3,6 +3,8 @@
 /tools/dankos-voice/target/
 /tools/package-installer/target/
 /tools/dankos-gpu-detect/target/
+/tools/dank-builder/target/
+/tools/dank-builder/ui/build/
 editions/calamares-iso/archiso-profile/airootfs/opt/dankos/freefall/
 *.iso
 *.img

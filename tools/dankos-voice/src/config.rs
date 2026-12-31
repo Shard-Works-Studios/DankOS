@@ -19,9 +19,9 @@ impl Default for Config {
             listen: "127.0.0.1:8765".into(),
             whisper_model: "base.en".into(),
             ollama_url: "http://127.0.0.1:11434".into(),
-            ollama_model: "qwen2.5:3b".into(),
+            ollama_model: "qwen3.5:4b".into(),
             ollama_unit: "dankos-ollama.service".into(),
-            idle_secs: 15,
+            idle_secs: 60,
             whisper_vocabulary: default_whisper_vocabulary(),
         }
     }
@@ -32,8 +32,12 @@ impl Config {
         let mut cfg = Self::default();
         let path = config_path();
         if let Ok(text) = std::fs::read_to_string(&path) {
-            if let Ok(parsed) = toml::from_str::<Config>(&text) {
-                cfg = parsed;
+            match toml::from_str::<Config>(&text) {
+                Ok(parsed) => cfg = parsed,
+                Err(err) => eprintln!(
+                    "dankos-voice: {} could not be parsed: {err}",
+                    path.display()
+                ),
             }
         }
         if let Ok(v) = std::env::var("DANKOS_VOICE_LISTEN") {
@@ -114,9 +118,9 @@ pub fn default_whisper_vocabulary() -> Vec<String> {
         "Dank Builder",
         "DankBot",
         "Shardscape",
-        "Shardfall",
-        "Shard Works Studios",
-        "Matt",
+        "Brave",
+        "Off-Brand Studio",
+        "DankPrinter",
     ]
     .into_iter()
     .map(str::to_string)

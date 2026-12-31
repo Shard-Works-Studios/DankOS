@@ -16,7 +16,7 @@ Keyboard access uses a udev rule that tags `ID_INPUT_KEYBOARD` event devices wit
 
 New users get `~/.config/dankos/copilot.toml` with `backend = "local"`, `hold_ms = 400`, and `http://127.0.0.1:8765`. No extra DankBot setup is required.
 
-`dankos-voice.socket` listens on `127.0.0.1:8765`. systemd starts `dankos-voice` only when a request arrives. The server exits after 15 seconds idle. `dankos-ollama` starts only for a turn, unloads the model with `keep_alive = 0`, and is stopped when the voice server exits.
+`dankos-voice.socket` listens on `127.0.0.1:8765`. systemd starts `dankos-voice` only when a request arrives. The server exits after 60 seconds idle. `dankos-ollama` starts only for a turn, unloads the model with `keep_alive = 0`, and is stopped when the voice server exits.
 
 Whisper is given an initial prompt built from `whisper_vocabulary` in `voice.toml`. The default names are DankOS, Dank Builder, DankBot, Shardscape, Shardfall, Shard Works Studios, and Matt.
 

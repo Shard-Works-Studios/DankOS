@@ -1,0 +1,41 @@
+[package]
+name = "dank-builder"
+version = "0.1.0"
+edition = "2021"
+description = "Dank Builder: DankOS AI agent with Hermes, Freefall, and Ollama."
+license = "MIT"
+
+[lib]
+name = "dank_builder"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dank-builder"
+path = "src/bin/dank-builder.rs"
+
+[[bin]]
+name = "dank-builder-mcp"
+path = "src/bin/dank-builder-mcp.rs"
+
+[[bin]]
+name = "dank-builder-backend"
+path = "src/bin/dank-builder-backend.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+ureq = { version = "2", features = ["json"] }
+tiny_http = "0.12"
+libc = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

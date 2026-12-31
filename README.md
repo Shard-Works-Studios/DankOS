@@ -27,6 +27,8 @@ All OS identity, ISO label, studio branding, and edition defaults live in `distr
 - `editions/cinnamon/` — **Future Edition C:** Placeholder for the separate Arch + Cinnamon-inspired OS build.
 - `scripts/` — Shared build & manifest sync scripts (`sync-iso-packages.sh`, `build-iso.sh`).
 - `tools/welcome-picker/` — Custom Rust Welcome & Optional Tool Picker (clean library core + CLI validator, ready for `iced` Wayland UI).
+- `tools/dank-builder/` — Dank Builder, the standalone Hermes + Freefall + Ollama agent app.
+- `docs/dank-builder/credits.md` — Upstream credits for Dank Builder.
 - `.github/workflows/` — Automated CI validation (`ci.yml`) and manual ISO builder (`build-calamares-iso.yml`).
 
 ## Verify Locally

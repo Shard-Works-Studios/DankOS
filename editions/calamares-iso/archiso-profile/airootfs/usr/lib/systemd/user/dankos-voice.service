@@ -4,6 +4,7 @@ Requires=dankos-voice.socket
 After=dankos-voice.socket
 
 [Service]
-ExecStart=/usr/local/bin/dankos-voice
+ExecStart=/usr/bin/dank-builder-backend
+KillMode=control-group
 Restart=on-failure
 RestartSec=2

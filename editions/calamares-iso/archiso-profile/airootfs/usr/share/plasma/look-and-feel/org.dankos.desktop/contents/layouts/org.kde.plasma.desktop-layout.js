@@ -12,6 +12,7 @@ for (var p = 0; p < allPanels.length; p++) {
         if (panelWidgets[w].type === "org.kde.plasma.kickoff") {
             panelWidgets[w].currentConfigGroup = ["General"];
             panelWidgets[w].writeConfig("icon", "dankos-logo");
+            allPanels[p].addWidget("org.dankos.dankbuilder");
         }
         if (panelWidgets[w].type === "org.kde.plasma.icontasks") {
             panelWidgets[w].currentConfigGroup = ["General"];
