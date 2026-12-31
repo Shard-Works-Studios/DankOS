@@ -1,0 +1,632 @@
+version = 2
+tiling_default = false
+
+[[bind]]
+group = "kwin"
+action = "Window Close"
+keys = "Meta+Q\tMeta+W"
+kde_default = "Alt+F4"
+label = "Close window"
+layer = "base"
+previous = ["Meta+Q"]
+
+[[bind]]
+group = "kwin"
+action = "Window Fullscreen"
+keys = "Meta+F"
+kde_default = ""
+label = "Fullscreen"
+layer = "base"
+previous = ["Meta+F"]
+
+[[bind]]
+group = "kwin"
+action = "Window Maximize"
+keys = "Meta+M\tMeta+Alt+F"
+kde_default = "Meta+PgUp"
+label = "Maximize window"
+layer = "base"
+previous = ["Meta+M"]
+
+[[bind]]
+group = "kwin"
+action = "Window Above Other Windows"
+keys = "Meta+Ctrl+T"
+kde_default = ""
+label = "Keep window above others"
+layer = "base"
+previous = ["Meta+Ctrl+T"]
+
+[[bind]]
+group = "kwin"
+action = "Switch to Desktop 1"
+keys = "Meta+1"
+kde_default = "Ctrl+F1"
+label = "Switch to desktop 1"
+layer = "base"
+previous = ["Meta+1"]
+
+[[bind]]
+group = "kwin"
+action = "Switch to Desktop 2"
+keys = "Meta+2"
+kde_default = "Ctrl+F2"
+label = "Switch to desktop 2"
+layer = "base"
+previous = ["Meta+2"]
+
+[[bind]]
+group = "kwin"
+action = "Switch to Desktop 3"
+keys = "Meta+3"
+kde_default = "Ctrl+F3"
+label = "Switch to desktop 3"
+layer = "base"
+previous = ["Meta+3"]
+
+[[bind]]
+group = "kwin"
+action = "Switch to Desktop 4"
+keys = "Meta+4"
+kde_default = "Ctrl+F4"
+label = "Switch to desktop 4"
+layer = "base"
+previous = ["Meta+4"]
+
+[[bind]]
+group = "kwin"
+action = "Window to Desktop 1"
+keys = "Meta+Shift+1"
+kde_default = ""
+label = "Move window to desktop 1"
+layer = "base"
+previous = ["Meta+Shift+1"]
+
+[[bind]]
+group = "kwin"
+action = "Window to Desktop 2"
+keys = "Meta+Shift+2"
+kde_default = ""
+label = "Move window to desktop 2"
+layer = "base"
+previous = ["Meta+Shift+2"]
+
+[[bind]]
+group = "kwin"
+action = "Window to Desktop 3"
+keys = "Meta+Shift+3"
+kde_default = ""
+label = "Move window to desktop 3"
+layer = "base"
+previous = ["Meta+Shift+3"]
+
+[[bind]]
+group = "kwin"
+action = "Window to Desktop 4"
+keys = "Meta+Shift+4"
+kde_default = ""
+label = "Move window to desktop 4"
+layer = "base"
+previous = ["Meta+Shift+4"]
+
+[[bind]]
+group = "kwin"
+action = "Switch to Next Desktop"
+keys = "Meta+Tab"
+kde_default = ""
+label = "Next desktop"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Switch to Previous Desktop"
+keys = "Meta+Shift+Tab"
+kde_default = ""
+label = "Previous desktop"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Edit Tiles"
+keys = "Meta+Ctrl+Shift+T"
+kde_default = "Meta+T"
+label = "KWin tile editor"
+layer = "base"
+previous = ["Meta+T"]
+
+[[bind]]
+group = "kwin"
+action = "Switch Window Left"
+keys = "Meta+Left"
+kde_default = "Meta+Alt+Left"
+label = "Focus window left"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Switch Window Right"
+keys = "Meta+Right"
+kde_default = "Meta+Alt+Right"
+label = "Focus window right"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Switch Window Up"
+keys = "Meta+Up"
+kde_default = "Meta+Alt+Up"
+label = "Focus window up"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Switch Window Down"
+keys = "Meta+Down"
+kde_default = "Meta+Alt+Down"
+label = "Focus window down"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Pack Left"
+keys = "Meta+Shift+Left"
+kde_default = ""
+label = "Move window left"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Pack Right"
+keys = "Meta+Shift+Right"
+kde_default = ""
+label = "Move window right"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Pack Up"
+keys = "Meta+Shift+Up"
+kde_default = ""
+label = "Move window up"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Pack Down"
+keys = "Meta+Shift+Down"
+kde_default = ""
+label = "Move window down"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Grow Horizontal"
+keys = "Meta+Equal"
+kde_default = ""
+label = "Grow window wider"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Shrink Horizontal"
+keys = "Meta+Minus"
+kde_default = ""
+label = "Shrink window narrower"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Grow Vertical"
+keys = "Meta+Shift+Equal"
+kde_default = ""
+label = "Grow window taller"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window Shrink Vertical"
+keys = "Meta+Shift+Minus"
+kde_default = ""
+label = "Shrink window shorter"
+layer = "float"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window One Screen to the Left"
+keys = "Meta+Ctrl+Shift+Left"
+kde_default = ""
+label = "Move window to left screen"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window One Screen to the Right"
+keys = "Meta+Ctrl+Shift+Right"
+kde_default = ""
+label = "Move window to right screen"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window One Screen Up"
+keys = "Meta+Ctrl+Shift+Up"
+kde_default = ""
+label = "Move window to upper screen"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "Window One Screen Down"
+keys = "Meta+Ctrl+Shift+Down"
+kde_default = ""
+label = "Move window to lower screen"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteFocusLeft"
+keys = "Meta+Left"
+kde_default = "Meta+H"
+label = "Focus tile left"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteFocusRight"
+keys = "Meta+Right"
+kde_default = "Meta+L"
+label = "Focus tile right"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteFocusUp"
+keys = "Meta+Up"
+kde_default = "Meta+K"
+label = "Focus tile up"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteFocusDown"
+keys = "Meta+Down"
+kde_default = "Meta+J"
+label = "Focus tile down"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteShiftLeft"
+keys = "Meta+Shift+Left"
+kde_default = "Meta+Shift+H"
+label = "Move tile left"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteShiftRight"
+keys = "Meta+Shift+Right"
+kde_default = "Meta+Shift+L"
+label = "Move tile right"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteShiftUp"
+keys = "Meta+Shift+Up"
+kde_default = "Meta+Shift+K"
+label = "Move tile up"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteShiftDown"
+keys = "Meta+Shift+Down"
+kde_default = "Meta+Shift+J"
+label = "Move tile down"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteGrowWidth"
+keys = "Meta+Equal"
+kde_default = "Meta+Ctrl+L"
+label = "Grow tile width"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteShrinkWidth"
+keys = "Meta+Minus"
+kde_default = "Meta+Ctrl+H"
+label = "Shrink tile width"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteGrowHeight"
+keys = "Meta+Shift+Equal"
+kde_default = "Meta+Ctrl+J"
+label = "Grow tile height"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteShrinkHeight"
+keys = "Meta+Shift+Minus"
+kde_default = "Meta+Ctrl+K"
+label = "Shrink tile height"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteToggleFloat"
+keys = "Meta+T"
+kde_default = "Meta+F"
+label = "Toggle floating"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteRotate"
+keys = "Meta+J"
+kde_default = "Meta+R"
+label = "Rotate layout"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteNextLayout"
+keys = "Meta+Backslash"
+kde_default = "Meta+\\"
+label = "Next layout"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteTileLayout"
+keys = "none"
+kde_default = "Meta+T"
+label = "Krohnkite tile layout"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteMonocleLayout"
+keys = "none"
+kde_default = "Meta+M"
+label = "Krohnkite monocle layout"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteSetMaster"
+keys = "none"
+kde_default = "Meta+Return"
+label = "Krohnkite set master"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteDecrease"
+keys = "none"
+kde_default = "Meta+D"
+label = "Krohnkite decrease"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteIncrease"
+keys = "none"
+kde_default = "Meta+I"
+label = "Krohnkite increase"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "kwin"
+action = "KrohnkiteFloatAll"
+keys = "none"
+kde_default = "Meta+Shift+F"
+label = "Krohnkite float all"
+layer = "tile"
+previous = []
+
+[[bind]]
+group = "org.kde.krunner.desktop"
+action = "_launch"
+keys = "Meta+Space\tAlt+Space"
+kde_default = "Alt+Space\tAlt+F2\tSearch"
+label = "Application launcher"
+layer = "base"
+previous = ["Meta+Space"]
+
+[[bind]]
+group = "org.kde.konsole.desktop"
+action = "_launch"
+keys = "Meta+Return"
+kde_default = "Ctrl+Alt+T"
+label = "Terminal"
+layer = "base"
+previous = ["Meta+Return"]
+
+[[bind]]
+group = "brave-browser.desktop"
+action = "_launch"
+keys = "Meta+Shift+Return\tMeta+Shift+B"
+kde_default = ""
+label = "Brave browser"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "org.kde.dolphin.desktop"
+action = "_launch"
+keys = "Meta+Shift+F"
+kde_default = ""
+label = "File manager"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "org.kde.kate.desktop"
+action = "_launch"
+keys = "Meta+Shift+N"
+kde_default = ""
+label = "Text editor"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "dankos-keybinds-overlay.desktop"
+action = "_launch"
+keys = "Meta+K"
+kde_default = ""
+label = "Shortcut cheat sheet"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "dankos-krohnkite-toggle.desktop"
+action = "_launch"
+keys = "Meta+Shift+T"
+kde_default = ""
+label = "Toggle tiling layer"
+layer = "base"
+previous = ["Meta+Shift+T"]
+
+[[bind]]
+group = "ksmserver"
+action = "Lock Session"
+keys = "Meta+Ctrl+L\tMeta+L\tScreensaver"
+kde_default = "Meta+L\tScreensaver"
+label = "Lock screen"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "org.kde.spectacle.desktop"
+action = "_launch"
+keys = "Print\tMeta+Ctrl+C"
+kde_default = "Print"
+label = "Screenshot"
+layer = "base"
+previous = []
+
+[[bind]]
+group = "org.kde.spectacle.desktop"
+action = "RectangularRegionScreenShot"
+keys = "Meta+Shift+Print"
+kde_default = "Meta+Shift+Print"
+label = "Screenshot region"
+layer = "base"
+previous = []
+
+[[steal]]
+group = "kwin"
+action = "Overview"
+kde_default = "Meta+W"
+remove = ["Meta+W"]
+
+[[steal]]
+group = "kwin"
+action = "Window Quick Tile Left"
+kde_default = "Meta+Left"
+remove = ["Meta+Left"]
+
+[[steal]]
+group = "kwin"
+action = "Window Quick Tile Right"
+kde_default = "Meta+Right"
+remove = ["Meta+Right"]
+
+[[steal]]
+group = "kwin"
+action = "Window Quick Tile Top"
+kde_default = "Meta+Up"
+remove = ["Meta+Up"]
+
+[[steal]]
+group = "kwin"
+action = "Window Quick Tile Bottom"
+kde_default = "Meta+Down"
+remove = ["Meta+Down"]
+
+[[steal]]
+group = "kwin"
+action = "Edit Tiles"
+kde_default = "Meta+T"
+remove = ["Meta+T"]
+
+[[steal]]
+group = "plasmashell"
+action = "activate task manager entry 1"
+kde_default = "Meta+1"
+remove = ["Meta+1"]
+
+[[steal]]
+group = "plasmashell"
+action = "activate task manager entry 2"
+kde_default = "Meta+2"
+remove = ["Meta+2"]
+
+[[steal]]
+group = "plasmashell"
+action = "activate task manager entry 3"
+kde_default = "Meta+3"
+remove = ["Meta+3"]
+
+[[steal]]
+group = "plasmashell"
+action = "activate task manager entry 4"
+kde_default = "Meta+4"
+remove = ["Meta+4"]
+
+[[steal]]
+group = "kwin"
+action = "view_zoom_in"
+kde_default = "Meta+="
+remove = ["Meta+=", "Meta+Equal"]
+
+[[steal]]
+group = "kwin"
+action = "view_zoom_out"
+kde_default = "Meta+-"
+remove = ["Meta+-", "Meta+Minus"]

@@ -91,7 +91,7 @@ repo/
 - **Browser:** **Brave** (AUR `brave-bin`) — never Firefox or Chromium.
 - **Omarchy-Inspired Atmosphere on KWin 6 Wayland:**
   - **Dynamic Tiling (Optional/Toggleable):** **Krohnkite** KWin 6 script (pure JS, zero recompile).
-  - **Keyboard-First Shortcuts:** Clean Omarchy-style bindings (`Super+Return` terminal, `Super+Space` launcher, `Super+W` close window, `Super+1..9` desktops, `Super+Shift+Space` float toggle, `Super+K` shortcut cheat sheet) installed via `/etc/skel/.config/kglobalshortcutsrc`.
+  - **Keyboard-First Shortcuts:** Omarchy-style bindings on KWin 6, documented in `docs/keybinds.md`. Defaults live in `/usr/share/dankos/keybinds/defaults.toml`, ship through `/etc/xdg` and `/etc/skel`, and reach existing users through `dankos-keybinds migrate` in the updater. Super tap still opens the app menu; hold-Super remains 400 ms push-to-talk.
   - **Declarative Theme Switcher:** Palette definitions under `/usr/share/<codename>/themes/` switching Plasma colors, Konsole, and terminal themes in one action (inspired by Omarchy's `docs/theming.md` and `Wizmo-inc/plasmarchy`).
 
 ---

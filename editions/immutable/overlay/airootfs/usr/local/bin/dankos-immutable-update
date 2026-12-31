@@ -299,6 +299,7 @@ cmd_update() {
       echo "[dry-run] 3. Flatpak not installed; skipping Flatpak user-layer update"
     fi
     echo "[dry-run] 4. Run Limine post-deploy hook: ${LIMINE_SYNC_BIN}"
+    echo "[dry-run] 5. Sync DankOS keybind defaults and run per-user migration"
     return 0
   fi
 
@@ -327,6 +328,14 @@ cmd_update() {
 
   # 3. Sync Limine boot menu so new deployment + rollbacks are bootable immediately
   sync_limine
+
+  if [[ -x /usr/local/bin/dankos-keybinds-sync ]]; then
+    echo "-> Syncing DankOS keybind defaults..."
+    /usr/local/bin/dankos-keybinds-sync || true
+  elif [[ -x /usr/local/bin/dankos-keybinds ]]; then
+    echo "-> Migrating DankOS keybinds for this user..."
+    /usr/local/bin/dankos-keybinds migrate || true
+  fi
 
   echo ""
   echo "DankOS Immutable update complete. Reboot to enter the latest atomic deployment."
