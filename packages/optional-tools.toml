@@ -363,3 +363,13 @@ package = "dankos-setup-hyprland"
 default_selected = false
 status = "available"
 description = "Optional Omarchy-inspired Hyprland tiling session (hyprland, waybar, wofi, dunst, grim, slurp) with the Spawn charcoal-gray config. Pick Hyprland on the login screen; KDE Plasma 6 stays the default."
+
+[[tools]]
+id = "performance-tweaks"
+name = "CachyOS-style performance defaults"
+category = "desktop_sessions"
+method = "setup"
+package = "dankos-setup-performance"
+default_selected = true
+status = "available"
+description = "Safe laptop defaults inspired by CachyOS-Settings: sysctl, zram priority, THP madvise, I/O schedulers, ntsync, GameMode and MangoHud. Toggle off to keep stock kernel defaults. Does not enable ananicy-cpp because it conflicts with Feral GameMode."

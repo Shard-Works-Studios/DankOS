@@ -147,6 +147,14 @@ mod tests {
         assert_eq!(hypr.package, "dankos-setup-hyprland");
         assert!(!hypr.default_selected, "Hyprland must stay optional");
 
+        let perf = cat
+            .find("performance-tweaks")
+            .expect("performance toggle must exist");
+        assert_eq!(perf.category, ToolCategory::DesktopSessions);
+        assert_eq!(perf.method, InstallMethod::Setup);
+        assert_eq!(perf.package, "dankos-setup-performance");
+        assert!(perf.default_selected, "performance defaults ship enabled");
+
         let plan = InstallPlan::build(&cat, &["rumble", "kick", "x", "hyprland-session"]).unwrap();
         assert_eq!(plan.webapps.len(), 3);
         assert_eq!(plan.setups.len(), 1);

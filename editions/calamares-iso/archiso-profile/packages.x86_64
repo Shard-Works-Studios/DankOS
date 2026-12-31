@@ -89,6 +89,7 @@ python
 qemu-desktop
 qt6-wayland
 rsync
+scx-scheds
 sddm
 sdl2-compat
 sdl3

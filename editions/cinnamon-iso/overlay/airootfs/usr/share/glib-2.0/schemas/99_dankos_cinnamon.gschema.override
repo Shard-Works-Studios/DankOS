@@ -20,7 +20,7 @@ name='DankOSSpawn'
 [org.cinnamon]
 panels-enabled=['1:0:bottom']
 app-menu-icon-name='dankos-logo'
-favorite-apps=['brave-browser.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'org.x.editor.desktop', 'cinnamon-settings.desktop']
+favorite-apps=['brave-browser.desktop', 'nemo.desktop', 'dankos-gamemode.desktop', 'org.gnome.Terminal.desktop', 'org.x.editor.desktop', 'cinnamon-settings.desktop']
 system-icon='/usr/share/pixmaps/dankos-logo.png'
 alttab-switcher-style='icons+thumbnails'
 

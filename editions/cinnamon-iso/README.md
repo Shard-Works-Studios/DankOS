@@ -35,8 +35,8 @@ and the 9 wallpapers in the shared base reach the Cinnamon edition automatically
 | Path | Purpose |
 |---|---|
 | `etc/group`, `etc/gshadow` | Adds the `autologin` group with `liveuser` (LightDM requires it for auto-login) |
-| `etc/lightdm/lightdm.conf.d/50-dankos-live.conf` | Live ISO auto-login into Cinnamon (removed on install by patched `dankos-cleanup-live`) |
-| `etc/lightdm/lightdm.conf.d/60-dankos-greeter.conf` | Slick Greeter + Cinnamon session for installed users |
+| `etc/lightdm/lightdm.conf.d/50-dankos-live.conf` | Live ISO auto-login into Cinnamon Wayland (removed on install by patched `dankos-cleanup-live`) |
+| `etc/lightdm/lightdm.conf.d/60-dankos-greeter.conf` | Slick Greeter + Cinnamon Wayland session for installed users; X11 `cinnamon` stays selectable |
 | `etc/lightdm/slick-greeter.conf` | Login screen: Cyber Shrine 4K wallpaper, `#070708` background, DankOS logo, Adwaita-dark |
 | `usr/share/glib-2.0/schemas/99_dankos_cinnamon.gschema.override` | Dark theme, Papirus-Dark icons, Cyber Shrine wallpaper, DankOSSpawn shell theme, bottom panel, `dankos-logo` menu icon, Brave/Nemo/Terminal favorites, gnome-terminal default, Mint-style desktop icons |
 | `etc/skel/.config/gtk-3.0/gtk.css`, `etc/skel/.config/gtk-4.0/gtk.css` | Spawn cyan `#3CC8D2` accent override |

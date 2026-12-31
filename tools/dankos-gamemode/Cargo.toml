@@ -1,0 +1,10 @@
+[package]
+name = "dankos-gamemode"
+version = "0.1.0"
+edition = "2021"
+description = "DankOS SteamOS-style Game Mode session switcher for SDDM, LightDM, Plasma, and Cinnamon."
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

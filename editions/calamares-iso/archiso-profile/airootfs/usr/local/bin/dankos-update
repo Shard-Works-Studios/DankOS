@@ -20,6 +20,8 @@ Options:
   --notify    Check pending updates and send a KDE desktop notification
               with a one-click "Update Now" action when updates exist.
   --dry-run   Print planned update actions without modifying the system.
+  --apply-features
+              Apply DankOS Game Mode, Wayland, Vulkan, and performance files.
   -h, --help  Show this help message and exit.
 EOF
 }
@@ -36,6 +38,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --dry-run)
       DRY_RUN=1
+      shift
+      ;;
+    --apply-features)
+      MODE="features"
       shift
       ;;
     -h|--help)
@@ -171,6 +177,7 @@ cmd_update() {
     fi
     echo "[dry-run] 4. Close paired post-update Snapper snapshot and run limine-snapper-sync (if active)"
     echo "[dry-run] 5. Check for orphan packages (pacman -Qtdq)"
+    echo "[dry-run] 6. Apply DankOS Game Mode, Wayland, Vulkan, and performance files"
     return 0
   fi
 
@@ -241,6 +248,11 @@ cmd_update() {
     fi
   fi
 
+  if [[ -x /usr/local/bin/dankos-apply-features ]]; then
+    echo "-> Applying DankOS Game Mode, Wayland, Vulkan, and performance files..."
+    run_priv /usr/local/bin/dankos-apply-features || true
+  fi
+
   echo ""
   echo "DankOS update complete."
   pause_if_requested
@@ -255,5 +267,12 @@ case "$MODE" in
     ;;
   update)
     cmd_update
+    ;;
+  features)
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo "[dry-run] Apply DankOS Game Mode, Wayland, Vulkan, and performance files"
+      exit 0
+    fi
+    run_priv /usr/local/bin/dankos-apply-features
     ;;
 esac
