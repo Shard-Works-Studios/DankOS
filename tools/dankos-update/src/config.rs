@@ -58,10 +58,8 @@ impl UpdateConfig {
                         }
                     }
                 }
-                "deployments_dir" | "ARKDEP_DEPLOYMENTS_DIR" => {
-                    if !value.is_empty() {
-                        self.deployments_dir = PathBuf::from(value);
-                    }
+                "deployments_dir" | "ARKDEP_DEPLOYMENTS_DIR" if !value.is_empty() => {
+                    self.deployments_dir = PathBuf::from(value);
                 }
                 _ => {}
             }
@@ -78,15 +76,11 @@ impl UpdateConfig {
                         }
                     }
                 }
-                "ARKDEP_DEPLOYMENTS_DIR" => {
-                    if !value.is_empty() {
-                        self.deployments_dir = PathBuf::from(value);
-                    }
+                "ARKDEP_DEPLOYMENTS_DIR" if !value.is_empty() => {
+                    self.deployments_dir = PathBuf::from(value);
                 }
-                "DANKOS_IMMUTABLE_REPO_URL" => {
-                    if self.image_stream_url.is_empty() {
-                        self.image_stream_url = value;
-                    }
+                "DANKOS_IMMUTABLE_REPO_URL" if self.image_stream_url.is_empty() => {
+                    self.image_stream_url = value;
                 }
                 _ => {}
             }
