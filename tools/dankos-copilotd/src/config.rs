@@ -1,5 +1,3 @@
-//! Configuration: ~/.config/dankos/copilot.toml (falls back to defaults).
-
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
@@ -27,7 +25,6 @@ pub enum Backend {
 #[serde(default, deny_unknown_fields)]
 pub struct Endpoint {
     pub url: String,
-    /// File holding the bearer token (kept out of the config itself).
     pub token_file: String,
 }
 
@@ -35,14 +32,12 @@ pub struct Endpoint {
 #[serde(default, deny_unknown_fields)]
 pub struct Local {
     pub url: String,
-    /// Pause the local backend while a game / Blender / OBS is running.
     pub pause_when_busy: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Gaming {
-    /// Process names that count as "busy" (matched against /proc/*/comm).
     pub busy_processes: Vec<String>,
 }
 
@@ -51,7 +46,7 @@ impl Default for Config {
         Self {
             hold_ms: 400,
             max_record_secs: 30,
-            backend: Backend::Lan,
+            backend: Backend::Local,
             lan: Endpoint {
                 url: "http://dankbot.local:8765".into(),
                 token_file: "~/.config/dankos/copilot.token".into(),
@@ -112,7 +107,6 @@ impl Config {
         }
     }
 
-    /// Endpoint and token file for the selected backend.
     pub fn endpoint(&self) -> (&str, &str) {
         match self.backend {
             Backend::Lan => (&self.lan.url, &self.lan.token_file),
@@ -131,7 +125,7 @@ mod tests {
         let text = include_str!("../../../docs/copilot/config.example.toml");
         let cfg: Config = toml::from_str(text).unwrap();
         assert_eq!(cfg.hold_ms, 400);
-        assert_eq!(cfg.backend, Backend::Lan);
+        assert_eq!(cfg.backend, Backend::Local);
         assert!(cfg.gaming.busy_processes.contains(&"obs".to_string()));
     }
 

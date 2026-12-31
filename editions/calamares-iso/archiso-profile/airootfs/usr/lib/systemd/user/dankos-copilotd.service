@@ -1,0 +1,13 @@
+[Unit]
+Description=DankOS Copilot hold-Super push-to-talk
+PartOf=graphical-session.target
+After=graphical-session.target dankos-voice.service
+Wants=dankos-voice.service
+
+[Service]
+ExecStart=/usr/local/bin/dankos-copilotd
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

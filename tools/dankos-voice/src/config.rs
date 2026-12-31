@@ -1,0 +1,91 @@
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    pub listen: String,
+    pub whisper_model: String,
+    pub ollama_url: String,
+    pub ollama_model: String,
+    pub ollama_unit: String,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            listen: "127.0.0.1:8765".into(),
+            whisper_model: "base.en".into(),
+            ollama_url: "http://127.0.0.1:11434".into(),
+            ollama_model: "qwen2.5:3b".into(),
+            ollama_unit: "dankos-ollama.service".into(),
+        }
+    }
+}
+
+impl Config {
+    pub fn load() -> Self {
+        let mut cfg = Self::default();
+        let path = config_path();
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Ok(parsed) = toml::from_str::<Config>(&text) {
+                cfg = parsed;
+            }
+        }
+        if let Ok(v) = std::env::var("DANKOS_VOICE_LISTEN") {
+            cfg.listen = v;
+        }
+        if let Ok(v) = std::env::var("DANKOS_VOICE_WHISPER_MODEL") {
+            cfg.whisper_model = v;
+        }
+        if let Ok(v) = std::env::var("DANKOS_VOICE_OLLAMA_MODEL") {
+            cfg.ollama_model = v;
+        }
+        if let Ok(v) = std::env::var("DANKOS_VOICE_OLLAMA_URL") {
+            cfg.ollama_url = v;
+        }
+        cfg
+    }
+
+    pub fn whisper_path(&self) -> PathBuf {
+        if self.whisper_model.ends_with(".bin") {
+            PathBuf::from(&self.whisper_model)
+        } else {
+            data_dir().join(format!("ggml-{}.bin", self.whisper_model))
+        }
+    }
+
+    pub fn whisper_url(&self) -> String {
+        format!(
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-{}.bin",
+            self.whisper_model.trim_end_matches(".bin")
+        )
+    }
+}
+
+pub fn home_dir() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
+}
+
+pub fn data_dir() -> PathBuf {
+    if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+        PathBuf::from(xdg).join("dankos/voice")
+    } else {
+        home_dir().join(".local/share/dankos/voice")
+    }
+}
+
+fn config_path() -> PathBuf {
+    if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
+        PathBuf::from(xdg).join("dankos/voice.toml")
+    } else {
+        home_dir().join(".config/dankos/voice.toml")
+    }
+}
+
+pub fn ensure_parent(path: &Path) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    Ok(())
+}

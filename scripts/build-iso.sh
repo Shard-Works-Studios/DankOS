@@ -21,7 +21,7 @@ if ! command -v mkarchiso >/dev/null 2>&1 || ! command -v limine >/dev/null 2>&1
       -w /build \
       archlinux:latest \
       bash -euo pipefail -c '
-        pacman -Syu --noconfirm archiso limine
+        pacman -Syu --noconfirm archiso limine rust cmake gcc clang make
         ./scripts/build-iso.sh
       '
   fi
@@ -35,15 +35,19 @@ mkdir -p "${WORK_DIR}" "${OUT_DIR}"
 BUILD_PROFILE="${WORK_DIR}/staged-profile"
 cp -a "${PROFILE_DIR}" "${BUILD_PROFILE}"
 
-GPU_DETECT_DIR="${REPO_ROOT}/tools/dankos-gpu-detect"
 if ! command -v cargo >/dev/null 2>&1; then
   if command -v pacman >/dev/null 2>&1 && [[ "$(id -u)" -eq 0 ]]; then
-    pacman -S --noconfirm --needed rust
+    pacman -S --noconfirm --needed rust cmake gcc clang make
   else
-    echo "error: cargo is required to build dankos-gpu-detect." >&2
+    echo "error: cargo is required to build DankOS ISO tools." >&2
     exit 1
   fi
 fi
+if command -v pacman >/dev/null 2>&1 && [[ "$(id -u)" -eq 0 ]]; then
+  pacman -S --noconfirm --needed cmake gcc clang make
+fi
+
+GPU_DETECT_DIR="${REPO_ROOT}/tools/dankos-gpu-detect"
 echo "Building dankos-gpu-detect (release)..."
 cargo build --release --locked --manifest-path "${GPU_DETECT_DIR}/Cargo.toml"
 install -Dm755 "${GPU_DETECT_DIR}/target/release/dankos-gpu-detect" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-gpu-detect"
@@ -51,6 +55,34 @@ if [[ "$(readlink "${BUILD_PROFILE}/airootfs/usr/lib/systemd/user-environment-ge
   echo "error: 30-dankos-kwin-drm generator symlink is missing from the staged profile." >&2
   exit 1
 fi
+
+COPILOT_DIR="${REPO_ROOT}/tools/dankos-copilotd"
+echo "Building dankos-copilotd (release)..."
+cargo build --release --locked --manifest-path "${COPILOT_DIR}/Cargo.toml"
+install -Dm755 "${COPILOT_DIR}/target/release/dankos-copilotd" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-copilotd"
+
+VOICE_DIR="${REPO_ROOT}/tools/dankos-voice"
+echo "Building dankos-voice (release)..."
+cargo build --release --locked --manifest-path "${VOICE_DIR}/Cargo.toml"
+install -Dm755 "${VOICE_DIR}/target/release/dankos-voice" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-voice"
+
+for required in \
+  airootfs/usr/local/bin/dankos-copilotd \
+  airootfs/usr/local/bin/dankos-voice \
+  airootfs/usr/local/bin/dankos-pacman-keyring \
+  airootfs/usr/lib/systemd/user/dankos-copilotd.service \
+  airootfs/usr/lib/systemd/user/dankos-voice.service \
+  airootfs/etc/systemd/user/graphical-session.target.wants/dankos-copilotd.service \
+  airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.service \
+  airootfs/etc/udev/rules.d/70-dankos-copilot.rules \
+  airootfs/etc/skel/.config/dankos/copilot.toml \
+  airootfs/etc/xdg/kwalletrc
+do
+  if [[ ! -e "${BUILD_PROFILE}/${required}" && ! -L "${BUILD_PROFILE}/${required}" ]]; then
+    echo "error: staged profile is missing ${required}" >&2
+    exit 1
+  fi
+done
 
 if [[ -f "${LOCAL_REPO_DIR}/dankos.db.tar.zst" ]]; then
   echo "Local DankOS repo detected at ${LOCAL_REPO_DIR} — enabling [dankos] in staged profile..."

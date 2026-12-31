@@ -1,0 +1,22 @@
+[package]
+name = "dankos-voice"
+version = "0.1.0"
+edition = "2021"
+description = "DankOS local DankBot voice server: Whisper speech-to-text and Ollama replies on 127.0.0.1:8765."
+license = "MIT"
+
+[dependencies]
+hound = "3.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny_http = "0.12"
+toml = "0.8"
+ureq = { version = "2", features = ["json"] }
+whisper-rs = "0.16"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
