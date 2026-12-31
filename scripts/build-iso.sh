@@ -78,7 +78,7 @@ for required in \
   airootfs/etc/skel/.config/dankos/copilot.toml \
   airootfs/etc/xdg/kwalletrc
 do
-  if [[ ! -e "${BUILD_PROFILE}/${required}" ]]; then
+  if [[ ! -e "${BUILD_PROFILE}/${required}" && ! -L "${BUILD_PROFILE}/${required}" ]]; then
     echo "error: staged profile is missing ${required}" >&2
     exit 1
   fi
