@@ -50,6 +50,8 @@ pub struct InstalledApp {
     pub desktop_id: Option<String>,
     pub removable: bool,
     pub immutable_notice: Option<String>,
+    pub icon: Option<String>,
+    pub category: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +63,8 @@ pub struct AvailableApp {
     pub source: PackageSource,
     pub installed: bool,
     pub votes: Option<u64>,
+    pub icon: Option<String>,
+    pub category: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,6 +170,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Flatpak,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "com.vysp3r.ProtonPlus".to_string(),
@@ -175,6 +181,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Flatpak,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "com.usebottles.bottles".to_string(),
@@ -184,6 +192,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Flatpak,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "net.blockbench.Blockbench".to_string(),
@@ -193,6 +203,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Flatpak,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "lutris".to_string(),
@@ -202,6 +214,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "goverlay".to_string(),
@@ -211,6 +225,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "protontricks".to_string(),
@@ -220,6 +236,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "lact".to_string(),
@@ -229,6 +247,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "prismlauncher".to_string(),
@@ -238,6 +258,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "openrgb".to_string(),
@@ -247,6 +269,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "blender".to_string(),
@@ -256,6 +280,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "godot".to_string(),
@@ -265,6 +291,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "obs-studio".to_string(),
@@ -274,6 +302,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "virt-manager".to_string(),
@@ -283,6 +313,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Arch,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
         AvailableApp {
             id: "heroic-games-launcher-bin".to_string(),
@@ -292,6 +324,8 @@ pub fn curated_catalog() -> Vec<AvailableApp> {
             source: PackageSource::Aur,
             installed: false,
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         },
     ]
 }

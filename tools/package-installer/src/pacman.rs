@@ -10,8 +10,11 @@ pub fn validate_package_name(name: &str) -> bool {
     if name.is_empty() || name.len() > 128 || name.starts_with('-') {
         return false;
     }
-    name.bytes()
-        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'@' | b'.' | b'_' | b'+' | b'-'))
+    name.bytes().all(|b| {
+        b.is_ascii_lowercase()
+            || b.is_ascii_digit()
+            || matches!(b, b'@' | b'.' | b'_' | b'+' | b'-')
+    })
 }
 
 pub fn parse_pacman_q(stdout: &str) -> Vec<(String, String)> {
@@ -82,7 +85,7 @@ pub fn parse_pacman_ss(stdout: &str, installed_ids: &HashSet<String>) -> Vec<Ava
                     let description = curated_description(pkg_name)
                         .map(str::to_string)
                         .filter(|s| !s.is_empty())
-                        .or_else(|| {
+                        .or({
                             if raw_desc.is_empty() {
                                 None
                             } else {
@@ -98,6 +101,8 @@ pub fn parse_pacman_ss(stdout: &str, installed_ids: &HashSet<String>) -> Vec<Ava
                         source: PackageSource::Arch,
                         installed: is_installed || installed_ids.contains(pkg_name),
                         votes: None,
+                        icon: None,
+                        category: "Apps".to_string(),
                     });
                 }
             }
@@ -121,9 +126,7 @@ pub fn list_installed(edition: Edition, desktop_entries: &[DesktopEntry]) -> Vec
     };
 
     let info_map: HashMap<String, (String, String)> = match info_out {
-        Ok(out) if out.status.success() => {
-            parse_pacman_qi(&String::from_utf8_lossy(&out.stdout))
-        }
+        Ok(out) if out.status.success() => parse_pacman_qi(&String::from_utf8_lossy(&out.stdout)),
         _ => HashMap::new(),
     };
 
@@ -174,7 +177,7 @@ pub fn list_installed(edition: Edition, desktop_entries: &[DesktopEntry]) -> Vec
             .map(str::to_string)
             .or_else(|| matched_desktop.and_then(|d| d.comment.clone()))
             .filter(|s| !s.is_empty())
-            .or_else(|| {
+            .or({
                 if info_desc.is_empty() {
                     None
                 } else {
@@ -182,7 +185,9 @@ pub fn list_installed(edition: Edition, desktop_entries: &[DesktopEntry]) -> Vec
                 }
             })
             .unwrap_or_else(|| match source {
-                PackageSource::Aur => "Community package built from the Arch User Repository.".to_string(),
+                PackageSource::Aur => {
+                    "Community package built from the Arch User Repository.".to_string()
+                }
                 _ => "Official Arch Linux system package.".to_string(),
             });
 
@@ -196,13 +201,19 @@ pub fn list_installed(edition: Edition, desktop_entries: &[DesktopEntry]) -> Vec
         apps.push(InstalledApp {
             id: pkg_name,
             name: display_name,
-            version: if info_ver.is_empty() { version } else { info_ver },
+            version: if info_ver.is_empty() {
+                version
+            } else {
+                info_ver
+            },
             description,
             source,
             exec_command: matched_desktop.and_then(|d| d.exec.clone()),
             desktop_id: matched_desktop.map(|d| d.id.clone()),
             removable,
             immutable_notice,
+            icon: matched_desktop.and_then(|d| d.icon.clone()),
+            category: "Apps".to_string(),
         });
     }
 
@@ -236,7 +247,11 @@ pub fn install(pkg: &str, edition: Edition) -> ActionResult {
             "Package name failed safety validation.",
         );
     }
-    run_helper(&["install", pkg], &format!("Installed {pkg}"), &format!("Failed to install {pkg}"))
+    run_helper(
+        &["install", pkg],
+        &format!("Installed {pkg}"),
+        &format!("Failed to install {pkg}"),
+    )
 }
 
 pub fn remove(pkg: &str, edition: Edition) -> ActionResult {
@@ -252,7 +267,11 @@ pub fn remove(pkg: &str, edition: Edition) -> ActionResult {
             "Package name failed safety validation.",
         );
     }
-    run_helper(&["remove", pkg], &format!("Removed {pkg}"), &format!("Failed to remove {pkg}"))
+    run_helper(
+        &["remove", pkg],
+        &format!("Removed {pkg}"),
+        &format!("Failed to remove {pkg}"),
+    )
 }
 
 pub fn install_local_package(pkg_file: &str, edition: Edition) -> ActionResult {
@@ -267,6 +286,10 @@ pub fn install_local_package(pkg_file: &str, edition: Edition) -> ActionResult {
         &format!("Installed local package {pkg_file}"),
         &format!("Failed to install local package {pkg_file}"),
     )
+}
+
+pub fn run_helper_public(args: &[&str], ok_msg: &str, err_msg: &str) -> ActionResult {
+    run_helper(args, ok_msg, err_msg)
 }
 
 fn run_helper(args: &[&str], ok_msg: &str, err_msg: &str) -> ActionResult {

@@ -50,6 +50,8 @@ pub fn parse_flatpak_list(stdout: &str) -> Vec<InstalledApp> {
             desktop_id: Some(id.to_string()),
             removable: true,
             immutable_notice: None,
+            icon: None,
+            category: "Apps".to_string(),
         });
     }
     apps
@@ -92,6 +94,8 @@ pub fn parse_flatpak_search(stdout: &str, installed_ids: &HashSet<String>) -> Ve
             source: PackageSource::Flatpak,
             installed: installed_ids.contains(id),
             votes: None,
+            icon: None,
+            category: "Apps".to_string(),
         });
     }
     apps
@@ -99,7 +103,11 @@ pub fn parse_flatpak_search(stdout: &str, installed_ids: &HashSet<String>) -> Ve
 
 pub fn list_installed() -> Vec<InstalledApp> {
     let Ok(output) = Command::new("flatpak")
-        .args(["list", "--app", "--columns=application,name,version,description"])
+        .args([
+            "list",
+            "--app",
+            "--columns=application,name,version,description",
+        ])
         .output()
     else {
         return Vec::new();
@@ -155,7 +163,10 @@ pub fn install(app_id: &str) -> ActionResult {
             )
             .trim(),
         ),
-        Err(e) => ActionResult::err(format!("flatpak command failed for {app_id}"), e.to_string()),
+        Err(e) => ActionResult::err(
+            format!("flatpak command failed for {app_id}"),
+            e.to_string(),
+        ),
     }
 }
 
@@ -183,7 +194,10 @@ pub fn remove(app_id: &str) -> ActionResult {
             )
             .trim(),
         ),
-        Err(e) => ActionResult::err(format!("flatpak uninstall failed for {app_id}"), e.to_string()),
+        Err(e) => ActionResult::err(
+            format!("flatpak uninstall failed for {app_id}"),
+            e.to_string(),
+        ),
     }
 }
 

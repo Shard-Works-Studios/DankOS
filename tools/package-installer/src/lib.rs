@@ -1,4 +1,5 @@
 pub mod appimage;
+pub mod appstream;
 pub mod aur;
 pub mod backends;
 pub mod desktop;
@@ -7,3 +8,4 @@ pub mod flatpak;
 pub mod gui;
 pub mod model;
 pub mod pacman;
+pub mod updater;

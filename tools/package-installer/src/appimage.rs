@@ -107,12 +107,13 @@ fn try_extract_metadata(appimage_path: &Path, slug: &str, icons_dir: &Path) -> E
             }
             if meta.icon_path.is_none() {
                 if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-                    if matches!(ext.to_ascii_lowercase().as_str(), "png" | "svg") && path.is_file() {
-                        if fs::create_dir_all(icons_dir).is_ok() {
-                            let dest_icon = icons_dir.join(format!("{slug}.{ext}"));
-                            if fs::copy(&path, &dest_icon).is_ok() {
-                                meta.icon_path = Some(dest_icon);
-                            }
+                    if matches!(ext.to_ascii_lowercase().as_str(), "png" | "svg")
+                        && path.is_file()
+                        && fs::create_dir_all(icons_dir).is_ok()
+                    {
+                        let dest_icon = icons_dir.join(format!("{slug}.{ext}"));
+                        if fs::copy(&path, &dest_icon).is_ok() {
+                            meta.icon_path = Some(dest_icon);
                         }
                     }
                 }
@@ -166,12 +167,9 @@ pub fn install_appimage_in(
     }
 
     let extracted = try_extract_metadata(&dest_appimage, &slug, icons_dir);
-    let display_name = extracted.name.unwrap_or_else(|| {
-        raw_stem
-            .replace(['-', '_'], " ")
-            .trim()
-            .to_string()
-    });
+    let display_name = extracted
+        .name
+        .unwrap_or_else(|| raw_stem.replace(['-', '_'], " ").trim().to_string());
     let description = curated_description(&slug)
         .map(str::to_string)
         .or(extracted.comment)
@@ -194,7 +192,10 @@ pub fn install_appimage_in(
     let exec_line = if has_libfuse2() {
         format!("\"{}\"", dest_appimage.display())
     } else {
-        format!("env APPIMAGE_EXTRACT_AND_RUN=1 \"{}\"", dest_appimage.display())
+        format!(
+            "env APPIMAGE_EXTRACT_AND_RUN=1 \"{}\"",
+            dest_appimage.display()
+        )
     };
 
     let desktop_contents = format!(
@@ -245,10 +246,12 @@ pub fn list_installed_in(apps_dir: &Path, desktop_dir: &Path) -> Vec<InstalledAp
             let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
             let slug = stem.strip_prefix("dankos-appimage-").unwrap_or(stem);
             if let Some(entry) = parse_desktop_entry(stem, &contents) {
-                let app_path = entry
-                    .appimage_path
-                    .clone()
-                    .unwrap_or_else(|| apps_dir.join(format!("{slug}.AppImage")).to_string_lossy().to_string());
+                let app_path = entry.appimage_path.clone().unwrap_or_else(|| {
+                    apps_dir
+                        .join(format!("{slug}.AppImage"))
+                        .to_string_lossy()
+                        .to_string()
+                });
                 seen_paths.insert(app_path.clone());
                 apps.push(installed_from_desktop(slug, &entry, app_path));
             }
@@ -270,7 +273,10 @@ pub fn list_installed_in(apps_dir: &Path, desktop_dir: &Path) -> Vec<InstalledAp
             if seen_paths.contains(&path_str) {
                 continue;
             }
-            let raw_stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("appimage");
+            let raw_stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("appimage");
             let slug = slugify(raw_stem);
             apps.push(InstalledApp {
                 id: slug.clone(),
@@ -278,12 +284,16 @@ pub fn list_installed_in(apps_dir: &Path, desktop_dir: &Path) -> Vec<InstalledAp
                 version: "AppImage".to_string(),
                 description: curated_description(&slug)
                     .map(str::to_string)
-                    .unwrap_or_else(|| "Portable Linux AppImage stored in ~/Applications.".to_string()),
+                    .unwrap_or_else(|| {
+                        "Portable Linux AppImage stored in ~/Applications.".to_string()
+                    }),
                 source: PackageSource::AppImage,
                 exec_command: Some(path_str),
                 desktop_id: None,
                 removable: true,
                 immutable_notice: None,
+                icon: None,
+                category: "Apps".to_string(),
             });
         }
     }
@@ -306,6 +316,8 @@ fn installed_from_desktop(slug: &str, entry: &DesktopEntry, app_path: String) ->
         desktop_id: Some(entry.id.clone()),
         removable: true,
         immutable_notice: None,
+        icon: None,
+        category: "Apps".to_string(),
     }
 }
 
@@ -394,7 +406,10 @@ pub fn launch_appimage(path: &Path) -> ActionResult {
         .spawn()
     {
         Ok(_) => ActionResult::ok(
-            format!("Launched {}", path.file_name().unwrap_or_default().to_string_lossy()),
+            format!(
+                "Launched {}",
+                path.file_name().unwrap_or_default().to_string_lossy()
+            ),
             String::new(),
         ),
         Err(e) => ActionResult::err("Failed to launch AppImage", e.to_string()),

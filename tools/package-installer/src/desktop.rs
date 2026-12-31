@@ -53,10 +53,8 @@ pub fn parse_desktop_entry(id: &str, contents: &str) -> Option<DesktopEntry> {
             "Type" => entry_type = value.to_string(),
             "Name" => name = Some(value.to_string()),
             "Comment" | "GenericName" => {
-                if comment.is_none() || key == "Comment" {
-                    if !value.is_empty() {
-                        comment = Some(value.to_string());
-                    }
+                if (comment.is_none() || key == "Comment") && !value.is_empty() {
+                    comment = Some(value.to_string());
                 }
             }
             "Exec" => exec = Some(value.to_string()),
@@ -174,7 +172,18 @@ pub fn clean_exec_tokens(exec: &str) -> Vec<String> {
         .filter(|tok| {
             !matches!(
                 tok.as_str(),
-                "%f" | "%F" | "%u" | "%U" | "%d" | "%D" | "%n" | "%N" | "%i" | "%c" | "%k" | "%v" | "%m"
+                "%f" | "%F"
+                    | "%u"
+                    | "%U"
+                    | "%d"
+                    | "%D"
+                    | "%n"
+                    | "%N"
+                    | "%i"
+                    | "%c"
+                    | "%k"
+                    | "%v"
+                    | "%m"
             )
         })
         .collect()
@@ -238,10 +247,9 @@ pub fn launch_app(app: &InstalledApp) -> ActionResult {
                     .spawn();
                 return match spawned {
                     Ok(_) => ActionResult::ok(format!("Launched {}", app.name), String::new()),
-                    Err(err) => ActionResult::err(
-                        format!("Failed to launch {}", app.name),
-                        err.to_string(),
-                    ),
+                    Err(err) => {
+                        ActionResult::err(format!("Failed to launch {}", app.name), err.to_string())
+                    }
                 };
             }
             ActionResult::err(

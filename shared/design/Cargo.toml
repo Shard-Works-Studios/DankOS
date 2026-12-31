@@ -1,0 +1,13 @@
+[package]
+name = "dankos-design"
+version = "0.2.0"
+edition = "2021"
+description = "Shared DankOS design tokens, Qt theme generation, and iced widgets"
+license = "MIT"
+
+[dependencies]
+iced = { version = "0.14", features = ["svg", "image"] }
+serde = { version = "1", features = ["derive"] }
+
+[build-dependencies]
+serde_json = "1"

@@ -47,7 +47,7 @@ pub fn parse_aur_rpc_json(
     let parsed: AurSearchResponse =
         serde_json::from_str(body).map_err(|e| format!("AUR JSON parse error: {e}"))?;
     let mut results = parsed.results;
-    results.sort_by(|a, b| b.num_votes.cmp(&a.num_votes));
+    results.sort_by_key(|a| std::cmp::Reverse(a.num_votes));
     let apps = results
         .into_iter()
         .filter(|pkg| !pkg.name.is_empty())
@@ -66,6 +66,8 @@ pub fn parse_aur_rpc_json(
                 source: PackageSource::Aur,
                 installed,
                 votes: Some(pkg.num_votes),
+                icon: None,
+                category: "Apps".to_string(),
             }
         })
         .collect();
@@ -82,7 +84,14 @@ pub fn search(query: &str, installed_ids: &HashSet<String>) -> Result<Vec<Availa
         url_encode(trimmed)
     );
     let output = Command::new("curl")
-        .args(["-fsSL", "--max-time", "8", "-A", "dankos-package-installer/0.1", &url])
+        .args([
+            "-fsSL",
+            "--max-time",
+            "8",
+            "-A",
+            "dankos-package-installer/0.1",
+            &url,
+        ])
         .output()
         .map_err(|e| format!("AUR search unavailable (curl error: {e})"))?;
     if !output.status.success() {
@@ -205,21 +214,19 @@ pub fn install(pkg: &str, edition: Edition) -> ActionResult {
         }
     }
 
-    let built_pkg = fs::read_dir(&build_dir)
-        .ok()
-        .and_then(|entries| {
-            entries.flatten().find_map(|entry| {
-                let name = entry.file_name().to_string_lossy().to_string();
-                if name.ends_with(".pkg.tar.zst")
-                    || name.ends_with(".pkg.tar.xz")
-                    || name.ends_with(".pkg.tar.gz")
-                {
-                    Some(entry.path())
-                } else {
-                    None
-                }
-            })
-        });
+    let built_pkg = fs::read_dir(&build_dir).ok().and_then(|entries| {
+        entries.flatten().find_map(|entry| {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.ends_with(".pkg.tar.zst")
+                || name.ends_with(".pkg.tar.xz")
+                || name.ends_with(".pkg.tar.gz")
+            {
+                Some(entry.path())
+            } else {
+                None
+            }
+        })
+    });
 
     let result = match built_pkg {
         Some(pkg_path) => install_local_package(&pkg_path.to_string_lossy(), edition),
