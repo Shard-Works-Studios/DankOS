@@ -6,8 +6,7 @@ pub trait ChatModel: Send + Sync {
 }
 
 pub struct OllamaChat {
-    pub url: String,
-    pub model: String,
+    pub cfg: crate::config::Config,
 }
 
 #[derive(Deserialize)]
@@ -22,16 +21,18 @@ struct ChatMessage {
 
 impl ChatModel for OllamaChat {
     fn complete(&self, transcript: &str, running_apps: &[String]) -> Result<String, String> {
-        let endpoint = format!("{}/api/chat", self.url.trim_end_matches('/'));
+        crate::models::ensure_ollama_model(&self.cfg)?;
+        crate::models::start_ollama(&self.cfg)?;
+        let endpoint = format!("{}/api/chat", self.cfg.ollama_url.trim_end_matches('/'));
         let apps = if running_apps.is_empty() {
             "none listed".to_string()
         } else {
             running_apps.join(", ")
         };
         let body = json!({
-            "model": self.model,
+            "model": self.cfg.ollama_model,
             "stream": false,
-            "keep_alive": "2m",
+            "keep_alive": 0,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": format!("Running apps: {apps}\nUser said: {transcript}")}

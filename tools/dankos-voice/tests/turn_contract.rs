@@ -1,6 +1,6 @@
 use dankos_voice::llm::ChatModel;
 use dankos_voice::protocol::{decode_base64, TurnResponse};
-use dankos_voice::server::{handle_turn, serve, App};
+use dankos_voice::server::{handle_turn, serve_with_idle, App};
 use dankos_voice::stt::SpeechToText;
 use hound::{SampleFormat, WavSpec, WavWriter};
 use std::io::{Cursor, Read, Write};
@@ -139,7 +139,7 @@ fn http_health_and_turn_contract() {
     let listen = format!("127.0.0.1:{port}");
     let listen_thread = listen.clone();
     thread::spawn(move || {
-        let _ = serve(&listen_thread, mock_app());
+        let _ = serve_with_idle(&listen_thread, mock_app(), 0);
     });
     wait_health(port);
 
@@ -167,6 +167,18 @@ fn http_health_and_turn_contract() {
     assert_eq!(resp.reply, "Opening Spawn.");
     assert_eq!(resp.actions[0].kind, "launch_app");
     let _ = decode_base64("YQ==").unwrap();
+}
+
+#[test]
+fn server_exits_after_idle() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let listen = format!("127.0.0.1:{port}");
+    let started = std::time::Instant::now();
+    serve_with_idle(&listen, mock_app(), 1).unwrap();
+    assert!(started.elapsed() >= Duration::from_secs(1));
+    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 fn wait_health(port: u16) {

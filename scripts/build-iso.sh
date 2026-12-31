@@ -72,8 +72,14 @@ for required in \
   airootfs/usr/local/bin/dankos-pacman-keyring \
   airootfs/usr/lib/systemd/user/dankos-copilotd.service \
   airootfs/usr/lib/systemd/user/dankos-voice.service \
+  airootfs/usr/lib/systemd/user/dankos-voice.socket \
+  airootfs/usr/lib/systemd/user/dankos-voice-fetch.service \
   airootfs/etc/systemd/user/graphical-session.target.wants/dankos-copilotd.service \
-  airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.service \
+  airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.socket \
+  airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service \
+  airootfs/usr/lib/systemd/user/dankos-grokbot.service \
+  airootfs/usr/local/bin/dankos-grokbot-enable \
+  airootfs/etc/systemd/user/graphical-session.target.wants/dankos-grokbot.service \
   airootfs/etc/udev/rules.d/70-dankos-copilot.rules \
   airootfs/etc/skel/.config/dankos/copilot.toml \
   airootfs/etc/xdg/kwalletrc

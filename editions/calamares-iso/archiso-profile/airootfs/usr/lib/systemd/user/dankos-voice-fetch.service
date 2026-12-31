@@ -1,0 +1,12 @@
+[Unit]
+Description=Download DankBot voice models once
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!%h/.local/share/dankos/voice/models.ready
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dankos-voice --fetch-models
+
+[Install]
+WantedBy=graphical-session.target

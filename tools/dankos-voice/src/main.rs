@@ -22,15 +22,16 @@ fn main() {
 
 fn run() -> Result<(), String> {
     let cfg = Config::load();
-    let ready = Arc::new(AtomicBool::new(false));
-    models::spawn_fetch(cfg.clone(), ready.clone());
+    if std::env::args().any(|arg| arg == "--fetch-models") {
+        return models::fetch_models(&cfg);
+    }
+    let ready = Arc::new(AtomicBool::new(models::models_ready(&cfg)));
     let app = App {
-        stt: Arc::new(WhisperStt::new(cfg.whisper_path())),
-        llm: Arc::new(OllamaChat {
-            url: cfg.ollama_url.clone(),
-            model: cfg.ollama_model.clone(),
-        }),
+        stt: Arc::new(WhisperStt::new(cfg.clone())),
+        llm: Arc::new(OllamaChat { cfg: cfg.clone() }),
         ready,
     };
-    server::serve(&cfg.listen, app)
+    let result = server::serve_with_idle(&cfg.listen, app, cfg.idle_secs);
+    models::stop_ollama(&cfg);
+    result
 }

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+UNIT_SRC="/usr/lib/systemd/user/dankos-grokbot.service"
+MODE="enable"
+
+if [[ "${1:-}" == "--strip-autostart" ]]; then
+  MODE="strip"
+elif [[ "${1:-}" == "--dry-run" ]]; then
+  MODE="dry-run"
+elif [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<'EOF'
+Usage: dankos-grokbot-enable [--strip-autostart|--dry-run]
+
+Enable the Grok Bot systemd user service and remove duplicate XDG autostart entries.
+EOF
+  exit 0
+fi
+
+strip_autostart_for() {
+  local home="$1"
+  local dir
+  for dir in "$home/.config/autostart" "$home/.config/autostart-scripts"; do
+    [[ -d "$dir" ]] || continue
+    find "$dir" -maxdepth 1 -type f \( \
+      -iname '*grok*bot*.desktop' -o \
+      -iname 'grok-bot.desktop' -o \
+      -iname 'grokbot.desktop' \
+    \) -delete
+  done
+}
+
+strip_system_autostart() {
+  [[ -d /etc/xdg/autostart ]] || return 0
+  find /etc/xdg/autostart -maxdepth 1 -type f \( \
+    -iname '*grok*bot*.desktop' -o \
+    -iname 'grok-bot.desktop' -o \
+    -iname 'grokbot.desktop' \
+  \) -delete
+}
+
+enable_for_user() {
+  local user="$1"
+  local home
+  home="$(getent passwd "$user" | cut -d: -f6)"
+  strip_autostart_for "$home"
+  if [[ -d "/run/user/$(id -u "$user")" ]]; then
+    systemctl --user -M "${user}@" daemon-reload || true
+    systemctl --user -M "${user}@" enable --now dankos-grokbot.service || true
+  fi
+}
+
+if [[ "$MODE" == "dry-run" ]]; then
+  echo "unit=${UNIT_SRC}"
+  echo "exec=/usr/local/bin/grok-bot"
+  echo "autostart_dirs=/etc/xdg/autostart ~/.config/autostart"
+  exit 0
+fi
+
+if [[ "$MODE" == "strip" ]]; then
+  if [[ "$(id -u)" -eq 0 ]]; then
+    strip_system_autostart
+  else
+    strip_autostart_for "${HOME}"
+  fi
+  exit 0
+fi
+
+if [[ ! -f "$UNIT_SRC" ]]; then
+  echo "dankos-grokbot-enable: missing ${UNIT_SRC}" >&2
+  exit 1
+fi
+
+if [[ "$(id -u)" -eq 0 ]]; then
+  strip_system_autostart
+  install -d -m 0755 /etc/systemd/user/graphical-session.target.wants
+  ln -sfn ../../../../usr/lib/systemd/user/dankos-grokbot.service /etc/systemd/user/graphical-session.target.wants/dankos-grokbot.service
+  while IFS=: read -r user _ uid _ _ home _; do
+    [[ "$uid" -ge 1000 && "$uid" -lt 65534 ]] || continue
+    [[ -d "$home" ]] || continue
+    enable_for_user "$user"
+  done < /etc/passwd
+else
+  strip_autostart_for "${HOME}"
+  systemctl --user daemon-reload || true
+  systemctl --user enable --now dankos-grokbot.service || true
+fi

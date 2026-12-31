@@ -3,8 +3,11 @@ use crate::protocol::{
     decode_base64, health, parse_model_reply, TurnRequest, TurnResponse, PROTOCOL,
 };
 use crate::stt::SpeechToText;
+use std::net::TcpListener;
+use std::os::fd::FromRawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 pub struct App {
@@ -13,13 +16,45 @@ pub struct App {
     pub ready: Arc<AtomicBool>,
 }
 
-pub fn serve(listen: &str, app: App) -> Result<(), String> {
-    let server = Server::http(listen).map_err(|e| format!("listen {listen}: {e}"))?;
+pub fn serve_with_idle(listen: &str, app: App, idle_secs: u64) -> Result<(), String> {
+    let server = if let Some(listener) = systemd_listener() {
+        Server::from_listener(listener, None).map_err(|e| format!("systemd socket: {e}"))?
+    } else {
+        Server::http(listen).map_err(|e| format!("listen {listen}: {e}"))?
+    };
     eprintln!("dankos-voice: listening on http://{listen}");
-    for request in server.incoming_requests() {
+    loop {
+        let request = if idle_secs == 0 {
+            match server.recv() {
+                Ok(request) => request,
+                Err(e) => return Err(e.to_string()),
+            }
+        } else {
+            match server.recv_timeout(Duration::from_secs(idle_secs)) {
+                Ok(Some(request)) => request,
+                Ok(None) => {
+                    eprintln!("dankos-voice: idle for {idle_secs}s, exiting");
+                    return Ok(());
+                }
+                Err(e) => return Err(e.to_string()),
+            }
+        };
         handle(request, &app);
     }
-    Ok(())
+}
+
+fn systemd_listener() -> Option<TcpListener> {
+    let pid = std::env::var("LISTEN_PID").ok()?.parse::<u32>().ok()?;
+    if pid != std::process::id() {
+        return None;
+    }
+    let fds = std::env::var("LISTEN_FDS").ok()?.parse::<i32>().ok()?;
+    if fds < 1 {
+        return None;
+    }
+    std::env::remove_var("LISTEN_PID");
+    std::env::remove_var("LISTEN_FDS");
+    Some(unsafe { TcpListener::from_raw_fd(3) })
 }
 
 fn handle(mut request: Request, app: &App) {

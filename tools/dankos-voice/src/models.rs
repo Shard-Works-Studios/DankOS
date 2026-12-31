@@ -1,28 +1,30 @@
-use crate::config::{ensure_parent, Config};
+use crate::config::{data_dir, ensure_parent, Config};
 use crate::stt::model_ready;
+use std::path::PathBuf;
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-pub fn spawn_fetch(cfg: Config, ready: Arc<AtomicBool>) {
-    thread::spawn(move || {
-        if std::env::var("DANKOS_VOICE_SKIP_FETCH").ok().as_deref() == Some("1") {
-            ready.store(model_ready(&cfg.whisper_path()), Ordering::SeqCst);
-            return;
-        }
-        if let Err(e) = ensure_whisper(&cfg) {
-            eprintln!("dankos-voice: whisper model: {e}");
-        }
-        if let Err(e) = ensure_ollama(&cfg) {
-            eprintln!("dankos-voice: ollama: {e}");
-        }
-        ready.store(
-            model_ready(&cfg.whisper_path()) && ollama_has_model(&cfg),
-            Ordering::SeqCst,
-        );
-    });
+pub fn fetch_models(cfg: &Config) -> Result<(), String> {
+    if models_ready(cfg) {
+        write_marker()?;
+        return Ok(());
+    }
+    if std::env::var("DANKOS_VOICE_SKIP_FETCH").ok().as_deref() == Some("1") {
+        return Ok(());
+    }
+    let result = (|| {
+        ensure_whisper(cfg)?;
+        ensure_ollama_model(cfg)?;
+        write_marker()?;
+        Ok(())
+    })();
+    stop_ollama(cfg);
+    result
+}
+
+pub fn models_ready(cfg: &Config) -> bool {
+    model_ready(&cfg.whisper_path()) && ollama_model_on_disk(cfg)
 }
 
 pub fn ensure_whisper(cfg: &Config) -> Result<(), String> {
@@ -53,11 +55,11 @@ pub fn ensure_whisper(cfg: &Config) -> Result<(), String> {
     Ok(())
 }
 
-pub fn ensure_ollama(cfg: &Config) -> Result<(), String> {
-    start_ollama(cfg)?;
-    if ollama_has_model(cfg) {
+pub fn ensure_ollama_model(cfg: &Config) -> Result<(), String> {
+    if ollama_model_on_disk(cfg) {
         return Ok(());
     }
+    start_ollama(cfg)?;
     let status = Command::new("ollama")
         .args(["pull", &cfg.ollama_model])
         .env("OLLAMA_HOST", cfg.ollama_url.trim_start_matches("http://"))
@@ -69,7 +71,7 @@ pub fn ensure_ollama(cfg: &Config) -> Result<(), String> {
     Ok(())
 }
 
-fn start_ollama(cfg: &Config) -> Result<(), String> {
+pub fn start_ollama(cfg: &Config) -> Result<(), String> {
     if ollama_up(cfg) {
         return Ok(());
     }
@@ -82,20 +84,13 @@ fn start_ollama(cfg: &Config) -> Result<(), String> {
         }
         thread::sleep(Duration::from_millis(200));
     }
-    if Command::new("ollama")
-        .arg("serve")
-        .env("OLLAMA_HOST", "127.0.0.1:11434")
-        .spawn()
-        .is_ok()
-    {
-        for _ in 0..50 {
-            if ollama_up(cfg) {
-                return Ok(());
-            }
-            thread::sleep(Duration::from_millis(200));
-        }
-    }
     Err("Ollama is not running".into())
+}
+
+pub fn stop_ollama(cfg: &Config) {
+    let _ = Command::new("systemctl")
+        .args(["--user", "stop", &cfg.ollama_unit])
+        .status();
 }
 
 pub fn ollama_up(cfg: &Config) -> bool {
@@ -108,26 +103,36 @@ pub fn ollama_up(cfg: &Config) -> bool {
     .is_ok()
 }
 
-pub fn ollama_has_model(cfg: &Config) -> bool {
-    let url = format!("{}/api/tags", cfg.ollama_url.trim_end_matches('/'));
-    let Ok(resp) = ureq::get(&url).timeout(Duration::from_secs(3)).call() else {
-        return false;
-    };
-    let Ok(value) = resp.into_json::<serde_json::Value>() else {
-        return false;
-    };
-    value
-        .get("models")
-        .and_then(|m| m.as_array())
-        .map(|models| {
-            models.iter().any(|m| {
-                m.get("name")
-                    .and_then(|n| n.as_str())
-                    .map(|n| {
-                        n == cfg.ollama_model || n.starts_with(&format!("{}:", cfg.ollama_model))
-                    })
-                    .unwrap_or(false)
-            })
-        })
-        .unwrap_or(false)
+fn ollama_model_on_disk(cfg: &Config) -> bool {
+    ollama_manifest_path(cfg).is_file()
+}
+
+fn ollama_manifest_path(cfg: &Config) -> PathBuf {
+    let models = std::env::var("OLLAMA_MODELS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| crate::config::home_dir().join(".ollama/models"));
+    let name = cfg
+        .ollama_model
+        .split(':')
+        .next()
+        .unwrap_or(&cfg.ollama_model);
+    let tag = cfg
+        .ollama_model
+        .split_once(':')
+        .map(|(_, tag)| tag)
+        .unwrap_or("latest");
+    models
+        .join("manifests/registry.ollama.ai/library")
+        .join(name)
+        .join(tag)
+}
+
+fn marker_path() -> PathBuf {
+    data_dir().join("models.ready")
+}
+
+fn write_marker() -> Result<(), String> {
+    let path = marker_path();
+    ensure_parent(&path).map_err(|e| e.to_string())?;
+    std::fs::write(path, b"ready\n").map_err(|e| e.to_string())
 }

@@ -57,6 +57,7 @@ file_permissions=(
   ["/usr/local/bin/dankos-setup-hyprland"]="0:0:755"
   ["/usr/local/bin/dankos-setup-grok-bot"]="0:0:755"
   ["/usr/local/bin/grok-bot"]="0:0:755"
+  ["/usr/local/bin/dankos-grokbot-enable"]="0:0:755"
   ["/usr/local/bin/dankos-setup-off-brand-studio"]="0:0:755"
   ["/usr/local/bin/off-brand-studio"]="0:0:755"
   ["/usr/local/bin/dankos-setup-cursor"]="0:0:755"

@@ -1,0 +1,21 @@
+[Unit]
+Description=Grok Bot desktop agent
+Documentation=https://wiki.archlinux.org/title/Systemd/User
+Documentation=https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/bin/dankos-grokbot-enable --strip-autostart
+ExecStart=/usr/local/bin/grok-bot
+Restart=always
+RestartSec=5
+CPUWeight=50
+MemoryAccounting=yes
+MemoryHigh=2G
+
+[Install]
+WantedBy=graphical-session.target

@@ -9,6 +9,8 @@ pub struct Config {
     pub ollama_url: String,
     pub ollama_model: String,
     pub ollama_unit: String,
+    pub idle_secs: u64,
+    pub whisper_vocabulary: Vec<String>,
 }
 
 impl Default for Config {
@@ -19,6 +21,8 @@ impl Default for Config {
             ollama_url: "http://127.0.0.1:11434".into(),
             ollama_model: "qwen2.5:3b".into(),
             ollama_unit: "dankos-ollama.service".into(),
+            idle_secs: 15,
+            whisper_vocabulary: default_whisper_vocabulary(),
         }
     }
 }
@@ -44,7 +48,21 @@ impl Config {
         if let Ok(v) = std::env::var("DANKOS_VOICE_OLLAMA_URL") {
             cfg.ollama_url = v;
         }
+        if let Ok(v) = std::env::var("DANKOS_VOICE_IDLE_SECS") {
+            if let Ok(secs) = v.parse() {
+                cfg.idle_secs = secs;
+            }
+        }
         cfg
+    }
+
+    pub fn whisper_prompt(&self) -> String {
+        self.whisper_vocabulary
+            .iter()
+            .map(|word| word.trim())
+            .filter(|word| !word.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     pub fn whisper_path(&self) -> PathBuf {
@@ -88,4 +106,43 @@ pub fn ensure_parent(path: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     Ok(())
+}
+
+pub fn default_whisper_vocabulary() -> Vec<String> {
+    [
+        "DankOS",
+        "Dank Builder",
+        "DankBot",
+        "Shardscape",
+        "Shardfall",
+        "Shard Works Studios",
+        "Matt",
+    ]
+    .into_iter()
+    .map(str::to_string)
+    .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_vocabulary_covers_dankos_names() {
+        let prompt = Config::default().whisper_prompt();
+        for name in default_whisper_vocabulary() {
+            assert!(prompt.contains(&name), "missing {name} in {prompt}");
+        }
+    }
+
+    #[test]
+    fn vocabulary_is_configurable() {
+        let cfg: Config = toml::from_str(
+            r#"
+whisper_vocabulary = ["DankOS", "Custom Name"]
+"#,
+        )
+        .unwrap();
+        assert_eq!(cfg.whisper_prompt(), "DankOS, Custom Name");
+    }
 }

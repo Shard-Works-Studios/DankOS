@@ -8,13 +8,16 @@ pub trait SpeechToText: Send + Sync {
 }
 
 pub struct WhisperStt {
+    cfg: crate::config::Config,
     model_path: PathBuf,
     ctx: Mutex<Option<WhisperContext>>,
 }
 
 impl WhisperStt {
-    pub fn new(model_path: PathBuf) -> Self {
+    pub fn new(cfg: crate::config::Config) -> Self {
+        let model_path = cfg.whisper_path();
         Self {
+            cfg,
             model_path,
             ctx: Mutex::new(None),
         }
@@ -46,6 +49,13 @@ impl WhisperStt {
 
 impl SpeechToText for WhisperStt {
     fn transcribe_wav(&self, wav: &[u8]) -> Result<String, String> {
+        crate::models::ensure_whisper(&self.cfg)?;
+        if !model_ready(&self.model_path) {
+            return Err(format!(
+                "Whisper model is not ready yet ({})",
+                self.model_path.display()
+            ));
+        }
         let samples = wav_to_mono_f32(wav)?;
         if samples.is_empty() {
             return Ok(String::new());
@@ -57,6 +67,10 @@ impl SpeechToText for WhisperStt {
             .map_err(|e| format!("whisper state: {e}"))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         params.set_language(Some("en"));
+        let prompt = self.cfg.whisper_prompt();
+        if !prompt.is_empty() {
+            params.set_initial_prompt(&prompt);
+        }
         params.set_print_progress(false);
         params.set_print_realtime(false);
         params.set_print_special(false);
