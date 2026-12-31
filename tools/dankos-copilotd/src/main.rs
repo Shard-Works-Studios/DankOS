@@ -84,6 +84,9 @@ fn run() -> Result<(), String> {
 
         for ev in events {
             match sm.handle(ev, now()) {
+                Some(Output::KeepHolding) => {
+                    notify("DankBot", "keep holding…");
+                }
                 Some(Output::StartTalk) => {
                     let _ = cancel.tap();
                     if paused_for_gaming(&cfg) {
@@ -98,7 +101,7 @@ fn run() -> Result<(), String> {
                         Ok(r) => {
                             recorder = Some(r);
                             talk_started = now();
-                            notify("DankBot", "Listening…");
+                            notify("DankBot – Listening…", "Release Super to send.");
                         }
                         Err(e) => {
                             eprintln!("dankos-copilotd: cannot start pw-record: {e}");

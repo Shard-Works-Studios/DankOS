@@ -44,7 +44,7 @@ pub struct Gaming {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            hold_ms: 400,
+            hold_ms: 4000,
             max_record_secs: 30,
             backend: Backend::Local,
             lan: Endpoint {
@@ -124,7 +124,7 @@ mod tests {
     fn parses_example_config() {
         let text = include_str!("../../../docs/copilot/config.example.toml");
         let cfg: Config = toml::from_str(text).unwrap();
-        assert_eq!(cfg.hold_ms, 400);
+        assert_eq!(cfg.hold_ms, 4000);
         assert_eq!(cfg.backend, Backend::Local);
         assert!(cfg.gaming.busy_processes.contains(&"obs".to_string()));
     }

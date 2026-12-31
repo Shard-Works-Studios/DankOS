@@ -2,6 +2,11 @@
 
 Custom Arch-based gaming & AAA production Linux OS by **Shard Works Studios**.
 
+## DankBot
+
+DankBot is built into both ISO editions. Hold Super for 4 seconds from anywhere on the desktop to talk. Tap Super opens the launcher. The first login fetches the default Whisper and Ollama models once. After that, `dankos-voice` and Ollama stay off until a turn needs them.
+
+
 One clean mono-repo feeding all editions of DankOS with shared package manifests, desktop defaults, and custom Rust tooling.
 
 ## Single Source of Truth

@@ -1,4 +1,4 @@
-hold_ms = 400
+hold_ms = 4000
 max_record_secs = 30
 backend = "local"
 

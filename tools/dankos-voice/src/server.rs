@@ -108,7 +108,7 @@ pub fn handle_turn(body: &[u8], app: &App) -> Result<TurnResponse, String> {
     if transcript.is_empty() {
         return Ok(TurnResponse {
             transcript,
-            reply: "I did not catch that. Hold Super and try again.".into(),
+            reply: "I did not catch that. Hold Super for 4 seconds and try again.".into(),
             speak: true,
             actions: Vec::new(),
         });
