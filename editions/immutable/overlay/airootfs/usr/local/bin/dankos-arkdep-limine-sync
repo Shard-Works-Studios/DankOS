@@ -168,7 +168,9 @@ discover_deployments() {
     return 0
   fi
   local active=""
-  if [[ -f /arkdep/active ]]; then
+  if [[ -f "${BOOT_DIR}/dankos/active" ]]; then
+    active="$(tr -d '\r\n' < "${BOOT_DIR}/dankos/active")"
+  elif [[ -f /arkdep/active ]]; then
     active="$(tr -d '\r\n' < /arkdep/active)"
   fi
   if [[ -n "${active}" && -d "${DEPLOYMENTS_DIR}/${active}" ]]; then
@@ -192,6 +194,23 @@ fi
 
 ROOT_UUID="$(resolve_root_uuid)"
 KERNEL_NAME="$(resolve_kernel)"
+SYSROOT_MOUNTED=0
+cleanup_sysroot() {
+  if [[ "${SYSROOT_MOUNTED}" -eq 1 ]]; then
+    umount /run/dankos-sysroot 2>/dev/null || true
+  fi
+}
+trap cleanup_sysroot EXIT
+if [[ "${DEPLOYMENTS_DIR}" == "/arkdep/deployments" ]] && findmnt -n -o SOURCE / 2>/dev/null | grep -q '/arkdep/deployments/'; then
+  ROOT_DEV_FOR_SYSROOT="$(findmnt -n -o SOURCE / 2>/dev/null | sed 's/\[.*\]//')"
+  if [[ -n "${ROOT_DEV_FOR_SYSROOT}" ]]; then
+    mkdir -p /run/dankos-sysroot
+    if mount -o subvol=/@ "${ROOT_DEV_FOR_SYSROOT}" /run/dankos-sysroot 2>/dev/null; then
+      SYSROOT_MOUNTED=1
+      DEPLOYMENTS_DIR="/run/dankos-sysroot/arkdep/deployments"
+    fi
+  fi
+fi
 mapfile -t DEPLOYMENTS < <(discover_deployments)
 
 WALLPAPER_BLOCK=""
@@ -243,7 +262,7 @@ ${WALLPAPER_BLOCK}
 EOF
 
   local rollback_start=0
-  if [[ "${#DEPLOYMENTS[@]}" -gt 0 && -f /arkdep/active ]]; then
+  if [[ "${#DEPLOYMENTS[@]}" -gt 0 && ( -f "${BOOT_DIR}/dankos/active" || -f /arkdep/active ) ]]; then
     local active="${DEPLOYMENTS[0]}"
     local active_subvol=""
     active_subvol="$(resolve_subvol_path "${active}")"
@@ -295,7 +314,7 @@ EOF
         comment: Retained immutable deployment (read-only Btrfs snapshot)
         protocol: linux
         kernel_path: ${dep_kernel}
-        cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=${dep_subvol} ro${GPU_CMDLINE:+ ${GPU_CMDLINE}}
+        cmdline: root=UUID=${ROOT_UUID} rootflags=subvol=${dep_subvol} ro${GPU_CMDLINE:+ ${GPU_CMDLINE}}${EXTRA_CONSOLE_CMDLINE:+ ${EXTRA_CONSOLE_CMDLINE}}
         module_path: ${dep_initrd}
 EOF
     done

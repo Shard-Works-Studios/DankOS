@@ -420,13 +420,15 @@ pub fn rollback_immutable(cfg: &UpdateConfig, target: Option<&str>, dry_run: boo
     } else {
         select_rollback_target(&deps, active_deployment().as_deref())
     };
-    let dep_dir = rooted_deployments(cfg).join(&chosen);
-    if !dep_dir.join("rootfs").is_dir() && prefix().is_none() {
-        eprintln!("error: deployment '{chosen}' not found");
-        return 1;
-    }
+    let exists_and_restored = with_live_deployments_dir(cfg, |dir| {
+        let dep_dir = dir.join(&chosen);
+        if !dep_dir.join("rootfs").is_dir() && prefix().is_none() {
+            return Err(format!("deployment '{chosen}' not found"));
+        }
+        restore_pacman_db(&dep_dir)
+    });
     crate::progress::step("restore", "Restoring the previous system");
-    if let Err(err) = restore_pacman_db(&dep_dir) {
+    if let Err(err) = exists_and_restored {
         crate::progress::fail(
             "DANKOS-UPD-ROLLBACK",
             "Could not restore the previous system",
@@ -560,17 +562,60 @@ fn active_pointer_path() -> PathBuf {
 }
 
 fn read_active_deployment() -> Option<String> {
-    crate::sys::read_to_string(&active_pointer_path()).map(|s| s.trim().to_string())
+    for path in ["/boot/dankos/active", "/arkdep/active"] {
+        if let Some(s) = crate::sys::read_to_string(&rooted(path)) {
+            let trimmed = s.trim().to_string();
+            if !trimmed.is_empty() {
+                return Some(trimmed);
+            }
+        }
+    }
+    None
 }
 
 fn write_active_deployment(id: &str) -> Result<(), String> {
-    write_string(&active_pointer_path(), &format!("{id}\n")).map_err(|e| e.to_string())
+    write_string(&rooted("/boot/dankos/active"), &format!("{id}\n")).map_err(|e| e.to_string())?;
+    let _ = write_string(&active_pointer_path(), &format!("{id}\n"));
+    Ok(())
+}
+
+fn with_live_deployments_dir<T>(cfg: &UpdateConfig, f: impl FnOnce(&Path) -> T) -> T {
+    let local = rooted_deployments(cfg);
+    if prefix().is_some() {
+        return f(&local);
+    }
+    let cmdline = fs::read_to_string("/proc/cmdline").unwrap_or_default();
+    if !cmdline.contains("/arkdep/deployments/") {
+        return f(&local);
+    }
+    let (_, src, _) = run_capture("findmnt", &["-n", "-o", "SOURCE", "/"]);
+    let dev = src.trim().split('[').next().unwrap_or("").trim().to_string();
+    if dev.is_empty() {
+        return f(&local);
+    }
+    let mnt = PathBuf::from("/run/dankos-sysroot");
+    let _ = ensure_dir(&mnt);
+    let mnt_s = mnt.to_string_lossy().into_owned();
+    let mounted = run_priv("mount", &["-o", "subvol=/@", &dev, &mnt_s]).unwrap_or(1) == 0;
+    let res = if mounted {
+        let rel = cfg.deployments_dir.strip_prefix("/").unwrap_or(&cfg.deployments_dir);
+        f(&mnt.join(rel))
+    } else {
+        f(&local)
+    };
+    if mounted {
+        let _ = run_priv("umount", &[&mnt_s]);
+    }
+    res
 }
 
 fn list_deployments(cfg: &UpdateConfig) -> Vec<String> {
-    let dir = rooted_deployments(cfg);
+    with_live_deployments_dir(cfg, list_deployments_in)
+}
+
+fn list_deployments_in(dir: &Path) -> Vec<String> {
     let mut entries: Vec<(u64, String)> = Vec::new();
-    let Ok(read) = fs::read_dir(&dir) else {
+    let Ok(read) = fs::read_dir(dir) else {
         return Vec::new();
     };
     for entry in read.flatten() {
@@ -626,9 +671,7 @@ fn new_deployment_id() -> String {
 }
 
 pub fn active_deployment() -> Option<String> {
-    crate::sys::read_to_string(&rooted("/arkdep/active"))
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+    read_active_deployment()
 }
 
 pub fn select_rollback_target(deps: &[String], active: Option<&str>) -> String {

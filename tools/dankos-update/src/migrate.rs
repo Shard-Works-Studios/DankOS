@@ -92,9 +92,13 @@ fn run_rollback(edition: Edition) -> Result<(), String> {
             crate::limine::pin_root_subvol("/@")?;
         }
         Edition::Immutable => {
-            write_string(&rooted("/arkdep/active"), &format!("{PREMIGRATE}\n"))
-                .map_err(|e| e.to_string())?;
-            restore_legacy_limine()?;
+            let _ = fs::remove_file(rooted("/boot/dankos/active"));
+            let _ = fs::remove_file(rooted("/arkdep/active"));
+            if rooted("/usr/local/bin/dankos-arkdep-limine-sync").is_file() && prefix().is_none() {
+                sync_immutable_limine()?;
+            } else {
+                restore_legacy_limine()?;
+            }
         }
     }
     write_string(
@@ -283,7 +287,8 @@ fn switch_immutable_layout() -> Result<(), String> {
     }
     let migrated = deployments.join(format!("{MIGRATED}/rootfs"));
     snapshot_root(&migrated)?;
-    write_string(&rooted("/arkdep/active"), &format!("{MIGRATED}\n")).map_err(|e| e.to_string())?;
+    write_string(&rooted("/boot/dankos/active"), &format!("{MIGRATED}\n")).map_err(|e| e.to_string())?;
+    let _ = write_string(&rooted("/arkdep/active"), &format!("{MIGRATED}\n"));
     stage_migrated_boot()?;
     sync_immutable_limine()?;
     crate::boot::arm(MIGRATED, PREMIGRATE)?;
