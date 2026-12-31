@@ -60,9 +60,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake g++ clang libclang-dev
           export CC=gcc CXX=g++
+          export GGML_NATIVE=OFF
+          export GGML_AVX512=OFF
+          export GGML_AVX512_VBMI=OFF
+          export GGML_AVX512_VNNI=OFF
+          export GGML_AVX512_BF16=OFF
+          export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }-C target-cpu=x86-64-v2"
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
           cargo test --locked
+          ../../scripts/build-dankos-voice.sh release
+          ../../scripts/check-voice-no-avx512.sh target/release/dankos-voice
 
       - name: Run package-installer tests
         working-directory: tools/package-installer
@@ -126,6 +134,8 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-grokbot-enable
             scripts/test-grokbot-service.sh
+            scripts/build-dankos-voice.sh
+            scripts/check-voice-no-avx512.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-off-brand-studio
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/off-brand-studio
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-cursor

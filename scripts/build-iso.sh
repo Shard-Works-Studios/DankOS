@@ -63,7 +63,8 @@ install -Dm755 "${COPILOT_DIR}/target/release/dankos-copilotd" "${BUILD_PROFILE}
 
 VOICE_DIR="${REPO_ROOT}/tools/dankos-voice"
 echo "Building dankos-voice (release)..."
-cargo build --release --locked --manifest-path "${VOICE_DIR}/Cargo.toml"
+"${REPO_ROOT}/scripts/build-dankos-voice.sh" release
+"${REPO_ROOT}/scripts/check-voice-no-avx512.sh" "${VOICE_DIR}/target/release/dankos-voice"
 install -Dm755 "${VOICE_DIR}/target/release/dankos-voice" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-voice"
 
 for required in \

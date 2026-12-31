@@ -94,7 +94,36 @@ pub fn parse_model_reply(raw: &str) -> (String, bool, Vec<Action>) {
         };
         return (reply, parsed.speak, sanitize_actions(parsed.actions));
     }
+    if let Some(reply) = loose_reply_field(trimmed) {
+        return (reply, true, Vec::new());
+    }
     (raw.trim().to_string(), true, Vec::new())
+}
+
+fn loose_reply_field(object: &str) -> Option<String> {
+    if !object.starts_with('{') {
+        return None;
+    }
+    let key = object.find("\"reply\"")?;
+    let rest = object[key + 7..]
+        .trim_start()
+        .strip_prefix(':')?
+        .trim_start();
+    let body = rest.strip_prefix('"')?;
+    let mut reply = String::new();
+    let mut chars = body.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return (!reply.trim().is_empty()).then_some(reply),
+            '\\' => match chars.next()? {
+                'n' => reply.push('\n'),
+                't' => reply.push('\t'),
+                other => reply.push(other),
+            },
+            _ => reply.push(c),
+        }
+    }
+    None
 }
 
 fn extract_json_object(raw: &str) -> Option<&str> {
@@ -181,6 +210,15 @@ mod tests {
         assert!(speak);
         assert_eq!(actions[0].kind, "launch_app");
         assert_eq!(actions[0].tier, "safe");
+    }
+
+    #[test]
+    fn malformed_json_reply_field_is_extracted() {
+        let (reply, speak, actions) =
+            parse_model_reply(r#"{"reply":"2+2 equals 4.","speak":true,"actions:[]}"#);
+        assert_eq!(reply, "2+2 equals 4.");
+        assert!(speak);
+        assert!(actions.is_empty());
     }
 
     #[test]
