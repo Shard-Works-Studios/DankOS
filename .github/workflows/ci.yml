@@ -162,6 +162,11 @@ jobs:
           export DANKOS_UPDATE_BIN="${GITHUB_WORKSPACE}/tools/dankos-update/target/debug/dankos-update"
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --rollback --dry-run >/dev/null
+          test -f editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dankos-update-rollback.desktop
+          test -f editions/calamares-iso/archiso-profile/airootfs/etc/xdg/autostart/dankos-update-tray.desktop
+          grep -q 'AgenticLinux' docs/updater.md
+          grep -q 'AgentUX' docs/updater.md
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --help >/dev/null
@@ -191,6 +196,7 @@ jobs:
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --status >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --rollback --dry-run >/dev/null
           grep -q 'enable dankos-update-check.timer' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user-preset/90-dankos-update.preset
           test "$(readlink editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer)" = "../dankos-update-check.timer"
           grep -q 'dankos_repo_enabled=false' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf

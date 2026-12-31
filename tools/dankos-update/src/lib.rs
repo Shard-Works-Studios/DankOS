@@ -7,4 +7,6 @@ pub mod net;
 pub mod notify;
 pub mod regular;
 pub mod repo;
+pub mod state;
 pub mod sys;
+pub mod tray;

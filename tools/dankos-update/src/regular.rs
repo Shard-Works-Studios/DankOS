@@ -2,11 +2,11 @@ use crate::check::PendingUpdates;
 use crate::config::UpdateConfig;
 use crate::notify::notify_progress;
 use crate::repo::pacman_config_path;
+use crate::state::{os_update_needs_reboot, UpdateState};
 use crate::sys::{
     command_exists, eprint_cmd_failure, is_root, prefix, run_capture, run_inherit, run_priv,
     run_priv_capture,
 };
-use std::io::{self, Write};
 
 pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool) -> i32 {
     if dry_run {
@@ -33,11 +33,23 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
         }
     };
     println!("Created pre-update snapshot {pre}");
+    let _ = UpdateState {
+        pre_snapshot: pre.clone(),
+        reboot_required: false,
+        last_result: "running".into(),
+    }
+    .save();
 
     progress = notify_progress(progress.as_deref(), "Updating Arch packages…");
     if let Err(code) = upgrade_arch(cfg) {
         eprintln!("error: Arch package update failed");
         let _ = create_post_snapshot(&pre);
+        let _ = UpdateState {
+            pre_snapshot: pre,
+            reboot_required: false,
+            last_result: "failed".into(),
+        }
+        .save();
         notify_progress(progress.as_deref(), "Update failed during Arch packages");
         return code;
     }
@@ -47,6 +59,12 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
         if let Err(code) = upgrade_aur() {
             eprintln!("error: AUR update failed");
             let _ = create_post_snapshot(&pre);
+            let _ = UpdateState {
+                pre_snapshot: pre,
+                reboot_required: false,
+                last_result: "failed".into(),
+            }
+            .save();
             notify_progress(progress.as_deref(), "Update failed during AUR packages");
             return code;
         }
@@ -78,8 +96,17 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
         }
     }
 
+    let reboot_required = os_update_needs_reboot(pending, false);
+    let _ = UpdateState {
+        pre_snapshot: pre,
+        reboot_required,
+        last_result: "success".into(),
+    }
+    .save();
     notify_progress(progress.as_deref(), "DankOS update complete");
-    if !command_exists("notify-send") {
+    if reboot_required {
+        println!("DankOS update complete. Reboot to finish.");
+    } else {
         println!("DankOS update complete.");
     }
     0
@@ -204,21 +231,76 @@ fn upgrade_aur() -> Result<(), i32> {
 
 pub fn rollback_regular(dry_run: bool) -> i32 {
     if dry_run {
-        println!("[dry-run] Roll back with Snapper or boot a pre-update snapshot from Limine");
+        println!("[dry-run] Restore the pre-update Snapper snapshot and sync Limine");
+        println!("[dry-run] Offer a reboot so the restored snapshot becomes the running system");
         return 0;
     }
-    println!("Reboot and pick the dankos-update pre snapshot from the Limine menu.");
-    if command_exists("snapper") {
-        let (code, stdout, stderr) = run_priv_capture("snapper", &["-c", "root", "list"]);
-        if code == 0 {
-            print!("{stdout}");
-            return 0;
+    let pre = match resolve_pre_snapshot() {
+        Some(id) => id,
+        None => {
+            eprintln!("error: no pre-update snapshot found; nothing to roll back to.");
+            return 1;
         }
-        eprint_cmd_failure("snapper", code, &stderr);
+    };
+    println!("Rolling back to pre-update snapshot {pre}…");
+    if command_exists("snapper") {
+        let (code, _, stderr) = run_priv_capture("snapper", &["-c", "root", "rollback", &pre]);
+        if code != 0 {
+            eprint_cmd_failure("snapper", code, &stderr);
+            return 1;
+        }
+    } else if command_exists("btrfs") {
+        eprintln!("error: Snapper is required for one-command rollback on Regular.");
+        return 1;
+    } else {
+        eprintln!("error: Snapper is not available on this system.");
         return 1;
     }
-    let _ = writeln!(io::stdout(), "Snapper is not available on this system.");
+    if command_exists("limine-snapper-sync") {
+        let code = run_priv("limine-snapper-sync", &[]).unwrap_or(1);
+        if code != 0 {
+            eprintln!("warning: limine-snapper-sync exited with status {code}");
+        }
+    }
+    let _ = UpdateState {
+        pre_snapshot: pre.clone(),
+        reboot_required: true,
+        last_result: "rolled-back".into(),
+    }
+    .save();
+    println!("Rollback staged for snapshot {pre}. Reboot to finish.");
     0
+}
+
+fn resolve_pre_snapshot() -> Option<String> {
+    let state = UpdateState::load();
+    if !state.pre_snapshot.is_empty() {
+        return Some(state.pre_snapshot);
+    }
+    find_last_pre_snapshot()
+}
+
+fn find_last_pre_snapshot() -> Option<String> {
+    if !command_exists("snapper") {
+        return None;
+    }
+    let (code, stdout, _) = run_priv_capture("snapper", &["-c", "root", "list"]);
+    if code != 0 {
+        return None;
+    }
+    let mut found = None;
+    for line in stdout.lines() {
+        let lower = line.to_ascii_lowercase();
+        if !lower.contains("dankos-update") || !lower.contains("pre") {
+            continue;
+        }
+        if let Some(id) = line.split_whitespace().next() {
+            if id.chars().all(|c| c.is_ascii_digit()) {
+                found = Some(id.to_string());
+            }
+        }
+    }
+    found
 }
 
 pub fn print_regular_status() {
@@ -245,4 +327,21 @@ pub fn print_regular_status() {
         &["--user", "is-enabled", "dankos-update-check.timer"],
     );
     println!("  Auto-update timer  : {}", timer.trim());
+    let state = UpdateState::load();
+    println!(
+        "  Last result        : {}",
+        if state.last_result.is_empty() {
+            "none"
+        } else {
+            state.last_result.as_str()
+        }
+    );
+    println!(
+        "  Rollback snapshot  : {}",
+        if state.pre_snapshot.is_empty() {
+            "none"
+        } else {
+            state.pre_snapshot.as_str()
+        }
+    );
 }

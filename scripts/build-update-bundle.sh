@@ -32,7 +32,11 @@ install -Dm644 "${IMM}/etc/systemd/user/dankos-immutable-update-check.timer" "${
 install -Dm644 "${BASE}/usr/lib/systemd/user-preset/90-dankos-update.preset" "${STAGE}/usr/lib/systemd/user-preset/90-dankos-update.preset"
 install -Dm644 "${IMM}/usr/lib/systemd/user-preset/90-dankos-immutable-update.preset" "${STAGE}/usr/lib/systemd/user-preset/90-dankos-immutable-update.preset"
 install -Dm644 "${BASE}/usr/share/applications/dankos-update.desktop" "${STAGE}/usr/share/applications/dankos-update.desktop"
+install -Dm644 "${BASE}/usr/share/applications/dankos-update-rollback.desktop" "${STAGE}/usr/share/applications/dankos-update-rollback.desktop"
 install -Dm644 "${IMM}/usr/share/applications/dankos-immutable-update.desktop" "${STAGE}/usr/share/applications/dankos-immutable-update.desktop"
+install -Dm644 "${IMM}/usr/share/applications/dankos-immutable-update-rollback.desktop" "${STAGE}/usr/share/applications/dankos-immutable-update-rollback.desktop"
+install -Dm644 "${BASE}/etc/xdg/autostart/dankos-update-tray.desktop" "${STAGE}/etc/xdg/autostart/dankos-update-tray.desktop"
+install -Dm644 "${IMM}/etc/xdg/autostart/dankos-update-tray.desktop" "${STAGE}/etc/xdg/autostart/dankos-immutable-update-tray.desktop"
 
 cat > "${STAGE}/install.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -55,7 +59,10 @@ install -Dm644 "${ROOT}/etc/systemd/user/dankos-immutable-update-check.timer" /e
 install -Dm644 "${ROOT}/usr/lib/systemd/user-preset/90-dankos-update.preset" /usr/lib/systemd/user-preset/90-dankos-update.preset
 install -Dm644 "${ROOT}/usr/lib/systemd/user-preset/90-dankos-immutable-update.preset" /usr/lib/systemd/user-preset/90-dankos-immutable-update.preset
 install -Dm644 "${ROOT}/usr/share/applications/dankos-update.desktop" /usr/share/applications/dankos-update.desktop
+install -Dm644 "${ROOT}/usr/share/applications/dankos-update-rollback.desktop" /usr/share/applications/dankos-update-rollback.desktop
 install -Dm644 "${ROOT}/usr/share/applications/dankos-immutable-update.desktop" /usr/share/applications/dankos-immutable-update.desktop
+install -Dm644 "${ROOT}/usr/share/applications/dankos-immutable-update-rollback.desktop" /usr/share/applications/dankos-immutable-update-rollback.desktop
+install -d -m 0755 /etc/xdg/autostart
 
 install -d -m 0755 /etc/systemd/user/timers.target.wants
 edition="regular"
@@ -69,9 +76,14 @@ if [[ "${edition}" == "immutable" ]]; then
   rm -f /etc/systemd/user/timers.target.wants/dankos-update-check.timer
   ln -sfn ../dankos-immutable-update-check.timer /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer
   rm -f /usr/share/applications/dankos-update.desktop
+  rm -f /usr/share/applications/dankos-update-rollback.desktop
+  install -Dm644 "${ROOT}/etc/xdg/autostart/dankos-immutable-update-tray.desktop" /etc/xdg/autostart/dankos-update-tray.desktop
 else
   rm -f /etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer
   ln -sfn ../dankos-update-check.timer /etc/systemd/user/timers.target.wants/dankos-update-check.timer
+  rm -f /usr/share/applications/dankos-immutable-update.desktop
+  rm -f /usr/share/applications/dankos-immutable-update-rollback.desktop
+  install -Dm644 "${ROOT}/etc/xdg/autostart/dankos-update-tray.desktop" /etc/xdg/autostart/dankos-update-tray.desktop
 fi
 
 if command -v systemctl >/dev/null 2>&1; then

@@ -6,8 +6,13 @@ use dankos_update::config::UpdateConfig;
 use dankos_update::edition::{detect_edition, parse_edition_flag};
 use dankos_update::immutable::{apply_immutable, print_immutable_status, rollback_immutable};
 use dankos_update::net::is_online;
-use dankos_update::notify::{launch_update_terminal, notify_plain, notify_update_action};
+use dankos_update::notify::{
+    launch_rollback_terminal, launch_update_terminal, notify_plain, notify_result,
+    notify_update_action,
+};
 use dankos_update::regular::{apply_regular, print_regular_status, rollback_regular};
+use dankos_update::state::UpdateState;
+use dankos_update::tray::{request_reboot, run_tray};
 use std::env;
 use std::io::{self, Write};
 
@@ -19,6 +24,8 @@ enum Mode {
     Notify,
     Status,
     Rollback,
+    Tray,
+    Reboot,
 }
 
 struct Cli {
@@ -58,6 +65,8 @@ fn parse_cli(args: Vec<String>) -> Result<Cli, String> {
             "--notify" => cli.mode = Mode::Notify,
             "--apply" => cli.mode = Mode::Apply,
             "--status" => cli.mode = Mode::Status,
+            "--tray" => cli.mode = Mode::Tray,
+            "--reboot" => cli.mode = Mode::Reboot,
             "--dry-run" => cli.dry_run = true,
             "--rollback" => {
                 cli.mode = Mode::Rollback;
@@ -99,7 +108,9 @@ Options:
                     with an Update now action when updates exist.
   --apply           Apply pending updates. Always takes a snapshot first.
   --status          Show updater, snapshot, and timer state.
-  --rollback [ID]   Stage a rollback to the previous snapshot or deployment.
+  --rollback [ID]   Restore the pre-update snapshot or previous deployment.
+  --tray            Show the DankOS Updater tray item.
+  --reboot          Reboot after a staged update or rollback.
   --edition NAME    Force regular or immutable behavior.
   --dry-run         Print planned actions without modifying the system.
   -h, --help        Show this help message and exit."
@@ -118,12 +129,12 @@ fn run(edition: Edition, cli: Cli) -> i32 {
             }
             0
         }
-        Mode::Rollback => match edition {
-            Edition::Regular => rollback_regular(cli.dry_run),
-            Edition::Immutable => {
-                rollback_immutable(&cfg, cli.rollback_target.as_deref(), cli.dry_run)
-            }
-        },
+        Mode::Rollback => cmd_rollback(edition, &cfg, cli.rollback_target.as_deref(), cli.dry_run),
+        Mode::Tray => run_tray(edition == Edition::Immutable),
+        Mode::Reboot => {
+            request_reboot();
+            0
+        }
         Mode::Update | Mode::Apply => cmd_apply(edition, &cfg, cli.dry_run),
     }
 }
@@ -164,9 +175,58 @@ fn cmd_apply(edition: Edition, cfg: &UpdateConfig, dry_run: bool) -> i32 {
         return 1;
     }
     let pending = collect_pending(edition, cfg);
-    match edition {
+    let code = match edition {
         Edition::Regular => apply_regular(cfg, &pending, false),
         Edition::Immutable => apply_immutable(cfg, &pending, false),
+    };
+    finish_with_feedback(edition, code, true);
+    code
+}
+
+fn cmd_rollback(edition: Edition, cfg: &UpdateConfig, target: Option<&str>, dry_run: bool) -> i32 {
+    let code = match edition {
+        Edition::Regular => rollback_regular(dry_run),
+        Edition::Immutable => rollback_immutable(cfg, target, dry_run),
+    };
+    if !dry_run {
+        finish_with_feedback(edition, code, false);
+    }
+    code
+}
+
+fn finish_with_feedback(edition: Edition, code: i32, after_update: bool) {
+    if env::var_os("DANKOS_UPDATE_PREFIX").is_some() {
+        return;
+    }
+    let state = UpdateState::load();
+    let success = code == 0;
+    let body = if success {
+        if state.reboot_required {
+            if after_update {
+                "The full system update finished. Reboot to complete it.".to_string()
+            } else {
+                "Rollback is staged. Reboot to finish.".to_string()
+            }
+        } else if after_update {
+            "The full system update finished.".to_string()
+        } else {
+            "Rollback finished.".to_string()
+        }
+    } else if after_update {
+        "The update did not finish. You can roll back the last snapshot.".to_string()
+    } else {
+        "Rollback failed.".to_string()
+    };
+    let action = notify_result(
+        success,
+        &body,
+        success && state.reboot_required,
+        after_update && (!success || state.reboot_required),
+    );
+    match action.as_deref() {
+        Some("reboot") => request_reboot(),
+        Some("rollback") => launch_rollback_terminal(edition == Edition::Immutable),
+        _ => {}
     }
 }
 

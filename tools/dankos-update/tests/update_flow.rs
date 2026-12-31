@@ -150,6 +150,41 @@ fn regular_apply_snapshots_before_pacman() {
     assert!(log_text.contains("--type pre"), "{log_text}");
     assert!(log_text.contains("--type post"), "{log_text}");
     assert!(log_text.contains("limine-snapper-sync"), "{log_text}");
+    let state = fs::read_to_string(root.join("var/lib/dankos/last-update")).unwrap();
+    assert!(state.contains("pre_snapshot=42"), "{state}");
+}
+
+#[test]
+fn regular_rollback_restores_pre_snapshot() {
+    let root = temp_dir("regular-rollback");
+    let log = root.join("cmd.log");
+    install_mocks(&root, &log);
+    fs::create_dir_all(root.join("var/lib/dankos")).unwrap();
+    fs::write(
+        root.join("var/lib/dankos/last-update"),
+        "pre_snapshot=42\nreboot_required=1\nlast_result=success\n",
+    )
+    .unwrap();
+
+    let output = Command::new(bin())
+        .args(["--edition", "regular", "--rollback"])
+        .env("PATH", path_with_mocks(&root))
+        .env("DANKOS_UPDATE_PREFIX", &root)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains("Rollback staged for snapshot 42. Reboot to finish."),
+        "{stdout}"
+    );
+    let log_text = fs::read_to_string(&log).unwrap();
+    assert!(
+        log_text.contains("snapper -c root rollback 42"),
+        "{log_text}"
+    );
+    assert!(log_text.contains("limine-snapper-sync"), "{log_text}");
 }
 
 #[test]

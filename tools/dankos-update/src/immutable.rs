@@ -1,6 +1,7 @@
 use crate::check::PendingUpdates;
 use crate::config::UpdateConfig;
 use crate::notify::notify_progress;
+use crate::state::{os_update_needs_reboot, UpdateState};
 use crate::sys::{
     command_exists, ensure_dir, prefix, rooted, run_capture, run_inherit, run_priv, write_string,
 };
@@ -37,6 +38,12 @@ pub fn apply_immutable(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bo
         };
         if let Err(err) = result {
             eprintln!("error: {err}");
+            let _ = UpdateState {
+                pre_snapshot: String::new(),
+                reboot_required: false,
+                last_result: "failed".into(),
+            }
+            .save();
             notify_progress(progress.as_deref(), "Immutable update failed");
             return 1;
         }
@@ -58,11 +65,22 @@ pub fn apply_immutable(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bo
     }
 
     prune_deployments(cfg);
+    let reboot_required = os_update_needs_reboot(pending, true);
+    let _ = UpdateState {
+        pre_snapshot: String::new(),
+        reboot_required,
+        last_result: "success".into(),
+    }
+    .save();
     notify_progress(
         progress.as_deref(),
         "Immutable update staged. Reboot to enter the new deployment.",
     );
-    println!("DankOS Immutable update complete. Reboot to enter the latest deployment.");
+    if reboot_required {
+        println!("DankOS Immutable update complete. Reboot to enter the latest deployment.");
+    } else {
+        println!("DankOS Immutable update complete.");
+    }
     0
 }
 
@@ -377,6 +395,12 @@ pub fn rollback_immutable(cfg: &UpdateConfig, target: Option<&str>, dry_run: boo
         eprintln!("error: {err}");
         return 1;
     }
+    let _ = UpdateState {
+        pre_snapshot: chosen.clone(),
+        reboot_required: true,
+        last_result: "rolled-back".into(),
+    }
+    .save();
     println!("Rollback staged for '{chosen}'. Reboot to boot into it.");
     0
 }
