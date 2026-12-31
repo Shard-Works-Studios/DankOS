@@ -2,6 +2,8 @@
 /tools/dankos-copilotd/target/
 /tools/package-installer/target/
 /tools/dankos-gpu-detect/target/
+/tools/dankos-welcome/target/
+/shared/design/target/
 editions/calamares-iso/archiso-profile/airootfs/opt/dankos/freefall/
 *.iso
 *.img

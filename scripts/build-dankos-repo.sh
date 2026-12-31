@@ -21,6 +21,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 DEFAULT_PACKAGES=(
+  dankos-design
   dankos-welcome
   dankos-package-installer
   brave-bin
@@ -138,7 +139,7 @@ fi
 for pkg in "${TARGETS[@]}"; do
   echo "==> Building package: ${pkg}"
   case "${pkg}" in
-    dankos-welcome|dankos-package-installer)
+    dankos-design|dankos-welcome|dankos-package-installer)
       build_local_repo_pkg "${pkg}"
       ;;
     chwd|openbattlenet)

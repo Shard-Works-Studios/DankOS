@@ -1,0 +1,22 @@
+/* Generated from shared/design/tokens.json. Do not edit. */
+:root {
+  --dankos-accent: #3CC8D2;
+  --dankos-accent-hover: #62D5DD;
+  --dankos-accent-pressed: #2FB2BC;
+  --dankos-bg-base: #070708;
+  --dankos-bg-heroEnd: #16383B;
+  --dankos-bg-raised: #202021;
+  --dankos-bg-sidebar: #131314;
+  --dankos-bg-surface: #131314;
+  --dankos-border-control: #85858E;
+  --dankos-border-subtle: #343438;
+  --dankos-on-accent: #070708;
+  --dankos-status-error: #FF8F85;
+  --dankos-status-errorBg: #30201F;
+  --dankos-status-info: #A9C4FF;
+  --dankos-status-ok: #6FD6A0;
+  --dankos-status-warn: #FFB199;
+  --dankos-text-muted: #A6A6AD;
+  --dankos-text-primary: #F2F2F3;
+  --dankos-text-secondary: #C4C4C8;
+}

@@ -31,7 +31,9 @@ jobs:
             tools/welcome-picker/target
             tools/dankos-copilotd/target
             tools/package-installer/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
+            tools/dankos-welcome/target
+            shared/design/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-welcome/Cargo.lock', 'shared/design/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -53,10 +55,19 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
 
-      - name: Run package-installer tests
-        working-directory: tools/package-installer
+      - name: Run design system, Welcome, and package-installer format, lint & tests
         run: |
-          cargo test --locked
+          cargo fmt --manifest-path shared/design/Cargo.toml --check
+          cargo clippy --manifest-path shared/design/Cargo.toml --all-targets --locked -- -D warnings
+          cargo test --manifest-path shared/design/Cargo.toml --locked
+          cargo fmt --manifest-path tools/dankos-welcome/Cargo.toml --check
+          cargo clippy --manifest-path tools/dankos-welcome/Cargo.toml --all-targets --locked -- -D warnings
+          cargo test --manifest-path tools/dankos-welcome/Cargo.toml --locked
+          cargo fmt --manifest-path tools/package-installer/Cargo.toml --check
+          cargo clippy --manifest-path tools/package-installer/Cargo.toml --all-targets --locked -- -D warnings
+          cargo test --manifest-path tools/package-installer/Cargo.toml --locked
+          test -f shared/design/generated/dankos-theme.qss
+          grep -q '#3CC8D2' shared/design/tokens.json
 
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
         run: |
@@ -132,7 +143,7 @@ jobs:
             editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable
           )
           bash -n "${SCRIPTS[@]}"
-          bash -n packaging/dankos-welcome/PKGBUILD packaging/dankos-package-installer/PKGBUILD packaging/openbattlenet/PKGBUILD packaging/chwd/PKGBUILD
+          bash -n packaging/dankos-welcome/PKGBUILD packaging/dankos-package-installer/PKGBUILD packaging/dankos-design/PKGBUILD packaging/openbattlenet/PKGBUILD packaging/chwd/PKGBUILD
           if command -v shellcheck >/dev/null 2>&1; then
             shellcheck "${SCRIPTS[@]}"
           fi

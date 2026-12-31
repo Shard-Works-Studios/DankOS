@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Welcome
+Comment=Show install status after login
+Exec=/usr/bin/dankos-welcome --autostart
+Icon=dankos-welcome
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;

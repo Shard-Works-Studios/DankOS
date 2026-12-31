@@ -2,734 +2,788 @@ use crate::appimage;
 use crate::backends;
 use crate::edition::Edition;
 use crate::model::{ActionResult, AvailableApp, InstalledApp, PackageSource, SourceFilter};
-use iced::theme::Palette;
-use iced::widget::{
-    button, column, container, row, rule, scrollable, space, text, text_input,
+use crate::updater;
+use dankos_design::chrome::{self, ChromeMessage};
+use dankos_design::fonts::{ui_bold, ui_font, ui_semibold};
+use dankos_design::icons::{self, lucide};
+use dankos_design::widgets::{
+    card_shell, empty_state, error_card, grid_columns, hero, installed_badge, nav_row,
+    primary_button, search_bar, secondary_button, section_heading, sidebar_width, source_badge,
 };
-use iced::{Alignment, Border, Color, Element, Length, Size, Task, Theme};
+use dankos_design::*;
+use iced::widget::{column, container, image, row, scrollable, text, text_input, Space};
+use iced::{Alignment, Element, Length, Size, Task};
 use std::path::PathBuf;
 
-const fn color_rgb(r: u8, g: u8, b: u8) -> Color {
-    Color::from_rgb(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Discover,
+    Browse,
+    Installed,
+    Updates,
+    DankRepo,
+    Arch,
+    Aur,
+    Flatpak,
+    AppImage,
+    Settings,
 }
 
-const SPAWN_OBSIDIAN: Color = color_rgb(0x07, 0x07, 0x08);
-const SPAWN_PANEL: Color = color_rgb(0x13, 0x13, 0x14);
-const SPAWN_SURFACE: Color = color_rgb(0x20, 0x20, 0x21);
-const SPAWN_BORDER: Color = color_rgb(0x2D, 0x2F, 0x34);
-const SPAWN_TEXT: Color = color_rgb(0xFA, 0xFA, 0xFA);
-const SPAWN_MUTED: Color = color_rgb(0xA0, 0xA4, 0xAB);
-const SPAWN_CYAN: Color = color_rgb(0x3C, 0xC8, 0xD2);
-const SPAWN_BLUE: Color = color_rgb(0x71, 0x9D, 0xEF);
-const SPAWN_SUCCESS: Color = color_rgb(0x3D, 0xDC, 0x97);
-const SPAWN_DANGER: Color = color_rgb(0xE0, 0x52, 0x52);
+impl Page {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Discover => "Discover",
+            Self::Browse => "Browse",
+            Self::Installed => "Installed",
+            Self::Updates => "Updates",
+            Self::DankRepo => "DankOS repo",
+            Self::Arch => "Arch",
+            Self::Aur => "AUR",
+            Self::Flatpak => "Flatpak",
+            Self::AppImage => "AppImage",
+            Self::Settings => "Settings",
+        }
+    }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ActiveTab {
-    Installed,
-    Install,
+    pub fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "discover" => Self::Discover,
+            "browse" => Self::Browse,
+            "installed" => Self::Installed,
+            "updates" => Self::Updates,
+            "dankos" | "dankos-repo" => Self::DankRepo,
+            "arch" => Self::Arch,
+            "aur" => Self::Aur,
+            "flatpak" => Self::Flatpak,
+            "appimage" => Self::AppImage,
+            "settings" => Self::Settings,
+            _ => return None,
+        })
+    }
+
+    fn icon(self) -> &'static [u8] {
+        match self {
+            Self::Discover => icons::COMPASS,
+            Self::Browse => icons::GRID,
+            Self::Installed => icons::PACKAGE,
+            Self::Updates => icons::REFRESH,
+            Self::DankRepo => icons::ARCHIVE,
+            Self::Arch => icons::BOXES,
+            Self::Aur => icons::LAYERS,
+            Self::Flatpak => icons::APP_WINDOW,
+            Self::AppImage => icons::IMAGE,
+            Self::Settings => icons::SETTINGS,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
 enum Message {
-    SwitchTab(ActiveTab),
-    RefreshInstalled,
-    InstalledLoaded(Vec<InstalledApp>),
-    InstalledFilterChanged(String),
-    InstalledSourceSelected(SourceFilter),
-    OpenApp(InstalledApp),
-    RemoveApp(InstalledApp),
-    SearchQueryChanged(String),
-    InstallSourceSelected(SourceFilter),
+    Chrome(ChromeMessage),
+    Navigate(Page),
+    SearchChanged(String),
+    ClearSearch,
     RunSearch,
-    SearchCompleted(Vec<AvailableApp>, Option<String>),
-    InstallApp(AvailableApp),
-    AppImagePathChanged(String),
-    InstallLocalAppImage,
-    ActionFinished(ActionResult, bool),
+    SearchDone(Vec<AvailableApp>, Option<String>),
+    InstalledLoaded(Vec<InstalledApp>),
+    Install(AvailableApp),
+    Remove(InstalledApp),
+    Open(InstalledApp),
+    ActionDone(ActionResult),
+    ShowAll(String),
+    CheckUpdates,
+    UpdatesChecked(updater::UpdateStatus),
+    ApplyUpdates,
+    OpenUpdater,
+    AppImagePath(String),
+    InstallAppImage,
+    WindowResized(Size),
 }
 
-struct PackageInstallerApp {
+struct App {
     edition: Edition,
-    active_tab: ActiveTab,
+    page: Page,
+    query: String,
     installed: Vec<InstalledApp>,
-    installed_filter: String,
-    installed_source: SourceFilter,
     available: Vec<AvailableApp>,
-    search_query: String,
-    install_source: SourceFilter,
-    appimage_path: String,
+    dankos_repo: Vec<AvailableApp>,
     busy: bool,
-    status_message: String,
-    status_error: bool,
+    error: Option<String>,
+    status: String,
+    updates: updater::UpdateStatus,
+    appimage_path: String,
+    maximized: bool,
+    width: f32,
+    show_all: Option<String>,
 }
 
-impl PackageInstallerApp {
-    fn new(edition: Edition, initial_appimage: Option<String>) -> (Self, Task<Message>) {
-        let starting_tab = if initial_appimage.is_some() {
-            ActiveTab::Install
-        } else {
-            ActiveTab::Installed
-        };
-        let appimage_input = initial_appimage.unwrap_or_default();
-        let initial_available = backends::search_available("", SourceFilter::All, edition, &[]).0;
-
+impl App {
+    fn new(edition: Edition, page: Page, appimage: Option<String>) -> (Self, Task<Message>) {
         let app = Self {
             edition,
-            active_tab: starting_tab,
+            page,
+            query: String::new(),
             installed: Vec::new(),
-            installed_filter: String::new(),
-            installed_source: SourceFilter::All,
-            available: initial_available,
-            search_query: String::new(),
-            install_source: SourceFilter::All,
-            appimage_path: appimage_input,
+            available: backends::search_available("", SourceFilter::All, edition, &[]).0,
+            dankos_repo: Vec::new(),
             busy: true,
-            status_message: "Loading installed applications...".to_string(),
-            status_error: false,
+            error: None,
+            status: "Loading installed applications".to_string(),
+            updates: updater::UpdateStatus {
+                summary: "Checking for updates".to_string(),
+                pending: false,
+                backend: updater::detect_backend(),
+            },
+            appimage_path: appimage.unwrap_or_default(),
+            maximized: false,
+            width: 1440.0,
+            show_all: None,
         };
-
-        let load_task = Task::perform(
+        let load = Task::perform(
             async move { backends::load_installed(edition) },
             Message::InstalledLoaded,
         );
-
-        (app, load_task)
+        let boot = if page == Page::Updates {
+            Task::perform(async { updater::check_updates() }, Message::UpdatesChecked)
+        } else {
+            Task::none()
+        };
+        (app, Task::batch([load, boot]))
     }
 
     fn title(&self) -> String {
-        format!("DankOS Package Installer — {}", self.edition.label())
-    }
-
-    fn theme(&self) -> Theme {
-        Theme::custom(
-            "DankOS Spawn".to_string(),
-            Palette {
-                background: SPAWN_OBSIDIAN,
-                text: SPAWN_TEXT,
-                primary: SPAWN_CYAN,
-                success: SPAWN_SUCCESS,
-                warning: SPAWN_BLUE,
-                danger: SPAWN_DANGER,
-            },
-        )
+        "DankOS Package Installer".to_string()
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::SwitchTab(tab) => {
-                self.active_tab = tab;
+            Message::Chrome(chrome) => chrome::handle_chrome(chrome, &mut self.maximized),
+            Message::Navigate(page) => {
+                self.page = page;
+                self.show_all = None;
+                if page == Page::Updates {
+                    return self.update(Message::CheckUpdates);
+                }
+                if page == Page::DankRepo {
+                    self.dankos_repo = backends::list_dankos_repo(&self.installed);
+                }
+                if matches!(page, Page::Arch | Page::Aur | Page::Flatpak | Page::Browse) {
+                    return self.update(Message::RunSearch);
+                }
                 Task::none()
             }
-            Message::RefreshInstalled => {
-                if self.busy {
-                    return Task::none();
-                }
+            Message::SearchChanged(value) => {
+                self.query = value;
+                Task::none()
+            }
+            Message::ClearSearch => {
+                self.query.clear();
+                self.update(Message::RunSearch)
+            }
+            Message::RunSearch => {
                 self.busy = true;
-                self.status_error = false;
-                self.status_message = "Refreshing installed applications...".to_string();
+                let query = self.query.clone();
+                let filter = match self.page {
+                    Page::Arch => SourceFilter::Source(PackageSource::Arch),
+                    Page::Aur => SourceFilter::Source(PackageSource::Aur),
+                    Page::Flatpak => SourceFilter::Source(PackageSource::Flatpak),
+                    Page::AppImage => SourceFilter::Source(PackageSource::AppImage),
+                    _ => SourceFilter::All,
+                };
                 let edition = self.edition;
+                let installed = self.installed.clone();
                 Task::perform(
-                    async move { backends::load_installed(edition) },
-                    Message::InstalledLoaded,
+                    async move { backends::search_available(&query, filter, edition, &installed) },
+                    |(apps, warn)| Message::SearchDone(apps, warn),
                 )
+            }
+            Message::SearchDone(apps, warn) => {
+                self.busy = false;
+                self.available = apps;
+                if let Some(warn) = warn {
+                    self.status = warn;
+                }
+                Task::none()
             }
             Message::InstalledLoaded(apps) => {
                 self.busy = false;
-                let count = apps.len();
                 self.installed = apps;
-                let (curated, _) = backends::search_available(
-                    &self.search_query,
-                    self.install_source,
+                self.available = backends::search_available(
+                    &self.query,
+                    SourceFilter::All,
                     self.edition,
                     &self.installed,
-                );
-                if self.search_query.trim().is_empty() {
-                    self.available = curated;
-                }
-                self.status_error = false;
-                self.status_message = format!("Loaded {count} installed application(s).");
-                Task::none()
-            }
-            Message::InstalledFilterChanged(value) => {
-                self.installed_filter = value;
-                Task::none()
-            }
-            Message::InstalledSourceSelected(filter) => {
-                self.installed_source = filter;
-                Task::none()
-            }
-            Message::OpenApp(app) => {
-                let result = backends::open_app(&app);
-                self.status_error = !result.success;
-                self.status_message = if result.output.is_empty() {
-                    result.summary
-                } else {
-                    format!("{} — {}", result.summary, result.output)
-                };
-                Task::none()
-            }
-            Message::RemoveApp(app) => {
-                if self.busy {
-                    return Task::none();
-                }
-                self.busy = true;
-                self.status_error = false;
-                self.status_message = format!("Removing {}...", app.name);
-                let edition = self.edition;
-                Task::perform(
-                    async move { backends::remove_app(&app, edition) },
-                    |res| Message::ActionFinished(res, true),
                 )
-            }
-            Message::SearchQueryChanged(value) => {
-                self.search_query = value;
+                .0;
+                self.dankos_repo = backends::list_dankos_repo(&self.installed);
+                self.status = format!("{} installed apps", self.installed.len());
                 Task::none()
             }
-            Message::InstallSourceSelected(filter) => {
-                self.install_source = filter;
-                self.trigger_search()
-            }
-            Message::RunSearch => self.trigger_search(),
-            Message::SearchCompleted(results, warning) => {
-                self.busy = false;
-                let count = results.len();
-                self.available = results;
-                if let Some(warn) = warning {
-                    self.status_error = false;
-                    self.status_message = format!("Found {count} result(s). {warn}");
-                } else {
-                    self.status_error = false;
-                    self.status_message = format!("Found {count} matching app(s).");
-                }
-                Task::none()
-            }
-            Message::InstallApp(app) => {
+            Message::Install(app) => {
                 if self.busy {
                     return Task::none();
                 }
                 self.busy = true;
-                self.status_error = false;
-                self.status_message = format!("Installing {} ({})...", app.name, app.source.label());
+                self.error = None;
                 let edition = self.edition;
                 Task::perform(
                     async move { backends::install_app(&app, edition) },
-                    |res| Message::ActionFinished(res, true),
+                    Message::ActionDone,
                 )
             }
-            Message::AppImagePathChanged(value) => {
-                self.appimage_path = value;
-                Task::none()
-            }
-            Message::InstallLocalAppImage => {
+            Message::Remove(app) => {
                 if self.busy {
                     return Task::none();
                 }
+                self.busy = true;
+                let edition = self.edition;
+                Task::perform(
+                    async move { backends::remove_app(&app, edition) },
+                    Message::ActionDone,
+                )
+            }
+            Message::Open(app) => {
+                let result = backends::open_app(&app);
+                self.status = result.summary;
+                Task::none()
+            }
+            Message::ActionDone(result) => {
+                self.busy = false;
+                if result.success {
+                    self.status = result.summary;
+                    self.error = None;
+                    let edition = self.edition;
+                    Task::perform(
+                        async move { backends::load_installed(edition) },
+                        Message::InstalledLoaded,
+                    )
+                } else {
+                    self.error = Some(format!("{}: {}", result.summary, result.output));
+                    Task::none()
+                }
+            }
+            Message::ShowAll(section) => {
+                self.show_all = Some(section);
+                self.page = Page::Browse;
+                Task::none()
+            }
+            Message::CheckUpdates => {
+                self.busy = true;
+                Task::perform(async { updater::check_updates() }, Message::UpdatesChecked)
+            }
+            Message::UpdatesChecked(status) => {
+                self.busy = false;
+                self.updates = status;
+                Task::none()
+            }
+            Message::ApplyUpdates => {
+                self.busy = true;
+                Task::perform(async { updater::apply_updates() }, Message::ActionDone)
+            }
+            Message::OpenUpdater => {
+                let result = updater::open_updater_window();
+                self.status = result.summary;
+                Task::none()
+            }
+            Message::AppImagePath(value) => {
+                self.appimage_path = value;
+                Task::none()
+            }
+            Message::InstallAppImage => {
                 let path = self.appimage_path.trim().to_string();
                 if path.is_empty() {
-                    self.status_error = true;
-                    self.status_message = "Enter a path to a local .AppImage file first.".to_string();
+                    self.error = Some("Choose a local AppImage file first.".to_string());
                     return Task::none();
                 }
                 self.busy = true;
-                self.status_error = false;
-                self.status_message = format!("Integrating AppImage {path}...");
                 Task::perform(
                     async move { appimage::install_appimage(&PathBuf::from(path)) },
-                    |res| Message::ActionFinished(res, true),
+                    Message::ActionDone,
                 )
             }
-            Message::ActionFinished(result, should_refresh) => {
-                self.busy = false;
-                self.status_error = !result.success;
-                self.status_message = if result.output.is_empty() {
-                    result.summary
-                } else {
-                    format!("{} — {}", result.summary, result.output)
-                };
-                if should_refresh && result.success {
-                    let edition = self.edition;
-                    return Task::perform(
-                        async move { backends::load_installed(edition) },
-                        Message::InstalledLoaded,
-                    );
-                }
+            Message::WindowResized(size) => {
+                self.width = size.width;
                 Task::none()
             }
         }
     }
 
-    fn trigger_search(&mut self) -> Task<Message> {
-        if self.busy {
-            return Task::none();
-        }
-        self.busy = true;
-        self.status_error = false;
-        self.status_message = if self.search_query.trim().is_empty() {
-            "Loading curated DankOS catalog...".to_string()
-        } else {
-            format!("Searching for '{}'...", self.search_query.trim())
-        };
-        let query = self.search_query.clone();
-        let filter = self.install_source;
-        let edition = self.edition;
-        let installed = self.installed.clone();
-        Task::perform(
-            async move { backends::search_available(&query, filter, edition, &installed) },
-            |(results, warning)| Message::SearchCompleted(results, warning),
-        )
-    }
-
     fn view(&self) -> Element<'_, Message> {
-        let header = self.view_header();
-        let body = match self.active_tab {
-            ActiveTab::Installed => self.view_installed_tab(),
-            ActiveTab::Install => self.view_install_tab(),
-        };
-        let footer = self.view_footer();
-
-        container(
-            column![header, rule::horizontal(1), body, rule::horizontal(1), footer]
-                .spacing(12)
-                .width(Length::Fill)
-                .height(Length::Fill),
+        let collapsed = self.width < 1100.0;
+        let sidebar_w = sidebar_width(self.width);
+        let pages = [
+            Page::Discover,
+            Page::Browse,
+            Page::Installed,
+            Page::Updates,
+            Page::DankRepo,
+            Page::Arch,
+            Page::Aur,
+            Page::Flatpak,
+            Page::AppImage,
+        ];
+        let mut nav = column![].spacing(4).padding(12);
+        for page in pages {
+            nav = nav.push(nav_row(
+                page.icon(),
+                page.label(),
+                self.page == page,
+                collapsed,
+                Message::Navigate(page),
+            ));
+        }
+        let sidebar = container(
+            column![
+                nav,
+                Space::new().height(Length::Fill),
+                nav_row(
+                    icons::SETTINGS,
+                    "Settings",
+                    self.page == Page::Settings,
+                    collapsed,
+                    Message::Navigate(Page::Settings),
+                ),
+                text(format!("Version {}", env!("CARGO_PKG_VERSION")))
+                    .size(12)
+                    .color(TEXT_MUTED),
+            ]
+            .padding(12)
+            .height(Length::Fill),
         )
-        .padding(18)
-        .width(Length::Fill)
+        .width(Length::Fixed(sidebar_w))
         .height(Length::Fill)
-        .style(|_theme| container::Style {
-            background: Some(SPAWN_OBSIDIAN.into()),
-            text_color: Some(SPAWN_TEXT),
+        .style(|_| container::Style {
+            background: Some(BG_SIDEBAR.into()),
             ..Default::default()
-        })
+        });
+
+        let search = search_bar(
+            &self.query,
+            "Search apps",
+            Message::SearchChanged,
+            Message::ClearSearch,
+            Message::RunSearch,
+        );
+
+        let body = match self.page {
+            Page::Discover => self.view_discover(),
+            Page::Installed => self.view_installed(),
+            Page::Updates => self.view_updates(),
+            Page::Settings => self.view_settings(),
+            Page::AppImage => self.view_appimage(),
+            Page::DankRepo => self.view_grid("DankOS repo", self.dankos_repo.clone()),
+            _ => self.view_grid(self.page.label(), self.filtered_available()),
+        };
+
+        let main = if let Some(err) = &self.error {
+            column![
+                search_bar(
+                    &self.query,
+                    "Search apps",
+                    Message::SearchChanged,
+                    Message::ClearSearch,
+                    Message::RunSearch,
+                ),
+                error_card(
+                    "install",
+                    "package installer",
+                    "The last action failed",
+                    err,
+                    Message::RunSearch
+                ),
+                match self.page {
+                    Page::Discover => self.view_discover(),
+                    Page::Installed => self.view_installed(),
+                    Page::Updates => self.view_updates(),
+                    Page::Settings => self.view_settings(),
+                    Page::AppImage => self.view_appimage(),
+                    Page::DankRepo => self.view_grid("DankOS repo", self.dankos_repo.clone()),
+                    _ => self.view_grid(self.page.label(), self.filtered_available()),
+                }
+            ]
+            .spacing(16)
+            .padding(24)
+            .width(Length::Fill)
+            .height(Length::Fill)
+        } else {
+            column![
+                search,
+                match self.page {
+                    Page::Discover => self.view_discover(),
+                    Page::Installed => self.view_installed(),
+                    Page::Updates => self.view_updates(),
+                    Page::Settings => self.view_settings(),
+                    Page::AppImage => self.view_appimage(),
+                    Page::DankRepo => self.view_grid("DankOS repo", self.dankos_repo.clone()),
+                    _ => self.view_grid(self.page.label(), self.filtered_available()),
+                }
+            ]
+            .spacing(24)
+            .padding(24)
+            .width(Length::Fill)
+            .height(Length::Fill)
+        };
+        let _ = body;
+
+        let content = row![
+            sidebar,
+            container(main).width(Length::Fill).height(Length::Fill)
+        ]
+        .height(Length::Fill);
+        let framed = chrome::window_frame(
+            column![
+                chrome::title_bar(
+                    lucide(icons::PACKAGE, 32.0, ACCENT),
+                    "Package Installer",
+                    self.page.label(),
+                    self.maximized,
+                    Message::Chrome,
+                ),
+                content
+            ]
+            .into(),
+            self.maximized,
+        );
+        chrome::resize_wrap(framed, self.maximized, Message::Chrome)
+    }
+
+    fn filtered_available(&self) -> Vec<AvailableApp> {
+        let needle = self.query.trim().to_ascii_lowercase();
+        self.available
+            .iter()
+            .filter(|app| {
+                needle.is_empty()
+                    || app.name.to_ascii_lowercase().contains(&needle)
+                    || app.id.to_ascii_lowercase().contains(&needle)
+                    || app.description.to_ascii_lowercase().contains(&needle)
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn view_discover(&self) -> Element<'_, Message> {
+        let logo = container(lucide(icons::PACKAGE, 72.0, ACCENT))
+            .width(Length::Fixed(88.0))
+            .height(Length::Fixed(88.0))
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center);
+        let mut col = column![hero(
+            "Find your next app",
+            "Install from the DankOS repo, Arch, AUR, Flatpak, and AppImage.",
+            "Browse apps",
+            Message::Navigate(Page::Browse),
+            logo.into(),
+        )]
+        .spacing(32);
+
+        let apps = self.filtered_available();
+        if apps.is_empty() {
+            col = col.push(empty_state(
+                icons::SEARCH,
+                "No apps match your search",
+                "Clear the search or pick another source.",
+                Some(("Clear search", Message::ClearSearch)),
+            ));
+            return scrollable(col).height(Length::Fill).into();
+        }
+
+        let mut categories: Vec<String> = apps.iter().map(|a| a.category.clone()).collect();
+        categories.sort();
+        categories.dedup();
+        if categories.is_empty() {
+            categories.push("Apps".to_string());
+        }
+        for category in categories {
+            let section: Vec<AvailableApp> = apps
+                .iter()
+                .filter(|a| a.category == category)
+                .cloned()
+                .collect();
+            let shown: Vec<AvailableApp> = if self.show_all.as_deref() == Some(category.as_str()) {
+                section.clone()
+            } else {
+                section.iter().take(6).cloned().collect()
+            };
+            col = col.push(section_heading(
+                match category.as_str() {
+                    "Gaming" => "Gaming",
+                    "Creative" => "Creative",
+                    "Development" => "Development",
+                    "Internet" => "Internet",
+                    "Audio and video" => "Audio and video",
+                    "Office" => "Office",
+                    "System" => "System",
+                    "DankOS" => "DankOS",
+                    _ => "Apps",
+                },
+                section.len(),
+                Message::ShowAll(category.clone()),
+            ));
+            col = col.push(self.card_grid_available(shown));
+        }
+        scrollable(col).height(Length::Fill).into()
+    }
+
+    fn view_grid(&self, title: &'static str, apps: Vec<AvailableApp>) -> Element<'_, Message> {
+        if apps.is_empty() {
+            return empty_state(
+                icons::SEARCH,
+                "No apps match your search",
+                "Clear the search or pick another source.",
+                Some(("Clear search", Message::ClearSearch)),
+            );
+        }
+        scrollable(
+            column![
+                text(title).size(26).font(ui_bold()).color(TEXT_PRIMARY),
+                self.card_grid_available(apps)
+            ]
+            .spacing(16),
+        )
+        .height(Length::Fill)
         .into()
     }
 
-    fn view_header(&self) -> Element<'_, Message> {
-        let title_col = column![
-            text("DankOS Package Installer").size(24).color(SPAWN_TEXT),
-            text(format!(
-                "{}  •  Arch • AUR • Flatpak • AppImage",
-                self.edition.label()
-            ))
-            .size(13)
-            .color(SPAWN_MUTED),
-        ]
-        .spacing(2);
-
-        let installed_tab = tab_button(
-            format!("Installed ({})", self.installed.len()),
-            self.active_tab == ActiveTab::Installed,
-            Message::SwitchTab(ActiveTab::Installed),
-        );
-        let install_tab = tab_button(
-            "Install".to_string(),
-            self.active_tab == ActiveTab::Install,
-            Message::SwitchTab(ActiveTab::Install),
-        );
-
-        row![
-            title_col,
-            space::horizontal(),
-            row![installed_tab, install_tab].spacing(8),
-        ]
-        .align_y(Alignment::Center)
-        .width(Length::Fill)
-        .into()
+    fn card_grid_available(&self, apps: Vec<AvailableApp>) -> Element<'_, Message> {
+        let cols = grid_columns(self.width);
+        let mut grid = column![].spacing(16);
+        for chunk in apps.chunks(cols) {
+            let mut line = row![].spacing(16);
+            for app in chunk {
+                line = line.push(self.available_card(app.clone()));
+            }
+            grid = grid.push(line);
+        }
+        grid.into()
     }
 
-    fn view_installed_tab(&self) -> Element<'_, Message> {
-        let search_box = text_input("Filter installed apps...", &self.installed_filter)
-            .on_input(Message::InstalledFilterChanged)
-            .padding(10)
-            .width(Length::FillPortion(3));
+    fn available_card(&self, app: AvailableApp) -> Element<'_, Message> {
+        let icon = app_icon(app.icon.clone());
+        let action: Element<'_, Message> = if app.installed {
+            installed_badge()
+        } else {
+            primary_button("Install", Some(Message::Install(app.clone())))
+        };
+        card_shell(
+            column![
+                row![
+                    icon,
+                    column![
+                        text(app.name.clone())
+                            .size(16)
+                            .font(ui_semibold())
+                            .color(TEXT_PRIMARY),
+                        text(truncate(&app.description, 90))
+                            .size(12)
+                            .font(ui_font())
+                            .color(TEXT_MUTED),
+                    ]
+                    .spacing(4)
+                    .width(Length::Fill)
+                ]
+                .spacing(12),
+                row![
+                    source_badge(app.source.label()),
+                    Space::new().width(Length::Fill),
+                    action
+                ]
+                .align_y(Alignment::Center)
+            ]
+            .spacing(12)
+            .into(),
+        )
+    }
 
-        let refresh_btn = action_button("Refresh", SPAWN_SURFACE, SPAWN_TEXT, Message::RefreshInstalled);
-
-        let filter_pills = row![
-            source_pill(SourceFilter::All, self.installed_source == SourceFilter::All, Message::InstalledSourceSelected(SourceFilter::All)),
-            source_pill(SourceFilter::Source(PackageSource::Arch), self.installed_source == SourceFilter::Source(PackageSource::Arch), Message::InstalledSourceSelected(SourceFilter::Source(PackageSource::Arch))),
-            source_pill(SourceFilter::Source(PackageSource::Aur), self.installed_source == SourceFilter::Source(PackageSource::Aur), Message::InstalledSourceSelected(SourceFilter::Source(PackageSource::Aur))),
-            source_pill(SourceFilter::Source(PackageSource::Flatpak), self.installed_source == SourceFilter::Source(PackageSource::Flatpak), Message::InstalledSourceSelected(SourceFilter::Source(PackageSource::Flatpak))),
-            source_pill(SourceFilter::Source(PackageSource::AppImage), self.installed_source == SourceFilter::Source(PackageSource::AppImage), Message::InstalledSourceSelected(SourceFilter::Source(PackageSource::AppImage))),
-        ]
-        .spacing(6);
-
-        let controls = column![
-            row![search_box, refresh_btn].spacing(8).align_y(Alignment::Center),
-            filter_pills,
-        ]
-        .spacing(8);
-
-        let needle = self.installed_filter.trim().to_ascii_lowercase();
-        let filtered: Vec<&InstalledApp> = self
+    fn view_installed(&self) -> Element<'_, Message> {
+        let needle = self.query.trim().to_ascii_lowercase();
+        let apps: Vec<&InstalledApp> = self
             .installed
             .iter()
             .filter(|app| {
-                self.installed_source.matches(app.source)
-                    && (needle.is_empty()
-                        || app.name.to_ascii_lowercase().contains(&needle)
-                        || app.id.to_ascii_lowercase().contains(&needle)
-                        || app.description.to_ascii_lowercase().contains(&needle))
+                needle.is_empty()
+                    || app.name.to_ascii_lowercase().contains(&needle)
+                    || app.id.to_ascii_lowercase().contains(&needle)
             })
             .collect();
-
-        let mut list = column![].spacing(8).width(Length::Fill);
-        if filtered.is_empty() {
-            list = list.push(
-                container(
-                    text("No matching installed apps found. Switch to the Install tab to add new software.")
-                        .size(14)
-                        .color(SPAWN_MUTED),
-                )
-                .padding(20)
-                .width(Length::Fill)
-                .style(panel_style),
+        if apps.is_empty() {
+            return empty_state(
+                icons::PACKAGE,
+                "No installed apps match",
+                "Clear the search or install something from Discover.",
+                Some(("Clear search", Message::ClearSearch)),
             );
-        } else {
-            for app in filtered {
-                list = list.push(self.view_installed_row(app));
-            }
         }
-
-        column![
-            controls,
-            scrollable(list).height(Length::Fill),
-        ]
-        .spacing(12)
-        .height(Length::Fill)
-        .into()
+        let cols = grid_columns(self.width);
+        let mut grid = column![text("Installed")
+            .size(26)
+            .font(ui_bold())
+            .color(TEXT_PRIMARY)]
+        .spacing(16);
+        for chunk in apps.chunks(cols) {
+            let mut line = row![].spacing(16);
+            for app in chunk {
+                line = line.push(self.installed_card((*app).clone()));
+            }
+            grid = grid.push(line);
+        }
+        scrollable(grid).height(Length::Fill).into()
     }
 
-    fn view_installed_row<'a>(&self, app: &'a InstalledApp) -> Element<'a, Message> {
-        let header_line = row![
-            text(&app.name).size(16).color(SPAWN_TEXT),
-            source_badge(app.source),
-            text(&app.version).size(12).color(SPAWN_MUTED),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center);
-
-        let info_col = column![
-            header_line,
-            text(&app.description).size(13).color(SPAWN_MUTED),
-        ]
-        .spacing(4)
-        .width(Length::Fill);
-
-        let open_btn = action_button("Open", SPAWN_CYAN, SPAWN_OBSIDIAN, Message::OpenApp(app.clone()));
-
-        let right_action: Element<'a, Message> = if app.removable {
-            action_button("Remove", SPAWN_DANGER, SPAWN_TEXT, Message::RemoveApp(app.clone()))
-        } else {
-            container(
-                text(
-                    app.immutable_notice
-                        .as_deref()
-                        .unwrap_or("Included in DankOS image"),
-                )
-                .size(12)
-                .color(SPAWN_MUTED),
-            )
-            .padding([6, 10])
-            .style(surface_badge_style)
-            .into()
-        };
-
-        container(
-            row![info_col, row![open_btn, right_action].spacing(8).align_y(Alignment::Center)]
-                .spacing(12)
-                .align_y(Alignment::Center)
-                .width(Length::Fill),
-        )
-        .padding(14)
-        .width(Length::Fill)
-        .style(panel_style)
-        .into()
-    }
-
-    fn view_install_tab(&self) -> Element<'_, Message> {
-        let search_input = text_input(
-            "Search apps across Arch, AUR, and Flathub...",
-            &self.search_query,
-        )
-        .on_input(Message::SearchQueryChanged)
-        .on_submit(Message::RunSearch)
-        .padding(10)
-        .width(Length::Fill);
-
-        let search_btn = action_button("Search", SPAWN_CYAN, SPAWN_OBSIDIAN, Message::RunSearch);
-
-        let mut pills = row![source_pill(
-            SourceFilter::All,
-            self.install_source == SourceFilter::All,
-            Message::InstallSourceSelected(SourceFilter::All),
-        )]
-        .spacing(6);
-
-        for &source in self.edition.allowed_sources() {
-            let f = SourceFilter::Source(source);
-            pills = pills.push(source_pill(
-                f,
-                self.install_source == f,
-                Message::InstallSourceSelected(f),
+    fn installed_card(&self, app: InstalledApp) -> Element<'_, Message> {
+        let mut actions =
+            row![secondary_button("Open", Some(Message::Open(app.clone())))].spacing(8);
+        if app.removable {
+            actions = actions.push(secondary_button(
+                "Remove",
+                Some(Message::Remove(app.clone())),
             ));
         }
-
-        let appimage_input = text_input(
-            "Local .AppImage file path (e.g. ~/Downloads/Spawn-latest.AppImage)",
-            &self.appimage_path,
-        )
-        .on_input(Message::AppImagePathChanged)
-        .on_submit(Message::InstallLocalAppImage)
-        .padding(8)
-        .width(Length::Fill);
-
-        let appimage_btn = action_button(
-            "Install AppImage",
-            SPAWN_BLUE,
-            SPAWN_OBSIDIAN,
-            Message::InstallLocalAppImage,
-        );
-
-        let appimage_bar = container(
-            row![appimage_input, appimage_btn]
-                .spacing(8)
-                .align_y(Alignment::Center),
-        )
-        .padding(10)
-        .width(Length::Fill)
-        .style(surface_style);
-
-        let mut header_col = column![
-            row![search_input, search_btn].spacing(8).align_y(Alignment::Center),
-            pills,
-            appimage_bar,
-        ]
-        .spacing(8);
-
-        if self.edition == Edition::Immutable {
-            header_col = header_col.push(
-                text("Immutable edition active: Flatpak and AppImage installs are enabled while system Arch packages stay atomic.")
-                    .size(12)
-                    .color(SPAWN_BLUE),
-            );
-        }
-
-        let mut list = column![].spacing(8).width(Length::Fill);
-        if self.available.is_empty() {
-            list = list.push(
-                container(
-                    text("No matching packages found. Try another keyword or switch source filters.")
-                        .size(14)
-                        .color(SPAWN_MUTED),
-                )
-                .padding(20)
-                .width(Length::Fill)
-                .style(panel_style),
-            );
-        } else {
-            for app in &self.available {
-                list = list.push(self.view_available_row(app));
-            }
-        }
-
-        column![header_col, scrollable(list).height(Length::Fill)]
+        card_shell(
+            column![
+                row![
+                    app_icon(app.icon.clone()),
+                    column![
+                        text(app.name.clone())
+                            .size(16)
+                            .font(ui_semibold())
+                            .color(TEXT_PRIMARY),
+                        text(truncate(&app.description, 90))
+                            .size(12)
+                            .color(TEXT_MUTED),
+                    ]
+                    .spacing(4)
+                    .width(Length::Fill)
+                ]
+                .spacing(12),
+                row![source_badge(app.source.label()), installed_badge()],
+                actions
+            ]
             .spacing(12)
-            .height(Length::Fill)
-            .into()
-    }
-
-    fn view_available_row<'a>(&self, app: &'a AvailableApp) -> Element<'a, Message> {
-        let mut header_line = row![
-            text(&app.name).size(16).color(SPAWN_TEXT),
-            source_badge(app.source),
-            text(&app.version).size(12).color(SPAWN_MUTED),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center);
-
-        if let Some(votes) = app.votes {
-            header_line = header_line.push(
-                text(format!("{votes} votes")).size(12).color(SPAWN_MUTED),
-            );
-        }
-
-        let info_col = column![
-            header_line,
-            text(&app.description).size(13).color(SPAWN_MUTED),
-        ]
-        .spacing(4)
-        .width(Length::Fill);
-
-        let right_action: Element<'a, Message> = if app.installed {
-            container(text("Installed").size(12).color(SPAWN_SUCCESS))
-                .padding([6, 12])
-                .style(surface_badge_style)
-                .into()
-        } else {
-            action_button(
-                "Install",
-                SPAWN_CYAN,
-                SPAWN_OBSIDIAN,
-                Message::InstallApp(app.clone()),
-            )
-        };
-
-        container(
-            row![info_col, right_action]
-                .spacing(12)
-                .align_y(Alignment::Center)
-                .width(Length::Fill),
+            .into(),
         )
-        .padding(14)
-        .width(Length::Fill)
-        .style(panel_style)
-        .into()
     }
 
-    fn view_footer(&self) -> Element<'_, Message> {
-        let status_color = if self.status_error {
-            SPAWN_DANGER
-        } else if self.busy {
-            SPAWN_CYAN
+    fn view_updates(&self) -> Element<'_, Message> {
+        let action = if self.updates.pending {
+            primary_button("Update now", Some(Message::ApplyUpdates))
         } else {
-            SPAWN_MUTED
+            secondary_button("Check again", Some(Message::CheckUpdates))
         };
-        let prefix = if self.busy { "[Working] " } else { "" };
-        row![
-            text(format!("{prefix}{}", self.status_message))
-                .size(13)
-                .color(status_color),
-            space::horizontal(),
-            text("v0.1.0").size(12).color(SPAWN_MUTED),
+        column![
+            text("Updates").size(26).font(ui_bold()).color(TEXT_PRIMARY),
+            card_shell(
+                column![
+                    text(&self.updates.summary).size(16).color(TEXT_PRIMARY),
+                    text(format!("Backend: {}", self.updates.backend))
+                        .size(12)
+                        .color(TEXT_MUTED),
+                    row![
+                        action,
+                        secondary_button("Open updater", Some(Message::OpenUpdater))
+                    ]
+                    .spacing(8)
+                ]
+                .spacing(12)
+                .into(),
+            )
         ]
+        .spacing(16)
+        .into()
+    }
+
+    fn view_settings(&self) -> Element<'_, Message> {
+        column![
+            text("Settings").size(26).font(ui_bold()).color(TEXT_PRIMARY),
+            card_shell(
+                column![
+                    text(format!("Edition: {}", self.edition.label())).size(14).color(TEXT_SECONDARY),
+                    text("Install and remove use one polkit prompt through dankos-pkg-helper.")
+                        .size(14)
+                        .color(TEXT_MUTED),
+                    text("Layout follows CachyOS Package Installer. Credit: CachyOS and contributors, https://github.com/CachyOS/packageinstaller")
+                        .size(12)
+                        .color(TEXT_MUTED),
+                    text("Interface icons: Lucide, https://lucide.dev")
+                        .size(12)
+                        .color(TEXT_MUTED),
+                ]
+                .spacing(8)
+                .into(),
+            )
+        ]
+        .spacing(16)
+        .into()
+    }
+
+    fn view_appimage(&self) -> Element<'_, Message> {
+        column![
+            text("AppImage")
+                .size(26)
+                .font(ui_bold())
+                .color(TEXT_PRIMARY),
+            text_input("Path to a local .AppImage", &self.appimage_path)
+                .on_input(Message::AppImagePath)
+                .on_submit(Message::InstallAppImage)
+                .padding(12),
+            primary_button("Install AppImage", Some(Message::InstallAppImage)),
+            self.view_installed()
+        ]
+        .spacing(16)
+        .into()
+    }
+}
+
+fn app_icon(path: Option<String>) -> Element<'static, Message> {
+    if let Some(path) = path {
+        if std::path::Path::new(&path).is_file() {
+            return image(path)
+                .width(Length::Fixed(52.0))
+                .height(Length::Fixed(52.0))
+                .into();
+        }
+    }
+    container(lucide(icons::PACKAGE, 24.0, ACCENT))
+        .width(Length::Fixed(52.0))
+        .height(Length::Fixed(52.0))
+        .align_x(Alignment::Center)
         .align_y(Alignment::Center)
-        .width(Length::Fill)
-        .into()
-    }
-}
-
-fn tab_button<'a>(label: String, active: bool, msg: Message) -> Element<'a, Message> {
-    let bg = if active { SPAWN_CYAN } else { SPAWN_SURFACE };
-    let fg = if active { SPAWN_OBSIDIAN } else { SPAWN_TEXT };
-    button(text(label).size(14).color(fg))
-        .padding([8, 16])
-        .on_press(msg)
-        .style(move |_theme, _status| button::Style {
-            background: Some(bg.into()),
-            text_color: fg,
-            border: Border {
-                color: if active { SPAWN_CYAN } else { SPAWN_BORDER },
-                width: 1.0,
-                radius: 8.0.into(),
-            },
+        .style(|_| container::Style {
+            background: Some(BG_RAISED.into()),
             ..Default::default()
         })
         .into()
 }
 
-fn source_pill<'a>(filter: SourceFilter, active: bool, msg: Message) -> Element<'a, Message> {
-    let bg = if active { SPAWN_BLUE } else { SPAWN_SURFACE };
-    let fg = if active { SPAWN_OBSIDIAN } else { SPAWN_TEXT };
-    button(text(filter.label()).size(12).color(fg))
-        .padding([6, 12])
-        .on_press(msg)
-        .style(move |_theme, _status| button::Style {
-            background: Some(bg.into()),
-            text_color: fg,
-            border: Border {
-                color: if active { SPAWN_BLUE } else { SPAWN_BORDER },
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            ..Default::default()
-        })
-        .into()
-}
-
-fn action_button<'a>(label: &'a str, bg: Color, fg: Color, msg: Message) -> Element<'a, Message> {
-    button(text(label).size(13).color(fg))
-        .padding([7, 14])
-        .on_press(msg)
-        .style(move |_theme, _status| button::Style {
-            background: Some(bg.into()),
-            text_color: fg,
-            border: Border {
-                color: bg,
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            ..Default::default()
-        })
-        .into()
-}
-
-fn source_badge<'a>(source: PackageSource) -> Element<'a, Message> {
-    let accent = match source {
-        PackageSource::Arch => SPAWN_CYAN,
-        PackageSource::Aur => SPAWN_BLUE,
-        PackageSource::Flatpak => SPAWN_SUCCESS,
-        PackageSource::AppImage => SPAWN_TEXT,
-    };
-    container(text(source.label()).size(11).color(accent))
-        .padding([2, 8])
-        .style(move |_theme| container::Style {
-            background: Some(SPAWN_SURFACE.into()),
-            border: Border {
-                color: accent,
-                width: 1.0,
-                radius: 4.0.into(),
-            },
-            ..Default::default()
-        })
-        .into()
-}
-
-fn panel_style(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(SPAWN_PANEL.into()),
-        border: Border {
-            color: SPAWN_BORDER,
-            width: 1.0,
-            radius: 10.0.into(),
-        },
-        ..Default::default()
-    }
-}
-
-fn surface_style(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(SPAWN_SURFACE.into()),
-        border: Border {
-            color: SPAWN_BORDER,
-            width: 1.0,
-            radius: 8.0.into(),
-        },
-        ..Default::default()
-    }
-}
-
-fn surface_badge_style(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(SPAWN_SURFACE.into()),
-        border: Border {
-            color: SPAWN_BORDER,
-            width: 1.0,
-            radius: 6.0.into(),
-        },
-        ..Default::default()
+fn truncate(value: &str, max: usize) -> String {
+    if value.chars().count() <= max {
+        value.to_string()
+    } else {
+        format!("{}…", value.chars().take(max).collect::<String>())
     }
 }
 
 pub fn run(edition: Edition, initial_appimage: Option<String>) -> iced::Result {
+    run_with_page(edition, initial_appimage, Page::Discover)
+}
+
+pub fn run_with_page(
+    edition: Edition,
+    initial_appimage: Option<String>,
+    page: Page,
+) -> iced::Result {
     iced::application(
-        move || PackageInstallerApp::new(edition, initial_appimage.clone()),
-        PackageInstallerApp::update,
-        PackageInstallerApp::view,
+        move || App::new(edition, page, initial_appimage.clone()),
+        App::update,
+        App::view,
     )
-    .title(PackageInstallerApp::title)
-    .theme(PackageInstallerApp::theme)
-    .window_size(Size::new(1080.0, 740.0))
+    .title(App::title)
+    .theme(|_: &App| iced_theme())
+    .window(chrome::window_settings(Size::new(1440.0, 900.0)))
+    .font(dankos_design::fonts::INTER_REGULAR)
+    .font(dankos_design::fonts::INTER_MEDIUM)
+    .font(dankos_design::fonts::INTER_SEMIBOLD)
+    .font(dankos_design::fonts::INTER_BOLD)
+    .default_font(dankos_design::fonts::ui_font())
+    .subscription(|_| iced::window::resize_events().map(|(_id, size)| Message::WindowResized(size)))
     .run()
 }

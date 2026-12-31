@@ -1,0 +1,55 @@
+pkgname=dankos-design
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Shared DankOS design tokens, fonts, Qt theme, and app icons"
+arch=('any')
+url="https://github.com/Shard-Works-Studios/DankOS"
+license=('MIT' 'OFL-1.1' 'ISC')
+depends=()
+makedepends=('cargo' 'rust')
+options=('!lto')
+
+_repo_root() {
+  if [[ -n "${DANKOS_REPO_ROOT:-}" ]]; then
+    printf '%s\n' "${DANKOS_REPO_ROOT}"
+  else
+    cd "${startdir}/../.." && pwd
+  fi
+}
+
+build() {
+  local root
+  root="$(_repo_root)"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cd "${root}/shared/design"
+  cargo build --release --locked
+}
+
+check() {
+  local root
+  root="$(_repo_root)"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cd "${root}/shared/design"
+  cargo test --locked
+}
+
+package() {
+  local root
+  root="$(_repo_root)"
+  install -Dm644 "${root}/shared/design/tokens.json" "${pkgdir}/usr/share/dankos/design/tokens.json"
+  install -Dm644 "${root}/shared/design/generated/dankos-theme.qss" "${pkgdir}/usr/share/dankos/design/dankos-theme.qss"
+  install -Dm644 "${root}/shared/design/generated/DankOSTokens.qml" "${pkgdir}/usr/share/dankos/design/DankOSTokens.qml"
+  install -Dm644 "${root}/shared/design/generated/dankos-tokens.css" "${pkgdir}/usr/share/dankos/design/dankos-tokens.css"
+  install -Dm644 "${root}/shared/design/fonts/Inter-Regular.ttf" "${pkgdir}/usr/share/fonts/dankos/Inter-Regular.ttf"
+  install -Dm644 "${root}/shared/design/fonts/Inter-Medium.ttf" "${pkgdir}/usr/share/fonts/dankos/Inter-Medium.ttf"
+  install -Dm644 "${root}/shared/design/fonts/Inter-SemiBold.ttf" "${pkgdir}/usr/share/fonts/dankos/Inter-SemiBold.ttf"
+  install -Dm644 "${root}/shared/design/fonts/Inter-Bold.ttf" "${pkgdir}/usr/share/fonts/dankos/Inter-Bold.ttf"
+  install -Dm644 "${root}/shared/design/fonts/JetBrainsMono-Regular.ttf" "${pkgdir}/usr/share/fonts/dankos/JetBrainsMono-Regular.ttf"
+  install -Dm644 "${root}/shared/design/fonts/JetBrainsMono-Bold.ttf" "${pkgdir}/usr/share/fonts/dankos/JetBrainsMono-Bold.ttf"
+  install -Dm644 "${root}/shared/design/licenses/Inter-OFL.txt" "${pkgdir}/usr/share/licenses/dankos-design/Inter-OFL.txt"
+  install -Dm644 "${root}/shared/design/licenses/JetBrainsMono-OFL.txt" "${pkgdir}/usr/share/licenses/dankos-design/JetBrainsMono-OFL.txt"
+  install -Dm644 "${root}/shared/design/licenses/Lucide-ISC.txt" "${pkgdir}/usr/share/licenses/dankos-design/Lucide-ISC.txt"
+  install -Dm644 "${root}/assets/icons/dank-builder.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dank-builder.svg"
+}
