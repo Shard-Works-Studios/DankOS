@@ -1,5 +1,5 @@
 [Unit]
-Description=Periodically check for DankOS system, AUR, and Flatpak updates
+Description=Periodically check for DankOS system and Flatpak updates
 
 [Timer]
 OnStartupSec=5min

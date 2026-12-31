@@ -32,7 +32,8 @@ jobs:
             tools/dankos-copilotd/target
             tools/dankos-voice/target
             tools/package-installer/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
+            tools/dankos-update/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/dankos-voice/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-update/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -77,6 +78,18 @@ jobs:
         run: |
           cargo test --locked
 
+      - name: Run dankos-update format, lint & tests
+        working-directory: tools/dankos-update
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --locked
+          RUSTFLAGS="-C target-cpu=x86-64-v2" cargo build --release --locked
+          if objdump -d target/release/dankos-update | grep -E 'zmm|evex'; then
+            echo "error: dankos-update contains AVX-512 instructions" >&2
+            exit 1
+          fi
+
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
         run: |
           ./scripts/sync-iso-packages.sh --check
@@ -105,6 +118,7 @@ jobs:
             scripts/build-cinnamon-iso.sh
             scripts/build-immutable-profile.sh
             scripts/build-immutable-iso.sh
+            scripts/build-update-bundle.sh
             scripts/fetch-freefall.sh
             packaging/kernels/build-kernels.sh
             editions/calamares-iso/archiso-profile/profiledef.sh
@@ -161,8 +175,21 @@ jobs:
           if command -v shellcheck >/dev/null 2>&1; then
             shellcheck "${SCRIPTS[@]}"
           fi
+          cargo build --locked --manifest-path tools/dankos-update/Cargo.toml
+          export DANKOS_UPDATE_BIN="${GITHUB_WORKSPACE}/tools/dankos-update/target/debug/dankos-update"
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --rollback --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --migrate --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --rollback-migration --dry-run >/dev/null
+          test -f editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dankos-update-rollback.desktop
+          test ! -f editions/calamares-iso/archiso-profile/airootfs/etc/xdg/autostart/dankos-update-tray.desktop
+          test -f editions/calamares-iso/archiso-profile/airootfs/usr/share/polkit-1/actions/org.dankos.update.policy
+          grep -q 'AgenticLinux' docs/updater.md
+          grep -q 'AgentUX' docs/updater.md
+          grep -q 'Bazzite' docs/updater.md
+          grep -q 'Arkdep' docs/updater.md
+          grep -q 'SteamOS' docs/updater.md
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --help >/dev/null
@@ -198,6 +225,17 @@ jobs:
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --status >/dev/null
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --rollback --dry-run >/dev/null
+          grep -q 'enable dankos-update-check.timer' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user-preset/90-dankos-update.preset
+          test "$(readlink editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer)" = "../dankos-update-check.timer"
+          grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
+          grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
+          grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          if grep -q TrustAll editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
+            echo "error: pacman.conf must not use TrustAll" >&2
+            exit 1
+          fi
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable --help >/dev/null

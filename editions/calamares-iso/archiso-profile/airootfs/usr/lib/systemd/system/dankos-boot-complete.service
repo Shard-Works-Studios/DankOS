@@ -1,0 +1,11 @@
+[Unit]
+Description=Mark the DankOS boot healthy
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/dankos/dankos-update --boot-complete
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

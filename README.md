@@ -27,6 +27,7 @@ All OS identity, ISO label, studio branding, and edition defaults live in `distr
 - `editions/cinnamon/` — **Future Edition C:** Placeholder for the separate Arch + Cinnamon-inspired OS build.
 - `scripts/` — Shared build & manifest sync scripts (`sync-iso-packages.sh`, `build-iso.sh`).
 - `tools/welcome-picker/` — Custom Rust Welcome & Optional Tool Picker (clean library core + CLI validator, ready for `iced` Wayland UI).
+- `tools/dankos-update/` — Rust system updater with one-click full-system updates and one-command rollback (`docs/updater.md`).
 - `.github/workflows/` — Automated CI validation (`ci.yml`) and manual ISO builder (`build-calamares-iso.yml`).
 
 ## Verify Locally
@@ -34,6 +35,11 @@ All OS identity, ISO label, studio branding, and edition defaults live in `distr
 cd tools/welcome-picker
 cargo test
 cargo run -- validate ../../distro.toml ../../packages/optional-tools.toml
+```
+
+```bash
+cd tools/dankos-update
+cargo test --locked
 ```
 
 ```bash

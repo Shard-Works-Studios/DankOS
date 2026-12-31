@@ -1,0 +1,2 @@
+enable dankos-immutable-update-check.timer
+disable dankos-update-check.timer

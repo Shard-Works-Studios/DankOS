@@ -66,6 +66,7 @@ file_permissions=(
   ["/usr/local/bin/codex"]="0:0:755"
   ["/usr/local/bin/codex-desktop"]="0:0:755"
   ["/usr/local/bin/dankos-update"]="0:0:755"
+  ["/usr/lib/dankos/dankos-update"]="0:0:755"
   ["/usr/local/bin/dank-printer"]="0:0:755"
   ["/usr/local/bin/dankos-setup-dank-printer"]="0:0:755"
   ["/usr/local/bin/chatterbox"]="0:0:755"
