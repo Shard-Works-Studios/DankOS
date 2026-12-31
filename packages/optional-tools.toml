@@ -10,7 +10,7 @@ method = "planned"
 package = "dankos-copilotd"
 default_selected = false
 status = "available"
-description = "Built into both DankOS ISO editions. Hold Super for 4 seconds to talk. Tap Super opens the launcher."
+description = "Built into both DankOS ISO editions. Hold Super for about 400 ms to talk. Tap Super opens the launcher."
 
 [[tools]]
 id = "godot"

@@ -1,12 +1,12 @@
 # DankBot: hold-Super OS copilot
 
-DankBot is a first-class part of both DankOS ISO editions. Tap Super opens and closes the KDE app menu. Hold Super for 4 seconds to talk to DankBot from anywhere on the desktop.
+DankBot is a first-class part of both DankOS ISO editions. Tap Super opens and closes the KDE app menu. Hold Super for about 400 ms to talk to DankBot from anywhere on the desktop.
 
 ## Tap vs hold
 
-`dankos-copilotd` opens keyboard event nodes read-only and never grabs them. Super taps and Super combos stay with KDE. After Super has been held for about 1 second, DankBot shows `keep holding…`. At 4 seconds it cancels the pending menu with F24, shows `DankBot – Listening…`, records with `pw-record`, and sends the clip when Super is released.
+`dankos-copilotd` opens keyboard event nodes read-only and never grabs them. Super taps and Super combos stay with KDE. After a hold, the daemon taps F24 on a virtual uinput keyboard so KDE drops the pending menu toggle, shows `DankBot – Listening…`, records with `pw-record`, and sends the clip when Super is released.
 
-The hold threshold is `hold_ms` in `copilot.toml`. The shipped default is `4000`.
+The hold threshold is `hold_ms` in `copilot.toml`. The shipped default is `400`.
 
 The listener sleeps in `poll()` until a key event arrives. There is no idle timer and no polling loop.
 
@@ -14,7 +14,7 @@ Keyboard access uses a udev rule that tags `ID_INPUT_KEYBOARD` event devices wit
 
 ## Local backend
 
-New users get `~/.config/dankos/copilot.toml` with `backend = "local"`, `hold_ms = 4000`, and `http://127.0.0.1:8765`. No extra DankBot setup is required.
+New users get `~/.config/dankos/copilot.toml` with `backend = "local"`, `hold_ms = 400`, and `http://127.0.0.1:8765`. No extra DankBot setup is required.
 
 `dankos-voice.socket` listens on `127.0.0.1:8765`. systemd starts `dankos-voice` only when a request arrives. The server exits after 15 seconds idle. `dankos-ollama` starts only for a turn, unloads the model with `keep_alive = 0`, and is stopped when the voice server exits.
 

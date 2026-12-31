@@ -84,9 +84,6 @@ fn run() -> Result<(), String> {
 
         for ev in events {
             match sm.handle(ev, now()) {
-                Some(Output::KeepHolding) => {
-                    notify("DankBot", "keep holding…");
-                }
                 Some(Output::StartTalk) => {
                     let _ = cancel.tap();
                     if paused_for_gaming(&cfg) {

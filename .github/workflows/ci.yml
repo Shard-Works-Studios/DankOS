@@ -183,7 +183,7 @@ jobs:
           grep -q 'dankos-pacman-keyring' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
           grep -q 'ID_INPUT_KEYBOARD' editions/calamares-iso/archiso-profile/airootfs/etc/udev/rules.d/70-dankos-copilot.rules
           grep -qx 'backend = "local"' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/copilot.toml
-          grep -qx 'hold_ms = 4000' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/copilot.toml
+          grep -qx 'hold_ms = 400' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/copilot.toml
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-copilotd.service
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.socket
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service

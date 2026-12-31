@@ -265,7 +265,7 @@ impl WelcomeApp {
                     ))
                     .size(14)
                     .color(SPAWN_TEXT_MUTED),
-                    text("DankBot is built in. Hold Super for 4 seconds to talk. Tap Super opens the launcher.")
+                    text("DankBot is built in. Hold Super for about 400 ms to talk. Tap Super opens the launcher.")
                         .size(14)
                         .color(SPAWN_CYAN),
                 ]

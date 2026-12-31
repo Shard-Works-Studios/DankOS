@@ -9,7 +9,6 @@ pub enum Input {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(clippy::enum_variant_names)]
 pub enum Output {
-    KeepHolding,
     StartTalk,
     StopTalk,
     CancelTalk,
@@ -18,12 +17,10 @@ pub enum Output {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
     Idle,
-    Pressed { since: u64, cued: bool },
+    Pressed { since: u64 },
     Combo,
     Talking,
 }
-
-const CUE_MS: u64 = 1000;
 
 #[derive(Debug)]
 pub struct TapHold {
@@ -41,14 +38,7 @@ impl TapHold {
 
     pub fn timeout_in(&self, now: u64) -> Option<u64> {
         match self.state {
-            State::Pressed { since, cued } => {
-                let target = if !cued && self.hold_ms > CUE_MS {
-                    since + CUE_MS
-                } else {
-                    since + self.hold_ms
-                };
-                Some(target.saturating_sub(now))
-            }
+            State::Pressed { since } => Some((since + self.hold_ms).saturating_sub(now)),
             _ => None,
         }
     }
@@ -57,17 +47,8 @@ impl TapHold {
         use Input::*;
         use State::*;
         match (self.state, input) {
-            (Idle, SuperDown) => {
-                self.state = Pressed {
-                    since: now,
-                    cued: false,
-                }
-            }
-            (Pressed { since, cued }, Timeout) => {
-                if !cued && self.hold_ms > CUE_MS && now < since + self.hold_ms {
-                    self.state = Pressed { since, cued: true };
-                    return Some(Output::KeepHolding);
-                }
+            (Idle, SuperDown) => self.state = Pressed { since: now },
+            (Pressed { .. }, Timeout) => {
                 self.state = Talking;
                 return Some(Output::StartTalk);
             }
@@ -95,7 +76,7 @@ mod tests {
     use super::*;
 
     fn run(events: &[(u64, Input)]) -> Vec<Output> {
-        let mut sm = TapHold::new(4000);
+        let mut sm = TapHold::new(400);
         events
             .iter()
             .filter_map(|&(t, e)| sm.handle(e, t))
@@ -114,15 +95,10 @@ mod tests {
     }
 
     #[test]
-    fn hold_cues_then_starts_and_stops_talk() {
+    fn hold_starts_and_stops_talk() {
         assert_eq!(
-            run(&[
-                (0, SuperDown),
-                (1000, Timeout),
-                (4000, Timeout),
-                (5500, SuperUp)
-            ]),
-            vec![KeepHolding, StartTalk, StopTalk]
+            run(&[(0, SuperDown), (400, Timeout), (1500, SuperUp)]),
+            vec![StartTalk, StopTalk]
         );
     }
 
@@ -131,24 +107,21 @@ mod tests {
         assert_eq!(
             run(&[
                 (0, SuperDown),
-                (1000, Timeout),
-                (4000, Timeout),
-                (4300, OtherDown),
-                (4500, SuperUp)
+                (400, Timeout),
+                (700, OtherDown),
+                (900, SuperUp)
             ]),
-            vec![KeepHolding, StartTalk, CancelTalk]
+            vec![StartTalk, CancelTalk]
         );
     }
 
     #[test]
     fn timeout_reports_remaining_time() {
-        let mut sm = TapHold::new(4000);
+        let mut sm = TapHold::new(400);
         assert_eq!(sm.timeout_in(0), None);
         sm.handle(SuperDown, 1000);
-        assert_eq!(sm.timeout_in(1150), Some(850));
-        sm.handle(Timeout, 2000);
-        assert_eq!(sm.timeout_in(2000), Some(3000));
-        sm.handle(Timeout, 5000);
-        assert_eq!(sm.timeout_in(5000), None);
+        assert_eq!(sm.timeout_in(1150), Some(250));
+        sm.handle(Timeout, 1400);
+        assert_eq!(sm.timeout_in(1400), None);
     }
 }
