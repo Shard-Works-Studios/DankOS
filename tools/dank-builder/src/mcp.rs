@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct McpServer {
@@ -31,7 +31,22 @@ pub fn default_servers() -> Vec<McpServer> {
         builtin("desktop", true),
         builtin("git", false),
         builtin("fetch", false),
+        offbrand_studio_client(),
     ]
+}
+
+pub fn offbrand_studio_client() -> McpServer {
+    McpServer {
+        name: "off-brand-studio".into(),
+        command: Some("/usr/bin/dank-builder-mcp".into()),
+        args: vec!["off-brand-studio".into()],
+        url: None,
+        enabled: false,
+        lazy: true,
+        idle_timeout_seconds: 60,
+        builtin: false,
+        trust: "trusted".into(),
+    }
 }
 
 fn builtin(name: &str, enabled: bool) -> McpServer {
@@ -381,4 +396,122 @@ pub fn host_allowed(host: &str) -> bool {
         || host == "::1"
         || host.ends_with(".ts.net")
         || host.ends_with(".trycloudflare.com")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OffBrandEndpoint {
+    pub host: String,
+    pub port: u16,
+    pub path: String,
+    pub token: String,
+}
+
+impl OffBrandEndpoint {
+    pub fn url(&self) -> String {
+        format!("http://{}:{}{}", self.host, self.port, self.path)
+    }
+}
+
+pub fn default_offbrand_profile_dir() -> PathBuf {
+    if let Ok(dir) = std::env::var("OFFBRAND_PROFILE_DIR") {
+        let trimmed = dir.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    crate::paths::home_dir().join(".config/off-brand-studio")
+}
+
+pub fn resolve_offbrand_studio_endpoint(profile_dir: &Path) -> Result<OffBrandEndpoint, String> {
+    let broadcaster_dir = profile_dir.join("broadcaster");
+    let endpoint_path = broadcaster_dir.join("mcp-endpoint.json");
+    let token_path = broadcaster_dir.join("mcp-token");
+
+    let endpoint_raw = fs::read_to_string(&endpoint_path)
+        .map_err(|e| format!("failed to read {}: {e}", endpoint_path.display()))?;
+    let endpoint_json: serde_json::Value = serde_json::from_str(&endpoint_raw)
+        .map_err(|e| format!("invalid {}: {e}", endpoint_path.display()))?;
+
+    let token = fs::read_to_string(&token_path)
+        .map_err(|e| format!("failed to read {}: {e}", token_path.display()))?
+        .trim()
+        .to_string();
+    if token.is_empty() {
+        return Err(format!("empty token in {}", token_path.display()));
+    }
+
+    let (host, port, path) = parse_local_offbrand_target(&endpoint_json)?;
+    Ok(OffBrandEndpoint {
+        host,
+        port,
+        path,
+        token,
+    })
+}
+
+fn parse_local_offbrand_target(value: &serde_json::Value) -> Result<(String, u16, String), String> {
+    if let Some(raw_url) = value
+        .get("url")
+        .or_else(|| value.get("endpoint"))
+        .or_else(|| value.get("addr"))
+        .and_then(|v| v.as_str())
+    {
+        return parse_local_url(raw_url);
+    }
+    let host = value
+        .get("host")
+        .and_then(|v| v.as_str())
+        .unwrap_or("127.0.0.1")
+        .trim();
+    let port = value
+        .get("port")
+        .and_then(|v| v.as_u64())
+        .and_then(|p| u16::try_from(p).ok())
+        .filter(|p| *p > 0)
+        .ok_or_else(|| "missing valid port in mcp-endpoint.json".to_string())?;
+    if !is_loopback_host(host) {
+        return Err(format!("refusing non-localhost Off-Brand Studio host: {host}"));
+    }
+    let path = value
+        .get("path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("/mcp");
+    let normalized_path = if path.starts_with('/') {
+        path.to_string()
+    } else {
+        format!("/{path}")
+    };
+    Ok((host.to_string(), port, normalized_path))
+}
+
+fn parse_local_url(raw: &str) -> Result<(String, u16, String), String> {
+    let trimmed = raw.trim();
+    let rest = trimmed
+        .strip_prefix("http://")
+        .or_else(|| trimmed.strip_prefix("https://"))
+        .unwrap_or(trimmed);
+    if trimmed.starts_with("https://") {
+        return Err("Off-Brand Studio client connects on localhost HTTP only (no tunnel)".into());
+    }
+    let (authority, path) = match rest.split_once('/') {
+        Some((a, p)) => (a, format!("/{p}")),
+        None => (rest, "/mcp".to_string()),
+    };
+    let (host, port_str) = authority
+        .rsplit_once(':')
+        .ok_or_else(|| format!("missing port in Off-Brand Studio endpoint: {raw}"))?;
+    if !is_loopback_host(host) {
+        return Err(format!("refusing non-localhost Off-Brand Studio host: {host}"));
+    }
+    let port: u16 = port_str
+        .parse()
+        .map_err(|_| format!("invalid port in Off-Brand Studio endpoint: {raw}"))?;
+    if port == 0 {
+        return Err("port must be non-zero".into());
+    }
+    Ok((host.to_string(), port, path))
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]" | "::1")
 }

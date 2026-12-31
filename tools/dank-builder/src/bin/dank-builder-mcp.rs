@@ -1,5 +1,5 @@
 use dank_builder::actions::{parse_action, ActionResult};
-use dank_builder::mcp::default_servers;
+use dank_builder::mcp::{default_offbrand_profile_dir, default_servers, resolve_offbrand_studio_endpoint};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 
@@ -31,7 +31,70 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
+fn forward_offbrand(request: &Value) -> Value {
+    let id = request.get("id").cloned().unwrap_or(Value::Null);
+    let ep = match resolve_offbrand_studio_endpoint(&default_offbrand_profile_dir()) {
+        Ok(ep) => ep,
+        Err(err) => {
+            return json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": {"code": -32001, "message": err}
+            });
+        }
+    };
+    let body = request.to_string();
+    let addr = format!("{}:{}", ep.host, ep.port);
+    let mut stream = match std::net::TcpStream::connect(&addr) {
+        Ok(s) => s,
+        Err(err) => {
+            return json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": {"code": -32002, "message": format!("connect {addr}: {err}")}
+            });
+        }
+    };
+    let req = format!(
+        "POST {} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        ep.path,
+        addr,
+        ep.token,
+        body.len(),
+        body
+    );
+    if let Err(err) = stream.write_all(req.as_bytes()) {
+        return json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": {"code": -32003, "message": err.to_string()}
+        });
+    }
+    let mut resp = String::new();
+    if let Err(err) = std::io::Read::read_to_string(&mut stream, &mut resp) {
+        return json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": {"code": -32004, "message": err.to_string()}
+        });
+    }
+    let payload = resp
+        .split_once("\r\n\r\n")
+        .map(|(_, b)| b)
+        .unwrap_or(&resp);
+    serde_json::from_str(payload).unwrap_or_else(|_| {
+        json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": {"code": -32005, "message": "invalid JSON from Off-Brand Studio"}
+        })
+    })
+}
+
 fn handle(mode: &str, request: &Value) -> Value {
+    if mode == "off-brand-studio" {
+        return forward_offbrand(request);
+    }
     let id = request.get("id").cloned().unwrap_or(Value::Null);
     let method = request.get("method").and_then(|v| v.as_str()).unwrap_or("");
     match method {

@@ -15,14 +15,19 @@ pub fn load() -> Value {
         }
     }
     serde_json::json!({
-        "bg.base": "#070708",
-        "accent": "#3CC8D2"
+        "color": {
+            "bg.base": "#070708",
+            "accent": "#3CC8D2"
+        }
     })
 }
 
 pub fn color(name: &str) -> String {
-    load()
-        .get(name)
+    let value = load();
+    value
+        .get("color")
+        .and_then(|colors| colors.get(name))
+        .or_else(|| value.get(name))
         .and_then(|v| v.as_str())
         .unwrap_or("#F2F2F3")
         .to_string()
