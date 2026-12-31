@@ -1,13 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ $# -eq 0 ]]; then
-  exec /usr/bin/dank-builder
+
+find_builder() {
+  if [[ -x /usr/bin/dank-builder ]]; then
+    printf '%s\n' /usr/bin/dank-builder
+    return 0
+  fi
+  if command -v dank-builder >/dev/null 2>&1; then
+    command -v dank-builder
+    return 0
+  fi
+  return 1
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  if bin="$(find_builder)"; then
+    exec "$bin" --help
+  fi
+  echo "Usage: dankos-dankbot [--ask TEXT] [--mode MODE] [--status] [--stop-ollama] [--dry-run]"
+  exit 0
 fi
-case "$1" in
-  --ask|--mode|--status|--stop-ollama|--help|-h)
-    exec /usr/bin/dank-builder "$@"
-    ;;
-  *)
-    exec /usr/bin/dank-builder "$@"
-    ;;
-esac
+
+if [[ "${1:-}" == "--dry-run" ]]; then
+  echo "dankos-dankbot: would launch Dank Builder"
+  exit 0
+fi
+
+if bin="$(find_builder)"; then
+  if [[ $# -eq 0 ]]; then
+    exec "$bin"
+  fi
+  exec "$bin" "$@"
+fi
+
+echo "dankos-dankbot: Dank Builder is not installed" >&2
+exit 1
