@@ -66,9 +66,16 @@ echo "Building dankos-voice (release)..."
 cargo build --release --locked --manifest-path "${VOICE_DIR}/Cargo.toml"
 install -Dm755 "${VOICE_DIR}/target/release/dankos-voice" "${BUILD_PROFILE}/airootfs/usr/local/bin/dankos-voice"
 
+UPDATE_DIR="${REPO_ROOT}/tools/dankos-update"
+echo "Building dankos-update (release)..."
+cargo build --release --locked --manifest-path "${UPDATE_DIR}/Cargo.toml"
+install -Dm755 "${UPDATE_DIR}/target/release/dankos-update" "${BUILD_PROFILE}/airootfs/usr/lib/dankos/dankos-update"
+
 for required in \
   airootfs/usr/local/bin/dankos-copilotd \
   airootfs/usr/local/bin/dankos-voice \
+  airootfs/usr/lib/dankos/dankos-update \
+  airootfs/usr/local/bin/dankos-update \
   airootfs/usr/local/bin/dankos-pacman-keyring \
   airootfs/usr/lib/systemd/user/dankos-copilotd.service \
   airootfs/usr/lib/systemd/user/dankos-voice.service \

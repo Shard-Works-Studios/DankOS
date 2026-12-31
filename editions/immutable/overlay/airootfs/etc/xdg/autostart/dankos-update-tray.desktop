@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Immutable Updater
+Comment=Show the DankOS Updater tray item
+Exec=/usr/local/bin/dankos-immutable-update --tray
+Icon=dankos-logo
+Terminal=false
+Categories=System;
+X-KDE-autostart-after=panel
