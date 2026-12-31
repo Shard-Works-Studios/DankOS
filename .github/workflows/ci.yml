@@ -31,7 +31,8 @@ jobs:
             tools/welcome-picker/target
             tools/dankos-copilotd/target
             tools/package-installer/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock') }}
+            tools/dankos-keybinds/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('tools/welcome-picker/Cargo.lock', 'tools/dankos-copilotd/Cargo.lock', 'tools/package-installer/Cargo.lock', 'tools/dankos-keybinds/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
@@ -57,6 +58,22 @@ jobs:
         working-directory: tools/package-installer
         run: |
           cargo test --locked
+
+      - name: Run dankos-keybinds format, lint, tests, and shortcut emit check
+        working-directory: tools/dankos-keybinds
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --locked
+          cargo clippy --features gui --all-targets -- -D warnings
+          cargo test --features gui --locked
+          cargo build --locked
+          ./target/debug/dankos-keybinds emit | cmp - ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
+          cmp ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc ../../editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/kglobalshortcutsrc
+          grep -q 'krohnkiteEnabled=false' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kwinrc
+          grep -q 'Meta+K' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
+          grep -q 'Meta+Left' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
+          ! grep -E '^[^#]*Meta$' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
 
       - name: Verify ISO package manifest sync (KDE + Cinnamon + Immutable)
         run: |
@@ -104,6 +121,7 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-imac-setup
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-install-limine
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-krohnkite-toggle
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-keybinds-sync
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pkg-helper
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-return-to-desktop
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-gpu
@@ -138,6 +156,8 @@ jobs:
           fi
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run >/dev/null
+          editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-update --dry-run | grep -q 'keybind'
+          editions/immutable/overlay/airootfs/usr/local/bin/dankos-immutable-update --dry-run | grep -q 'keybind'
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-hyprland --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme --help >/dev/null
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-setup-handheld --help >/dev/null

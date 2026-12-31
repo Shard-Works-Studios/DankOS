@@ -57,6 +57,8 @@ enum Message {
     StartInstall,
     InstallFinished(ExecutionReport),
     DismissAutostart,
+    OpenShortcuts,
+    ToggleTiling,
 }
 
 struct WelcomeApp {
@@ -70,6 +72,7 @@ struct WelcomeApp {
     status_line: String,
     log_lines: Vec<String>,
     autostart_dismissed: bool,
+    tiling_on: bool,
 }
 
 impl WelcomeApp {
@@ -95,6 +98,7 @@ impl WelcomeApp {
                 status_line: "Pick your tools and click Install Selected.".to_string(),
                 log_lines: Vec::new(),
                 autostart_dismissed,
+                tiling_on: tiling_enabled(),
             },
             Task::none(),
         )
@@ -231,6 +235,42 @@ impl WelcomeApp {
                 }
                 Task::none()
             }
+            Message::OpenShortcuts => {
+                let _ = std::process::Command::new("/usr/local/bin/dankos-keybinds")
+                    .arg("overlay")
+                    .spawn()
+                    .or_else(|_| {
+                        std::process::Command::new("dankos-keybinds")
+                            .arg("overlay")
+                            .spawn()
+                    });
+                Task::none()
+            }
+            Message::ToggleTiling => {
+                let next = !self.tiling_on;
+                let arg = if next { "on" } else { "off" };
+                let status = std::process::Command::new("/usr/local/bin/dankos-keybinds")
+                    .arg(arg)
+                    .status()
+                    .or_else(|_| {
+                        std::process::Command::new("dankos-keybinds")
+                            .arg(arg)
+                            .status()
+                    });
+                match status {
+                    Ok(s) if s.success() => {
+                        self.tiling_on = next;
+                        self.status_line =
+                            format!("Tiling layer {}.", if next { "on" } else { "off" });
+                    }
+                    Ok(_) | Err(_) => {
+                        self.status_line =
+                            "Could not change the tiling layer. Is dankos-keybinds installed?"
+                                .to_string();
+                    }
+                }
+                Task::none()
+            }
             Message::DismissAutostart => {
                 match executor::mark_welcome_done(&executor::default_config_dir()) {
                     Ok(path) => {
@@ -268,6 +308,20 @@ impl WelcomeApp {
                 ]
                 .spacing(4),
                 Space::with_width(Length::Fill),
+                button(text("Shortcuts"))
+                    .on_press(Message::OpenShortcuts)
+                    .style(button::secondary),
+                button(text(if self.tiling_on {
+                    "Tiling On"
+                } else {
+                    "Tiling Off"
+                }))
+                .on_press(Message::ToggleTiling)
+                .style(if self.tiling_on {
+                    button::primary
+                } else {
+                    button::secondary
+                }),
                 button(text(if self.autostart_dismissed {
                     "Autostart Off"
                 } else {
@@ -549,6 +603,20 @@ fn code_box(_theme: &Theme) -> container::Style {
         },
         ..Default::default()
     }
+}
+
+fn tiling_enabled() -> bool {
+    std::process::Command::new("/usr/local/bin/dankos-keybinds")
+        .arg("status")
+        .output()
+        .or_else(|_| {
+            std::process::Command::new("dankos-keybinds")
+                .arg("status")
+                .output()
+        })
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .is_some_and(|s| s.lines().any(|l| l == "tiling=on"))
 }
 
 /// Launches the native `iced` GUI window.

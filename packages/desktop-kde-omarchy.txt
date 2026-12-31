@@ -6,6 +6,7 @@ sddm
 konsole
 dolphin
 kate
+spectacle
 xdg-desktop-portal-kde
 xdg-user-dirs
 plasma-nm

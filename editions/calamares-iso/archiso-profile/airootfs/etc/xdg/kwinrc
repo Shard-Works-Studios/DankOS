@@ -1,0 +1,10 @@
+[Desktops]
+Number=4
+Rows=1
+
+[Plugins]
+krohnkiteEnabled=false
+tileseditorEnabled=true
+
+[Script-krohnkite]
+ignoreClass=xwaylandvideobridge,plasmashell,ksplashqml

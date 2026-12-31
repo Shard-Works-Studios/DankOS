@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DankOS Shortcuts
+Comment=Show the DankOS keyboard shortcut cheat sheet
+Exec=/usr/local/bin/dankos-keybinds overlay
+Icon=dankos-logo
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+X-KDE-GlobalAccel-CommandShortcut=true

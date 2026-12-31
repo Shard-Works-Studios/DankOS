@@ -1,0 +1,60 @@
+[kwin]
+Edit Tiles=Meta+Ctrl+Shift+T,Meta+T,KWin tile editor
+Switch Window Down=Meta+Down,Meta+Alt+Down,Focus window down
+Switch Window Left=Meta+Left,Meta+Alt+Left,Focus window left
+Switch Window Right=Meta+Right,Meta+Alt+Right,Focus window right
+Switch Window Up=Meta+Up,Meta+Alt+Up,Focus window up
+Switch to Desktop 1=Meta+1,Ctrl+F1,Switch to desktop 1
+Switch to Desktop 2=Meta+2,Ctrl+F2,Switch to desktop 2
+Switch to Desktop 3=Meta+3,Ctrl+F3,Switch to desktop 3
+Switch to Desktop 4=Meta+4,Ctrl+F4,Switch to desktop 4
+Switch to Next Desktop=Meta+Tab,Meta+Tab,Next desktop
+Switch to Previous Desktop=Meta+Shift+Tab,Meta+Shift+Tab,Previous desktop
+Window Above Other Windows=Meta+Ctrl+T,Meta+Ctrl+T,Keep window above others
+Window Close=Meta+Q	Meta+W,Alt+F4,Close window
+Window Fullscreen=Meta+F,Meta+F,Fullscreen
+Window Grow Horizontal=Meta+Equal,Meta+Equal,Grow window wider
+Window Grow Vertical=Meta+Shift+Equal,Meta+Shift+Equal,Grow window taller
+Window Maximize=Meta+M	Meta+Alt+F,Meta+PgUp,Maximize window
+Window One Screen Down=Meta+Ctrl+Shift+Down,Meta+Ctrl+Shift+Down,Move window to lower screen
+Window One Screen Up=Meta+Ctrl+Shift+Up,Meta+Ctrl+Shift+Up,Move window to upper screen
+Window One Screen to the Left=Meta+Ctrl+Shift+Left,Meta+Ctrl+Shift+Left,Move window to left screen
+Window One Screen to the Right=Meta+Ctrl+Shift+Right,Meta+Ctrl+Shift+Right,Move window to right screen
+Window Pack Down=Meta+Shift+Down,Meta+Shift+Down,Move window down
+Window Pack Left=Meta+Shift+Left,Meta+Shift+Left,Move window left
+Window Pack Right=Meta+Shift+Right,Meta+Shift+Right,Move window right
+Window Pack Up=Meta+Shift+Up,Meta+Shift+Up,Move window up
+Window Shrink Horizontal=Meta+Minus,Meta+Minus,Shrink window narrower
+Window Shrink Vertical=Meta+Shift+Minus,Meta+Shift+Minus,Shrink window shorter
+Window to Desktop 1=Meta+Shift+1,Meta+Shift+1,Move window to desktop 1
+Window to Desktop 2=Meta+Shift+2,Meta+Shift+2,Move window to desktop 2
+Window to Desktop 3=Meta+Shift+3,Meta+Shift+3,Move window to desktop 3
+Window to Desktop 4=Meta+Shift+4,Meta+Shift+4,Move window to desktop 4
+
+[org.kde.krunner.desktop]
+_launch=Meta+Space	Alt+Space,Alt+Space	Alt+F2	Search,Application launcher
+
+[org.kde.konsole.desktop]
+_launch=Meta+Return,Ctrl+Alt+T,Terminal
+
+[brave-browser.desktop]
+_launch=Meta+Shift+Return	Meta+Shift+B,Meta+Shift+Return	Meta+Shift+B,Brave browser
+
+[org.kde.dolphin.desktop]
+_launch=Meta+Shift+F,Meta+Shift+F,File manager
+
+[org.kde.kate.desktop]
+_launch=Meta+Shift+N,Meta+Shift+N,Text editor
+
+[dankos-keybinds-overlay.desktop]
+_launch=Meta+K,Meta+K,Shortcut cheat sheet
+
+[dankos-krohnkite-toggle.desktop]
+_launch=Meta+Shift+T,Meta+Shift+T,Toggle tiling layer
+
+[ksmserver]
+Lock Session=Meta+Ctrl+L	Meta+L	Screensaver,Meta+L	Screensaver,Lock screen
+
+[org.kde.spectacle.desktop]
+RectangularRegionScreenShot=Meta+Shift+Print,Meta+Shift+Print,Screenshot region
+_launch=Print	Meta+Ctrl+C,Print,Screenshot

@@ -7,6 +7,17 @@ airootfs/etc/skel/.config/kdeglobals
 airootfs/etc/skel/.config/kglobalshortcutsrc
 airootfs/etc/skel/.config/konsolerc
 airootfs/etc/skel/.config/kwinrc
+airootfs/etc/skel/.config/kwinrulesrc
+airootfs/etc/xdg/kglobalshortcutsrc
+airootfs/etc/xdg/kwinrc
+airootfs/etc/xdg/konsolerc
+airootfs/etc/xdg/kwinrulesrc
+airootfs/etc/xdg/autostart/dankos-keybinds-migrate.desktop
+airootfs/usr/share/dankos/keybinds
+airootfs/usr/share/applications/dankos-keybinds-overlay.desktop
+airootfs/usr/share/applications/dankos-krohnkite-toggle.desktop
+airootfs/usr/local/bin/dankos-keybinds
+airootfs/usr/local/bin/dankos-keybinds-sync
 airootfs/etc/skel/.local/share/applications/net.local.dankos-krohnkite-toggle.desktop
 airootfs/home/liveuser/.config/kdeglobals
 airootfs/home/liveuser/.config/kscreenlockerrc
