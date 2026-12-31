@@ -1,0 +1,10 @@
+[Unit]
+Description=Dank Builder remote MCP socket
+ConditionPathExists=%h/.local/state/dankos/dankbuilder/mcp-remote.enabled
+
+[Socket]
+ListenStream=127.0.0.1:8780
+Accept=no
+
+[Install]
+WantedBy=graphical-session.target

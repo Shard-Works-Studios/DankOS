@@ -1,0 +1,52 @@
+pkgname=dankos-dankbuilder
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Dank Builder: DankOS AI agent with Hermes, Freefall, and Ollama"
+arch=('x86_64')
+url="https://github.com/Shard-Works-Studios/DankOS"
+license=('MIT')
+depends=('qt6-base' 'qtermwidget' 'qt6-svg' 'ollama' 'python' 'spectacle' 'xdg-desktop-portal-kde' 'pipewire' 'wl-clipboard' 'libnotify' 'kwallet')
+makedepends=('cargo' 'rust' 'cmake' 'gcc')
+options=('!lto')
+
+_repo_root() {
+  if [[ -n "${DANKOS_REPO_ROOT:-}" ]]; then
+    printf '%s\n' "${DANKOS_REPO_ROOT}"
+  else
+    cd "${startdir}/../.." && pwd
+  fi
+}
+
+build() {
+  local root
+  root="$(_repo_root)"
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=x86-64-v2"
+  cd "${root}/tools/dank-builder"
+  cargo build --release --locked
+  cmake -S ui -B ui/build -DCMAKE_BUILD_TYPE=Release
+  cmake --build ui/build
+}
+
+check() {
+  local root
+  root="$(_repo_root)"
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  cd "${root}/tools/dank-builder"
+  cargo test --locked
+}
+
+package() {
+  local root
+  root="$(_repo_root)"
+  install -Dm755 "${srcdir}/target/release/dank-builder" "${pkgdir}/usr/bin/dank-builder"
+  install -Dm755 "${srcdir}/target/release/dank-builder-mcp" "${pkgdir}/usr/bin/dank-builder-mcp"
+  install -Dm755 "${srcdir}/target/release/dank-builder-backend" "${pkgdir}/usr/bin/dank-builder-backend"
+  install -Dm755 "${root}/tools/dank-builder/ui/build/dank-builder-ui" "${pkgdir}/usr/bin/dank-builder-ui"
+  install -Dm755 "${root}/integrations/dank-builder/hermes/dank-builder-hermes" "${pkgdir}/usr/bin/dank-builder-hermes"
+  install -Dm644 "${root}/assets/icons/dank-builder.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dank-builder.svg"
+  install -Dm644 "${root}/shared/design/tokens.json" "${pkgdir}/usr/share/dankos/design/tokens.json"
+  install -Dm644 "${root}/packaging/dankos-dankbuilder/dank-builder.desktop" "${pkgdir}/usr/share/applications/dank-builder.desktop"
+  install -Dm644 "${root}/packaging/dankos-dankbuilder/org.dankos.DankBuilder.service" "${pkgdir}/usr/share/dbus-1/services/org.dankos.DankBuilder.service"
+  install -Dm644 "${root}/packaging/dankos-dankbuilder/Modelfile" "${pkgdir}/usr/share/dankos/dankbuilder/Modelfile"
+}
