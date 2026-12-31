@@ -21,7 +21,7 @@ if ! command -v mkarchiso >/dev/null 2>&1 || ! command -v limine >/dev/null 2>&1
       -w /build \
       archlinux:latest \
       bash -euo pipefail -c '
-        pacman -Syu --noconfirm archiso limine rust cmake gcc clang
+        pacman -Syu --noconfirm archiso limine rust cmake gcc clang make
         ./scripts/build-iso.sh
       '
   fi
@@ -37,14 +37,14 @@ cp -a "${PROFILE_DIR}" "${BUILD_PROFILE}"
 
 if ! command -v cargo >/dev/null 2>&1; then
   if command -v pacman >/dev/null 2>&1 && [[ "$(id -u)" -eq 0 ]]; then
-    pacman -S --noconfirm --needed rust cmake gcc clang
+    pacman -S --noconfirm --needed rust cmake gcc clang make
   else
     echo "error: cargo is required to build DankOS ISO tools." >&2
     exit 1
   fi
 fi
 if command -v pacman >/dev/null 2>&1 && [[ "$(id -u)" -eq 0 ]]; then
-  pacman -S --noconfirm --needed cmake gcc clang
+  pacman -S --noconfirm --needed cmake gcc clang make
 fi
 
 GPU_DETECT_DIR="${REPO_ROOT}/tools/dankos-gpu-detect"
