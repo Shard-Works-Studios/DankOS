@@ -105,6 +105,8 @@ done
 
 check "os-release branded for DankOS Immutable" grep -q '^NAME="DankOS Immutable"' "${OUT_PROFILE}/airootfs/etc/os-release"
 check "immutable auto-updater timer enabled" test "$(readlink "${OUT_PROFILE}/airootfs/etc/systemd/user/timers.target.wants/dankos-immutable-update-check.timer")" = "../dankos-immutable-update-check.timer"
+check "immutable updater preset enabled" grep -q 'enable dankos-immutable-update-check.timer' "${OUT_PROFILE}/airootfs/usr/lib/systemd/user-preset/90-dankos-immutable-update.preset"
+check "optional update sources default off" grep -q 'image_stream_enabled=false' "${OUT_PROFILE}/airootfs/etc/dankos/update.conf"
 check "mutable auto-updater timer symlink removed" no_path airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer
 check "mutable updater desktop file replaced" no_path airootfs/usr/share/applications/dankos-update.desktop
 check "Calamares wired to shellprocess@immutable" grep -q 'shellprocess@immutable' "${OUT_PROFILE}/airootfs/etc/calamares/settings.conf"

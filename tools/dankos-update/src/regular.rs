@@ -1,0 +1,248 @@
+use crate::check::PendingUpdates;
+use crate::config::UpdateConfig;
+use crate::notify::notify_progress;
+use crate::repo::pacman_config_path;
+use crate::sys::{
+    command_exists, eprint_cmd_failure, is_root, prefix, run_capture, run_inherit, run_priv,
+    run_priv_capture,
+};
+use std::io::{self, Write};
+
+pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool) -> i32 {
+    if dry_run {
+        println!("[dry-run] 1. Require a Snapper or Btrfs pre-update snapshot");
+        println!("[dry-run] 2. Upgrade Arch packages with pacman -Syu");
+        println!("[dry-run] 3. Upgrade AUR packages when paru or yay is installed");
+        println!("[dry-run] 4. Upgrade Flatpak applications");
+        println!("[dry-run] 5. Create the paired post-update snapshot and sync Limine");
+        return 0;
+    }
+
+    if pending.total() == 0 {
+        println!("DankOS is up to date (0 pending updates).");
+        return 0;
+    }
+
+    let mut progress = notify_progress(None, "Creating pre-update snapshot…");
+    let pre = match create_pre_snapshot() {
+        Ok(id) => id,
+        Err(err) => {
+            eprintln!("error: refusing to update without a snapshot: {err}");
+            notify_progress(progress.as_deref(), "Update aborted: snapshot failed");
+            return 1;
+        }
+    };
+    println!("Created pre-update snapshot {pre}");
+
+    progress = notify_progress(progress.as_deref(), "Updating Arch packages…");
+    if let Err(code) = upgrade_arch(cfg) {
+        eprintln!("error: Arch package update failed");
+        let _ = create_post_snapshot(&pre);
+        notify_progress(progress.as_deref(), "Update failed during Arch packages");
+        return code;
+    }
+
+    if pending.aur_count() > 0 || command_exists("paru") || command_exists("yay") {
+        progress = notify_progress(progress.as_deref(), "Updating AUR packages…");
+        if let Err(code) = upgrade_aur() {
+            eprintln!("error: AUR update failed");
+            let _ = create_post_snapshot(&pre);
+            notify_progress(progress.as_deref(), "Update failed during AUR packages");
+            return code;
+        }
+    }
+
+    if command_exists("flatpak") {
+        progress = notify_progress(progress.as_deref(), "Updating Flatpak applications…");
+        let code = run_inherit("flatpak", &["update", "-y"]).unwrap_or(1);
+        if code != 0 {
+            eprintln!("warning: Flatpak update exited with status {code}");
+        }
+    }
+
+    progress = notify_progress(progress.as_deref(), "Creating post-update snapshot…");
+    if let Err(err) = create_post_snapshot(&pre) {
+        eprintln!("error: post-update snapshot failed: {err}");
+        notify_progress(
+            progress.as_deref(),
+            "Update finished, but post snapshot failed",
+        );
+        return 1;
+    }
+
+    if command_exists("limine-snapper-sync") {
+        progress = notify_progress(progress.as_deref(), "Syncing Limine boot entries…");
+        let code = run_priv("limine-snapper-sync", &[]).unwrap_or(1);
+        if code != 0 {
+            eprintln!("warning: limine-snapper-sync exited with status {code}");
+        }
+    }
+
+    notify_progress(progress.as_deref(), "DankOS update complete");
+    if !command_exists("notify-send") {
+        println!("DankOS update complete.");
+    }
+    0
+}
+
+fn create_pre_snapshot() -> Result<String, String> {
+    if command_exists("snapper") {
+        let (code, stdout, stderr) = run_priv_capture(
+            "snapper",
+            &[
+                "-c",
+                "root",
+                "create",
+                "--type",
+                "pre",
+                "--cleanup-algorithm",
+                "number",
+                "--print-number",
+                "--description",
+                "dankos-update",
+            ],
+        );
+        if code == 0 {
+            let id = stdout.trim();
+            if !id.is_empty() {
+                return Ok(id.to_string());
+            }
+        }
+        if prefix().is_none() {
+            return Err(if stderr.trim().is_empty() {
+                "snapper pre snapshot failed".into()
+            } else {
+                stderr.trim().to_string()
+            });
+        }
+    }
+
+    if command_exists("btrfs") {
+        let snap_dir = crate::sys::rooted("/.snapshots/dankos-update-pre");
+        let _ = std::fs::create_dir_all(snap_dir.parent().unwrap_or(snap_dir.as_path()));
+        let target = snap_dir.to_string_lossy().into_owned();
+        let root = crate::sys::rooted("/");
+        let root_s = root.to_string_lossy().into_owned();
+        let code =
+            run_priv("btrfs", &["subvolume", "snapshot", "-r", &root_s, &target]).unwrap_or(1);
+        if code == 0 {
+            return Ok(target);
+        }
+    }
+
+    Err("Snapper is not available and a Btrfs snapshot could not be created".into())
+}
+
+fn create_post_snapshot(pre: &str) -> Result<(), String> {
+    if command_exists("snapper") && pre.chars().all(|c| c.is_ascii_digit()) {
+        let (code, _, stderr) = run_priv_capture(
+            "snapper",
+            &[
+                "-c",
+                "root",
+                "create",
+                "--type",
+                "post",
+                "--pre-number",
+                pre,
+                "--cleanup-algorithm",
+                "number",
+                "--description",
+                "dankos-update",
+            ],
+        );
+        if code == 0 {
+            return Ok(());
+        }
+        return Err(stderr);
+    }
+    if command_exists("btrfs") {
+        let snap_dir = crate::sys::rooted("/.snapshots/dankos-update-post");
+        let target = snap_dir.to_string_lossy().into_owned();
+        let root = crate::sys::rooted("/");
+        let root_s = root.to_string_lossy().into_owned();
+        let code =
+            run_priv("btrfs", &["subvolume", "snapshot", "-r", &root_s, &target]).unwrap_or(1);
+        if code == 0 {
+            return Ok(());
+        }
+    }
+    Err("could not create post-update snapshot".into())
+}
+
+fn upgrade_arch(cfg: &UpdateConfig) -> Result<(), i32> {
+    let mut args = vec!["-Syu".to_string(), "--noconfirm".to_string()];
+    if let Some(conf) = pacman_config_path(cfg) {
+        println!("Using optional DankOS repo {}", cfg.dankos_repo_url);
+        args.insert(0, conf.to_string_lossy().into_owned());
+        args.insert(0, "--config".to_string());
+    }
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let code = if is_root() || prefix().is_some() {
+        run_inherit("pacman", &arg_refs).unwrap_or(1)
+    } else {
+        run_priv("pacman", &arg_refs).unwrap_or(1)
+    };
+    if code == 0 {
+        Ok(())
+    } else {
+        Err(code)
+    }
+}
+
+fn upgrade_aur() -> Result<(), i32> {
+    if command_exists("paru") {
+        let code = run_inherit("paru", &["-Sua", "--noconfirm"]).unwrap_or(1);
+        return if code == 0 { Ok(()) } else { Err(code) };
+    }
+    if command_exists("yay") {
+        let code = run_inherit("yay", &["-Sua", "--noconfirm"]).unwrap_or(1);
+        return if code == 0 { Ok(()) } else { Err(code) };
+    }
+    Ok(())
+}
+
+pub fn rollback_regular(dry_run: bool) -> i32 {
+    if dry_run {
+        println!("[dry-run] Roll back with Snapper or boot a pre-update snapshot from Limine");
+        return 0;
+    }
+    println!("Reboot and pick the dankos-update pre snapshot from the Limine menu.");
+    if command_exists("snapper") {
+        let (code, stdout, stderr) = run_priv_capture("snapper", &["-c", "root", "list"]);
+        if code == 0 {
+            print!("{stdout}");
+            return 0;
+        }
+        eprint_cmd_failure("snapper", code, &stderr);
+        return 1;
+    }
+    let _ = writeln!(io::stdout(), "Snapper is not available on this system.");
+    0
+}
+
+pub fn print_regular_status() {
+    println!("=== DankOS Updater Status ===");
+    println!("  Edition            : Regular");
+    println!(
+        "  Snapper            : {}",
+        if command_exists("snapper") {
+            "installed"
+        } else {
+            "missing"
+        }
+    );
+    println!(
+        "  Limine snapper sync: {}",
+        if command_exists("limine-snapper-sync") {
+            "installed"
+        } else {
+            "missing"
+        }
+    );
+    let (_, timer, _) = run_capture(
+        "systemctl",
+        &["--user", "is-enabled", "dankos-update-check.timer"],
+    );
+    println!("  Auto-update timer  : {}", timer.trim());
+}

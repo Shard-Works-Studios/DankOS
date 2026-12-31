@@ -1,0 +1,135 @@
+use std::env;
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+pub fn prefix() -> Option<PathBuf> {
+    env::var_os("DANKOS_UPDATE_PREFIX").map(PathBuf::from)
+}
+
+pub fn rooted(path: &str) -> PathBuf {
+    match prefix() {
+        Some(prefix) => prefix.join(path.trim_start_matches('/')),
+        None => PathBuf::from(path),
+    }
+}
+
+pub fn read_to_string(path: &Path) -> Option<String> {
+    fs::read_to_string(path).ok()
+}
+
+pub fn command_exists(name: &str) -> bool {
+    if name.contains('/') {
+        return Path::new(name).is_file();
+    }
+    env::var_os("PATH")
+        .map(|paths| env::split_paths(&paths).any(|dir| dir.join(name).is_file()))
+        .unwrap_or(false)
+}
+
+pub fn run(program: &str, args: &[&str]) -> io::Result<Output> {
+    Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+}
+
+pub fn run_inherit(program: &str, args: &[&str]) -> io::Result<i32> {
+    let status = Command::new(program)
+        .args(args)
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status()?;
+    Ok(status.code().unwrap_or(1))
+}
+
+pub fn run_capture(program: &str, args: &[&str]) -> (i32, String, String) {
+    match run(program, args) {
+        Ok(output) => (
+            output.status.code().unwrap_or(1),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ),
+        Err(_) => (127, String::new(), format!("{program}: not found")),
+    }
+}
+
+pub fn run_priv(program: &str, args: &[&str]) -> io::Result<i32> {
+    if is_root() || prefix().is_some() {
+        return run_inherit(program, args);
+    }
+    if command_exists("sudo") {
+        let mut sudo_args = vec!["-n", program];
+        sudo_args.extend_from_slice(args);
+        let code = run_inherit("sudo", &sudo_args)?;
+        if code == 0 {
+            return Ok(0);
+        }
+    }
+    if command_exists("pkexec") {
+        let mut pk_args = vec![program];
+        pk_args.extend_from_slice(args);
+        return run_inherit("pkexec", &pk_args);
+    }
+    if command_exists("sudo") {
+        let mut sudo_args = vec![program];
+        sudo_args.extend_from_slice(args);
+        return run_inherit("sudo", &sudo_args);
+    }
+    Err(io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "root privileges required",
+    ))
+}
+
+pub fn run_priv_capture(program: &str, args: &[&str]) -> (i32, String, String) {
+    if is_root() || prefix().is_some() {
+        return run_capture(program, args);
+    }
+    if command_exists("sudo") {
+        let mut sudo_args = vec!["-n", program];
+        sudo_args.extend_from_slice(args);
+        return run_capture("sudo", &sudo_args);
+    }
+    run_capture(program, args)
+}
+
+pub fn is_root() -> bool {
+    if let Ok(status) = fs::read_to_string("/proc/self/status") {
+        for line in status.lines() {
+            if let Some(rest) = line.strip_prefix("Uid:") {
+                if let Some(euid) = rest.split_whitespace().nth(1) {
+                    return euid == "0";
+                }
+            }
+        }
+    }
+    false
+}
+
+pub fn eprint_cmd_failure(program: &str, code: i32, stderr: &str) {
+    let _ = writeln!(
+        io::stderr(),
+        "error: {program} failed with status {code}{}",
+        if stderr.trim().is_empty() {
+            String::new()
+        } else {
+            format!(": {}", stderr.trim())
+        }
+    );
+}
+
+pub fn ensure_dir(path: &Path) -> io::Result<()> {
+    fs::create_dir_all(path)
+}
+
+pub fn write_string(path: &Path, contents: &str) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(path, contents)
+}

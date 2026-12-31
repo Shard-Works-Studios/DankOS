@@ -2,8 +2,8 @@
 Type=Application
 Name=DankOS Updater
 GenericName=System Updater
-Comment=Update Arch, AUR, and Flatpak packages with automatic Btrfs rollback snapshot
-Exec=konsole -e env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-update
+Comment=Update Arch and Flatpak packages with an automatic Btrfs rollback snapshot
+Exec=konsole -e env DANKOS_UPDATE_PAUSE=1 /usr/local/bin/dankos-update --apply
 Icon=dankos-logo
 Terminal=false
 Categories=System;Settings;PackageManager;

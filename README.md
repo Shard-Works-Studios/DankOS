@@ -32,6 +32,11 @@ cargo run -- validate ../../distro.toml ../../packages/optional-tools.toml
 ```
 
 ```bash
+cd tools/dankos-update
+cargo test --locked
+```
+
+```bash
 # Check ISO package manifest sync & shell script syntax
 ./scripts/sync-iso-packages.sh --check
 bash -n scripts/*.sh editions/calamares-iso/archiso-profile/profiledef.sh
