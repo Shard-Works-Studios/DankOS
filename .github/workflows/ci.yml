@@ -126,7 +126,7 @@ jobs:
           grep -q 'krohnkiteEnabled=false' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kwinrc
           grep -q 'Meta+K' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
           grep -q 'Meta+Left' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
-          ! grep -E '^[^#]*Meta
+          ! grep -E '^[^#]*Meta$' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
 
       - name: Run Dank Builder format, lint & tests
         working-directory: tools/dank-builder
@@ -173,6 +173,8 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-audio-priority
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-restore-pam
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pacman-keyring
             editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
@@ -269,7 +271,7 @@ jobs:
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.socket
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service
           grep -qx 'ListenStream=127.0.0.1:8765' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-voice.socket
-          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=0' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
+          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=30s' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
           grep -q 'whisper_vocabulary' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/voice.toml
           ./scripts/test-grokbot-service.sh
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run --mode local | grep -q 'backend = "local"'
@@ -284,12 +286,32 @@ jobs:
           test "$(readlink editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer)" = "../dankos-update-check.timer"
           grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
-          grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
-          grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          grep -Eq '^SigLevel[[:space:]]*=[[:space:]]*Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          if grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
+            echo "error: installed pacman.conf must not enable [dankos] until dankos.db is published" >&2
+            exit 1
+          fi
           if grep -q TrustAll editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
             echo "error: pacman.conf must not use TrustAll" >&2
             exit 1
           fi
+          grep -qx plasma-pa editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx pavucontrol editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx util-linux editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx util-linux packages/base.txt
+          test -x editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-restore-pam
+          grep -q 'dankos-restore-pam' editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
+          grep -q 'dankos-restore-pam' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+          if grep -Rqs '^User=root$' editions/calamares-iso/archiso-profile/airootfs/etc/sddm.conf.d; then
+            echo "error: image ships an SDDM autologin for User=root" >&2
+            exit 1
+          fi
+          if [[ -e editions/calamares-iso/archiso-profile/airootfs/etc/pam.d/polkit-1 ]]; then
+            echo "error: profile must not ship an /etc/pam.d/polkit-1 override that can mask the vendor file" >&2
+            exit 1
+          fi
+          grep -q 'install.lock' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
+          grep -q 'flock -x' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable --help >/dev/null
@@ -346,6 +368,8 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-audio-priority
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-restore-pam
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pacman-keyring
             editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
@@ -461,12 +485,32 @@ jobs:
           test "$(readlink editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer)" = "../dankos-update-check.timer"
           grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
-          grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
-          grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          grep -Eq '^SigLevel[[:space:]]*=[[:space:]]*Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          if grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
+            echo "error: installed pacman.conf must not enable [dankos] until dankos.db is published" >&2
+            exit 1
+          fi
           if grep -q TrustAll editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
             echo "error: pacman.conf must not use TrustAll" >&2
             exit 1
           fi
+          grep -qx plasma-pa editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx pavucontrol editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx util-linux editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx util-linux packages/base.txt
+          test -x editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-restore-pam
+          grep -q 'dankos-restore-pam' editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
+          grep -q 'dankos-restore-pam' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+          if grep -Rqs '^User=root$' editions/calamares-iso/archiso-profile/airootfs/etc/sddm.conf.d; then
+            echo "error: image ships an SDDM autologin for User=root" >&2
+            exit 1
+          fi
+          if [[ -e editions/calamares-iso/archiso-profile/airootfs/etc/pam.d/polkit-1 ]]; then
+            echo "error: profile must not ship an /etc/pam.d/polkit-1 override that can mask the vendor file" >&2
+            exit 1
+          fi
+          grep -q 'install.lock' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
+          grep -q 'flock -x' editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/grok-bot
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable --help >/dev/null

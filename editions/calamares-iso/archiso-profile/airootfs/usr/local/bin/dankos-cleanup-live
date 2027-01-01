@@ -8,8 +8,23 @@ rm -f /etc/mkinitcpio.conf.d/archiso.conf
 rm -f /etc/skel/Desktop/calamares.desktop
 rm -f /etc/systemd/system/systemd-firstboot.service
 
+if [[ -f /etc/pacman.conf ]]; then
+  tmp_pacman="$(mktemp /etc/pacman.conf.tmp.XXXXXX)"
+  awk '
+    $0 == "[dankos]" { skip = 1; next }
+    skip && $0 ~ /^\[/ { skip = 0 }
+    !skip { print }
+  ' /etc/pacman.conf > "${tmp_pacman}"
+  chmod 0644 "${tmp_pacman}"
+  mv -f "${tmp_pacman}" /etc/pacman.conf
+fi
+
 if [[ -x /usr/local/bin/dankos-pacman-keyring ]]; then
   /usr/local/bin/dankos-pacman-keyring
+fi
+
+if [[ -x /usr/local/bin/dankos-restore-pam ]]; then
+  /usr/local/bin/dankos-restore-pam
 fi
 
 if id -u liveuser >/dev/null 2>&1; then

@@ -15,10 +15,12 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
         println!("[dry-run] 3. Upgrade AUR packages when paru or yay is installed");
         println!("[dry-run] 4. Upgrade Flatpak applications");
         println!("[dry-run] 5. Create the paired post-update snapshot and sync Limine");
+        crate::sys::enable_grokbot(true);
         return 0;
     }
 
     if pending.total() == 0 {
+        crate::sys::enable_grokbot(false);
         println!("DankOS is up to date (0 pending updates).");
         return 0;
     }
@@ -117,6 +119,7 @@ pub fn apply_regular(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bool
         }
     }
 
+    crate::sys::enable_grokbot(false);
     let _ = crate::limine::pin_root_subvol("/@");
     let _ = crate::boot::arm("/@", &crate::limine::snapshot_subvol(&pre));
     let reboot_required = os_update_needs_reboot(pending, false);

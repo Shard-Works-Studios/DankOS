@@ -36,8 +36,12 @@ fn resolves_dynamic_localhost_endpoint_and_token_at_connect_time() {
         r#"{"url":"http://127.0.0.1:34913/mcp"}"#,
     )
     .unwrap();
-    fs::write(bdir.join("mcp-token"), "runtime-only-local-token
-").unwrap();
+    fs::write(
+        bdir.join("mcp-token"),
+        "runtime-only-local-token
+",
+    )
+    .unwrap();
 
     let ep = resolve_offbrand_studio_endpoint(&profile).expect("resolve endpoint");
     assert_eq!(ep.host, "127.0.0.1");
@@ -58,8 +62,12 @@ fn rejects_tunnel_or_remote_offbrand_endpoint() {
         r#"{"url":"https://random-tunnel.trycloudflare.com/mcp"}"#,
     )
     .unwrap();
-    fs::write(bdir.join("mcp-token"), "runtime-only-local-token
-").unwrap();
+    fs::write(
+        bdir.join("mcp-token"),
+        "runtime-only-local-token
+",
+    )
+    .unwrap();
 
     assert!(resolve_offbrand_studio_endpoint(&profile).is_err());
     let _ = fs::remove_dir_all(profile);

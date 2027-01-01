@@ -9,6 +9,9 @@ license = "MIT"
 iced = { version = "0.14", features = ["tokio", "image"] }
 minisign-verify = "0.2"
 
+[patch.crates-io]
+crc32fast = { path = "../dankos-voice/vendor/crc32fast" }
+
 [profile.release]
 opt-level = "z"
 lto = true

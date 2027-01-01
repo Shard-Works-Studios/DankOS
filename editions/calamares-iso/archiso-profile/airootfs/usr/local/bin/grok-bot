@@ -39,10 +39,36 @@ installed_app() {
   return 1
 }
 
+DOWNLOAD_PART=""
+
+cleanup_install() {
+  if [[ -n "$DOWNLOAD_PART" ]]; then
+    rm -f -- "$DOWNLOAD_PART"
+    DOWNLOAD_PART=""
+  fi
+  trap - EXIT INT TERM HUP
+  exec 9>&-
+}
+
 install_app() {
-  local feed url version target
+  local feed url version target lock_dir
+  lock_dir="$HOME/.cache/grok-bot"
+  command -v flock >/dev/null 2>&1 || fail "flock is required to install Grok Bot."
+  mkdir -p "$lock_dir" || fail "Could not create the Grok Bot cache directory."
+  exec 9>"$lock_dir/install.lock"
+  flock -x 9 || fail "Could not lock the Grok Bot installer."
+  trap cleanup_install EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+
+  if installed_app >/dev/null; then
+    cleanup_install
+    return 0
+  fi
+
   command -v curl >/dev/null 2>&1 || fail "curl is required to download Grok Bot."
-  feed="$(curl -fsSL --retry 3 --retry-delay 2 "$FEED_URL")" || fail "Could not reach the Grok Bot download feed. Check your internet connection."
+  feed="$(curl -fsSL --retry 3 --retry-delay 2 "$FEED_URL" 9>&-)" || fail "Could not reach the Grok Bot download feed. Check your internet connection."
   url="$(printf '%s' "$feed" | sed -n 's/.*"downloadUrl"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
   version="$(printf '%s' "$feed" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
   [[ "$url" == "$DOWNLOAD_PREFIX"* && "$url" == *.AppImage ]] || fail "The Grok Bot download feed returned an unexpected download URL."
@@ -51,14 +77,16 @@ install_app() {
   mkdir -p "$APP_DIR" "$HOME/Applications"
   target="$HOME/Applications/Grok_Bot_$version.AppImage"
   notify "Downloading Grok Bot $version..."
-  curl -fsSL --retry 3 --retry-delay 2 -o "$target.part" "$url" || { rm -f "$target.part"; fail "Downloading Grok Bot $version failed."; }
-  if [[ "$(head -c 4 "$target.part" | od -An -tx1 | tr -d ' \n')" != "7f454c46" ]]; then
-    rm -f "$target.part"
+  DOWNLOAD_PART="$(mktemp "$HOME/Applications/.Grok_Bot_$version.XXXXXX.part")" || fail "Could not create a temporary file for Grok Bot."
+  curl -fsSL --retry 3 --retry-delay 2 -o "$DOWNLOAD_PART" "$url" 9>&- || fail "Downloading Grok Bot $version failed."
+  if [[ "$(head -c 4 "$DOWNLOAD_PART" | od -An -tx1 | tr -d ' \n')" != "7f454c46" ]]; then
     fail "The downloaded Grok Bot file is not a Linux application."
   fi
-  chmod +x "$target.part"
-  mv -f "$target.part" "$target"
+  chmod 755 "$DOWNLOAD_PART"
+  mv -fT "$DOWNLOAD_PART" "$target"
+  DOWNLOAD_PART=""
   ln -sfn "$target" "$APP_LINK"
+  cleanup_install
   notify "Grok Bot $version installed."
 }
 

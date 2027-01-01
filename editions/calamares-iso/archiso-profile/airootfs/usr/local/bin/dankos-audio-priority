@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DROPIN_DIR="/etc/wireplumber/wireplumber.conf.d"
+DROPIN="${DROPIN_DIR}/51-dankos-hdmi-priority.conf"
+chassis=""
+if [[ -f /sys/class/dmi/id/chassis_type ]]; then
+  chassis="$(tr -d '[:space:]' < /sys/class/dmi/id/chassis_type)"
+fi
+
+case "${chassis}" in
+  8|9|10|11|14|30|31|32|"")
+    rm -f "${DROPIN}"
+    exit 0
+    ;;
+esac
+
+install -d -m 0755 "${DROPIN_DIR}"
+cat > "${DROPIN}" <<'EOF'
+monitor.alsa.rules = [
+  {
+    matches = [
+      { node.name = "~alsa_output.*[Hh][Dd][Mm][Ii].*" }
+      { node.name = "~alsa_output.*[Dd]isplay[Pp]ort.*" }
+      { node.name = "~alsa_output.*\\.dp-.*" }
+      { node.name = "~alsa_output.*\\.DP.*" }
+    ]
+    actions = {
+      update-props = {
+        priority.session = 2000
+      }
+    }
+  }
+]
+EOF

@@ -19,6 +19,21 @@ pub fn read_to_string(path: &Path) -> Option<String> {
     fs::read_to_string(path).ok()
 }
 
+pub fn enable_grokbot(dry_run: bool) {
+    if dry_run {
+        println!("[dry-run] Enable Grok Bot with dankos-grokbot-enable");
+        return;
+    }
+    let helper = rooted("/usr/local/bin/dankos-grokbot-enable");
+    if helper.is_file() {
+        let helper_s = helper.to_string_lossy().into_owned();
+        let code = run_priv(&helper_s, &[]).unwrap_or(1);
+        if code != 0 {
+            eprintln!("warning: dankos-grokbot-enable exited with status {code}");
+        }
+    }
+}
+
 pub fn command_exists(name: &str) -> bool {
     if name.contains('/') {
         return Path::new(name).is_file();

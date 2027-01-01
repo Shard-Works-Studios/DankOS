@@ -69,4 +69,3 @@ pub fn check_and_fallback() -> Result<Option<String>, String> {
     .map_err(|e| e.to_string())?;
     Ok(None)
 }
-

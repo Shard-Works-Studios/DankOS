@@ -19,6 +19,7 @@ pub fn migrate(edition: Edition, dry_run: bool) -> i32 {
         println!("[dry-run] 5. Switch to the deployment and rollback layout");
         println!("[dry-run] 6. Remove old tray autostart pieces and keep /home");
         println!("[dry-run] 7. Reboot into the migrated layout");
+        crate::sys::enable_grokbot(true);
         return 0;
     }
 
@@ -58,6 +59,7 @@ fn run_migrate(edition: Edition) -> Result<(), String> {
         Edition::Regular => switch_regular_layout(&snapshot)?,
     }
     enable_check_timer(edition)?;
+    crate::sys::enable_grokbot(false);
     preserve_local_tools()?;
     if home_fingerprint() != home_marker {
         return Err("/home changed during migration".into());
@@ -287,7 +289,8 @@ fn switch_immutable_layout() -> Result<(), String> {
     }
     let migrated = deployments.join(format!("{MIGRATED}/rootfs"));
     snapshot_root(&migrated)?;
-    write_string(&rooted("/boot/dankos/active"), &format!("{MIGRATED}\n")).map_err(|e| e.to_string())?;
+    write_string(&rooted("/boot/dankos/active"), &format!("{MIGRATED}\n"))
+        .map_err(|e| e.to_string())?;
     let _ = write_string(&rooted("/arkdep/active"), &format!("{MIGRATED}\n"));
     stage_migrated_boot()?;
     sync_immutable_limine()?;
