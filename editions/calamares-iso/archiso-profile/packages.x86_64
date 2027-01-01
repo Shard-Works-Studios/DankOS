@@ -81,12 +81,14 @@ openal
 os-prober
 pacman-contrib
 parted
+pavucontrol
 pipewire
 pipewire-alsa
 pipewire-jack
 pipewire-pulse
 plasma-desktop
 plasma-nm
+plasma-pa
 power-profiles-daemon
 protontricks
 python

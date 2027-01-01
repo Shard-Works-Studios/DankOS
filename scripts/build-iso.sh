@@ -134,6 +134,10 @@ arch=""
 declare -A file_permissions=()
 # shellcheck source=/dev/null
 source "${BUILD_PROFILE}/profiledef.sh"
+if [[ ${#file_permissions[@]} -eq 0 ]]; then
+  echo "error: profiledef.sh did not define file_permissions" >&2
+  exit 1
+fi
 
 "${REPO_ROOT}/scripts/fetch-freefall.sh" "${BUILD_PROFILE}/airootfs"
 "${REPO_ROOT}/integrations/dank-builder/freefall/apply-port.sh" "${BUILD_PROFILE}/airootfs/opt/dankos/freefall"
@@ -155,6 +159,32 @@ if [[ ! -f "${ISO_STAGE_DIR}/${install_dir}/${arch}/airootfs.sfs" ]]; then
   echo "error: expected ${ISO_STAGE_DIR}/${install_dir}/${arch}/airootfs.sfs after mkarchiso" >&2
   exit 1
 fi
+
+AIROOTFS_DIR="${WORK_DIR}/archiso/${arch}/airootfs"
+SYNC_SRC="/var/lib/pacman/sync"
+SYNC_DST="${AIROOTFS_DIR}/var/lib/pacman/sync"
+if [[ ! -d "${AIROOTFS_DIR}" ]]; then
+  echo "error: mkarchiso airootfs is missing at ${AIROOTFS_DIR}" >&2
+  exit 1
+fi
+install -d -m 0755 "${SYNC_DST}"
+for db in core extra multilib; do
+  if [[ ! -f "${SYNC_SRC}/${db}.db" ]]; then
+    echo "error: build host is missing pacman sync database ${SYNC_SRC}/${db}.db" >&2
+    exit 1
+  fi
+  install -m 0644 "${SYNC_SRC}/${db}.db" "${SYNC_DST}/${db}.db"
+  if [[ -f "${SYNC_SRC}/${db}.db.sig" ]]; then
+    install -m 0644 "${SYNC_SRC}/${db}.db.sig" "${SYNC_DST}/${db}.db.sig"
+  fi
+done
+echo "Restoring pacman sync databases into the live airootfs after mkarchiso cleanup..."
+mksquashfs "${AIROOTFS_DIR}" "${ISO_STAGE_DIR}/${install_dir}/${arch}/airootfs.sfs" \
+  -noappend -comp zstd -Xcompression-level 15 -b 1M
+(
+  cd "${ISO_STAGE_DIR}/${install_dir}/${arch}"
+  sha512sum airootfs.sfs > airootfs.sha512
+)
 
 echo "Staging Limine UEFI + BIOS bootloader files..."
 install -d -m 0755 "${ISO_STAGE_DIR}/boot/limine" "${ISO_STAGE_DIR}/EFI/BOOT"

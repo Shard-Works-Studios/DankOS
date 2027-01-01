@@ -12,6 +12,8 @@ spectacle
 xdg-desktop-portal-kde
 xdg-user-dirs
 plasma-nm
+plasma-pa
+pavucontrol
 qt6-wayland
 ttf-jetbrains-mono-nerd
 noto-fonts

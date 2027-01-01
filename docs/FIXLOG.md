@@ -2,6 +2,24 @@
 
 Every fix: what broke, why, how it was fixed, where, and how it was proven.
 
+## 2027-01-01: Installed KDE systems had no volume tray or Sound settings
+- Symptom: on a real DankOS v2027.01.01.1 install, `pacman -Q plasma-pa` reported not found. There was no tray volume icon and no Sound settings module.
+- Cause: the minimal KDE package list shipped `plasma-desktop` and PipeWire, but omitted `plasma-pa` and `pavucontrol`.
+- Fix: add `plasma-pa` and `pavucontrol` to `packages/desktop-kde-omarchy.txt`, regenerate `editions/calamares-iso/archiso-profile/packages.x86_64`, and require both packages in the Immutable profile check. Cinnamon already listed `pavucontrol`.
+- Verification: `scripts/sync-iso-packages.sh --check` and `scripts/build-immutable-profile.sh --check` pass, and both package names are in the Regular and Immutable lists. A rebuilt ISO install was not run here.
+
+## 2027-01-01: Installed systems had empty pacman sync databases and a missing dankos.db
+- Symptom: after install, the first pacman query warned that the core, extra, multilib, and dankos sync databases did not exist.
+- Cause: `mkarchiso` deletes `/var/lib/pacman/sync` in `_cleanup_pacstrap_dir()` before writing `airootfs.sfs`. Calamares unpacks that live tree, so the installed system inherits the empty sync directory. Separately, `airootfs/etc/pacman.conf` enabled `[dankos]` at GitHub release and Pages URLs that do not publish `dankos.db`, so every `pacman -Sy` failed on that repo.
+- Fix: after `mkarchiso`, copy the build host's `core.db`, `extra.db`, and `multilib.db` back into the airootfs and rebuild the squashfs. That leaves the databases in the live ISO, and Calamares copies them into the target, including the `/@var` subvolume. Do not run a first-boot `pacman -Sy`. Drop `[dankos]` from the default installed `pacman.conf` until a signed `dankos.db` is published. The ISO build still enables a local `file://` `[dankos]` repo in the mkarchiso profile `pacman.conf`. `dankos-cleanup-live` also strips a leftover `[dankos]` section. The updater still adds the signed repo through its own temporary pacman config when it is ready.
+- Verification: `bash -n` and `shellcheck` on `scripts/build-iso.sh` and `dankos-cleanup-live`; CI now asserts the installed `pacman.conf` has no `[dankos]` section. The squashfs rebuild was not executed here because ISO builds were out of scope.
+
+## 2027-01-01: Desktop default audio sink preferred analog over HDMI
+- Symptom: on the same install, the default sink was the motherboard analog output instead of the HDMI/DisplayPort monitor.
+- Cause: WirePlumber ranks the default sink by `priority.session`. On many HDA cards the analog node outranks HDMI/DP, so a connected monitor with audio is not selected.
+- Fix: `dankos-audio-priority.service` writes `/etc/wireplumber/wireplumber.conf.d/51-dankos-hdmi-priority.conf` on desktop chassis types and raises HDMI/DP `priority.session` to 2000. Portable chassis types 8, 9, 10, 11, 14, 30, 31, and 32, and machines with no chassis type, keep the stock priorities so laptop speakers stay the default. Analog is never disabled. A saved user default still outranks these priorities.
+- Verification: `bash -n` and `shellcheck` on `dankos-audio-priority`. Real-machine `wpctl status` before and after the drop-in was not re-run here.
+
 ## 2027-01-01: Game Mode wrote SDDM autologin as root
 - Symptom: on a real machine on Jan 1, 2027, Game Mode wrote `/etc/sddm.conf.d/zz-dankos-next-session.conf` with `User=root`, `Session=dankos-gamemode`, `Relogin=true`. SDDM auto-logged root into a failing gamescope session, left a dead TTY, and after reboot the login screen offered only root.
 - Cause: `elevate_apply_session()` re-ran `apply-session` through pkexec/sudo. As root, `write_next_session()` used `current_user()`, which read `$USER`/`$LOGNAME`. Those are `root` under pkexec. The shell wrappers `dankos-gaming-mode`, `dankos-gamemode-session`, `dankos-return-to-desktop`, and `os-session-select` only exec the Rust binary, so they inherited the same bug. `Relogin=true` then retried the broken session.

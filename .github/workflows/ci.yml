@@ -173,6 +173,7 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-audio-priority
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pacman-keyring
             editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
@@ -285,11 +286,16 @@ jobs:
           grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
-          grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          if grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
+            echo "error: installed pacman.conf must not enable [dankos] until dankos.db is published" >&2
+            exit 1
+          fi
           if grep -q TrustAll editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
             echo "error: pacman.conf must not use TrustAll" >&2
             exit 1
           fi
+          grep -qx plasma-pa editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx pavucontrol editions/calamares-iso/archiso-profile/packages.x86_64
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable --help >/dev/null
@@ -346,6 +352,7 @@ jobs:
             editions/calamares-iso/archiso-profile/airootfs/usr/lib/os-session-select
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-apply-steam-theme
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-cleanup-live
+            editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-audio-priority
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-pacman-keyring
             editions/calamares-iso/archiso-profile/airootfs/root/customize_airootfs.sh
             editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot
@@ -462,11 +469,16 @@ jobs:
           grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
-          grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          if grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
+            echo "error: installed pacman.conf must not enable [dankos] until dankos.db is published" >&2
+            exit 1
+          fi
           if grep -q TrustAll editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
             echo "error: pacman.conf must not use TrustAll" >&2
             exit 1
           fi
+          grep -qx plasma-pa editions/calamares-iso/archiso-profile/packages.x86_64
+          grep -qx pavucontrol editions/calamares-iso/archiso-profile/packages.x86_64
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --help >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-arkdep-limine-sync --dry-run >/dev/null
           editions/immutable/overlay/airootfs/usr/local/bin/dankos-install-immutable --help >/dev/null
