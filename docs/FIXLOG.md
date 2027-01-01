@@ -59,3 +59,9 @@ Every fix: what broke, why, how it was fixed, where, and how it was proven.
 - Root cause: 950b116 moved the Dank Builder binaries from airootfs into the dankos-dankbuilder package, but profiledef.sh still listed the five `/usr/bin/dank-builder*` paths in file_permissions. mkarchiso applies file_permissions to the airootfs path before pacstrap files count, so the missing paths fail.
 - Fix: removed the five stale `/usr/bin/dank-builder*` entries from editions/calamares-iso/archiso-profile/profiledef.sh. The package installs them 755 itself.
 - Verified: profiledef.sh parses, build-immutable-profile.sh --check passes, sync-iso-packages.sh --check passes; GitHub ISO rerun pending.
+
+## 2027-01-01 — ISO attempt 7: pacstrap conflict on calamares fstab/main.py
+- Symptom: both ISO workflows (53106209974, 53106212440) failed at pacstrap: `calamares: .../airootfs/usr/lib/calamares/modules/fstab/main.py exists in filesystem`.
+- Root cause: pacman's file-conflict check still fires for a NoExtract path, so NoExtract in the profile pacman.conf (950b116) did not stop the clash with our patched main.py in airootfs.
+- Fix: moved the patched file to airootfs/usr/share/dankos/calamares/fstab/main.py, dropped the NoExtract line, and customize_airootfs.sh (runs after pacstrap) installs it over /usr/lib/calamares/modules/fstab/main.py.
+- Verified: customize_airootfs.sh parses, build-immutable-profile.sh --check passes. GitHub ISO rerun NOT started (the one allowed rerun was used); needs Matt's yes.
