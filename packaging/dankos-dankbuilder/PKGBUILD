@@ -24,8 +24,8 @@ build() {
   export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=x86-64-v2"
   cd "${root}/tools/dank-builder"
   cargo build --release --locked
-  cmake -S ui -B ui/build -DCMAKE_BUILD_TYPE=Release
-  cmake --build ui/build
+  cmake -S ui -B "${srcdir}/ui-build" -DCMAKE_BUILD_TYPE=Release
+  cmake --build "${srcdir}/ui-build"
 }
 
 check() {
@@ -42,7 +42,7 @@ package() {
   install -Dm755 "${srcdir}/target/release/dank-builder" "${pkgdir}/usr/bin/dank-builder"
   install -Dm755 "${srcdir}/target/release/dank-builder-mcp" "${pkgdir}/usr/bin/dank-builder-mcp"
   install -Dm755 "${srcdir}/target/release/dank-builder-backend" "${pkgdir}/usr/bin/dank-builder-backend"
-  install -Dm755 "${root}/tools/dank-builder/ui/build/dank-builder-ui" "${pkgdir}/usr/bin/dank-builder-ui"
+  install -Dm755 "${srcdir}/ui-build/dank-builder-ui" "${pkgdir}/usr/bin/dank-builder-ui"
   install -Dm755 "${root}/integrations/dank-builder/hermes/dank-builder-hermes" "${pkgdir}/usr/bin/dank-builder-hermes"
   install -Dm644 "${root}/assets/icons/dank-builder.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dank-builder.svg"
   install -Dm644 "${root}/shared/design/tokens.json" "${pkgdir}/usr/share/dankos/design/tokens.json"
