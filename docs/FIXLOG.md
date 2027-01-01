@@ -2,6 +2,18 @@
 
 Every fix: what broke, why, how it was fixed, where, and how it was proven.
 
+## 2027-01-01: dankos-update release binary contained AVX-512 instructions
+- Symptom: CI Validation failed with `error: dankos-update contains AVX-512 instructions` after the updater format, lint, and tests passed. The release build had 61 matches for `zmm` or `evex`.
+- Cause: `objdump` showed every match in `crc32fast` 1.5.6, in `calculate_avx512` and `get512`. Iced pulls that crate in through `png` and `flate2`. On rustc 1.89 and newer, `crc32fast` sets the `stable_vpclmulqdq` cfg and compiles a runtime-dispatched AVX-512 CRC kernel. The crate documents only the `std` and `nightly` features, and neither one turns that kernel off. The AVX-512 objdump step was already on `stacked/all-6-20261231`. This PR did not add it, and it did not change `crc32fast`. Earlier CI on this PR stopped at `cargo fmt --check` in the same step, so the release build never ran. After formatting passed, the existing check ran and failed. `dankos-voice` already avoids this by patching the same crate so `build.rs` leaves `stable_vpclmulqdq` unset.
+- Fix: `tools/dankos-update` now patches `crc32fast` to `tools/dankos-voice/vendor/crc32fast`. That copy keeps the SSE CRC path and does not compile the wide VPCLMUL kernels. The CI objdump check is unchanged.
+- Verification: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` pass for `tools/dankos-update`. A release build with `RUSTFLAGS="-C target-cpu=x86-64-v2"` has zero `zmm` or `evex` matches.
+
+## 2027-01-01: dank-builder was not rustfmt-clean
+- Symptom: after the updater step, CI would fail `cargo fmt --check` in `tools/dank-builder`.
+- Cause: `src/mcp.rs`, `src/bin/dank-builder-mcp.rs`, and `tests/offbrand_mcp.rs` were already unformatted on `stacked/all-6-20261231`.
+- Fix: ran `cargo fmt` in `tools/dank-builder`. Formatting only.
+- Verification: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` pass for `tools/dank-builder`.
+
 ## 2027-01-01: CI stopped at dankos-update, and bare --dry-run opened the GUI
 - Symptom: CI Validation failed `cargo fmt --check` in `tools/dankos-update`. After that, later checks would also fail: `dankos-update --dry-run` opened the updater window, and `scripts/test-grokbot-service.sh` required the thin updater wrappers to mention `dankos-grokbot-enable`.
 - Cause: `boot.rs`, `immutable.rs`, and `migrate.rs` were unformatted on the base branch. The Rust CLI treated a bare `--dry-run` as GUI mode. The wrappers only exec the binary, and the binary never enabled Grok Bot.

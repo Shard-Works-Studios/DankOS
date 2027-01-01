@@ -470,12 +470,11 @@ fn parse_local_offbrand_target(value: &serde_json::Value) -> Result<(String, u16
         .filter(|p| *p > 0)
         .ok_or_else(|| "missing valid port in mcp-endpoint.json".to_string())?;
     if !is_loopback_host(host) {
-        return Err(format!("refusing non-localhost Off-Brand Studio host: {host}"));
+        return Err(format!(
+            "refusing non-localhost Off-Brand Studio host: {host}"
+        ));
     }
-    let path = value
-        .get("path")
-        .and_then(|v| v.as_str())
-        .unwrap_or("/mcp");
+    let path = value.get("path").and_then(|v| v.as_str()).unwrap_or("/mcp");
     let normalized_path = if path.starts_with('/') {
         path.to_string()
     } else {
@@ -501,7 +500,9 @@ fn parse_local_url(raw: &str) -> Result<(String, u16, String), String> {
         .rsplit_once(':')
         .ok_or_else(|| format!("missing port in Off-Brand Studio endpoint: {raw}"))?;
     if !is_loopback_host(host) {
-        return Err(format!("refusing non-localhost Off-Brand Studio host: {host}"));
+        return Err(format!(
+            "refusing non-localhost Off-Brand Studio host: {host}"
+        ));
     }
     let port: u16 = port_str
         .parse()

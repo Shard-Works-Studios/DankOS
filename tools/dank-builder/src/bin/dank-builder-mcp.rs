@@ -1,5 +1,7 @@
 use dank_builder::actions::{parse_action, ActionResult};
-use dank_builder::mcp::{default_offbrand_profile_dir, default_servers, resolve_offbrand_studio_endpoint};
+use dank_builder::mcp::{
+    default_offbrand_profile_dir, default_servers, resolve_offbrand_studio_endpoint,
+};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 
@@ -78,10 +80,7 @@ fn forward_offbrand(request: &Value) -> Value {
             "error": {"code": -32004, "message": err.to_string()}
         });
     }
-    let payload = resp
-        .split_once("\r\n\r\n")
-        .map(|(_, b)| b)
-        .unwrap_or(&resp);
+    let payload = resp.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or(&resp);
     serde_json::from_str(payload).unwrap_or_else(|_| {
         json!({
             "jsonrpc": "2.0",
