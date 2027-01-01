@@ -45,7 +45,7 @@ package() {
   local root
   root="$(_repo_root)"
   install -Dm755 "${srcdir}/target/release/dankos-welcome" "${pkgdir}/usr/bin/dankos-welcome"
-  install -Dm755 "${root}/tools/welcome-picker/target/release/welcome-picker" "${pkgdir}/usr/bin/welcome-picker"
+  install -Dm755 "${srcdir}/target/release/welcome-picker" "${pkgdir}/usr/bin/welcome-picker"
   install -Dm644 "${root}/distro.toml" "${pkgdir}/usr/share/dankos/distro.toml"
   install -Dm644 "${root}/packages/optional-tools.toml" "${pkgdir}/usr/share/dankos/optional-tools.toml"
   install -Dm644 "${root}/assets/icons/dankos-welcome.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dankos-welcome.svg"
