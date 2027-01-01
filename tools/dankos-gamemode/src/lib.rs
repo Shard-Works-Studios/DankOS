@@ -27,8 +27,26 @@ pub enum Action {
     Nested,
     Return,
     Select(String),
-    ApplySession(String),
+    ApplySession { session: String, uid: Option<u32> },
     Help,
+}
+
+pub const MIN_DESKTOP_UID: u32 = 1000;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DesktopUser {
+    pub name: String,
+    pub uid: u32,
+}
+
+pub struct UserResolveInput<'a> {
+    pub explicit_uid: Option<u32>,
+    pub pkexec_uid: Option<&'a str>,
+    pub sudo_uid: Option<&'a str>,
+    pub sudo_user: Option<&'a str>,
+    pub user: Option<&'a str>,
+    pub logname: Option<&'a str>,
+    pub passwd: &'a str,
 }
 
 pub fn parse_args(argv0: &str, args: &[String]) -> Result<Action, String> {
@@ -63,7 +81,17 @@ pub fn parse_args(argv0: &str, args: &[String]) -> Result<Action, String> {
             let target = args
                 .get(1)
                 .ok_or_else(|| "apply-session needs a session name".to_string())?;
-            Ok(Action::ApplySession(target.clone()))
+            let uid = match args.get(2) {
+                Some(raw) => Some(
+                    raw.parse::<u32>()
+                        .map_err(|_| format!("apply-session uid '{raw}' is not a valid uid"))?,
+                ),
+                None => None,
+            };
+            Ok(Action::ApplySession {
+                session: target.clone(),
+                uid,
+            })
         }
         other => Err(format!("unknown argument '{other}'")),
     }
@@ -194,7 +222,154 @@ pub fn detect_display_manager(root: &Path) -> DisplayManager {
     }
 }
 
+pub fn passwd_name_for_uid(passwd: &str, uid: u32) -> Option<String> {
+    for line in passwd.lines() {
+        let mut parts = line.split(':');
+        let Some(name) = parts.next() else {
+            continue;
+        };
+        let _ = parts.next();
+        let Some(id) = parts.next().and_then(|v| v.parse::<u32>().ok()) else {
+            continue;
+        };
+        if id == uid {
+            return Some(name.to_string());
+        }
+    }
+    None
+}
+
+pub fn passwd_uid_for_name(passwd: &str, name: &str) -> Option<u32> {
+    for line in passwd.lines() {
+        let mut parts = line.split(':');
+        let Some(entry) = parts.next() else {
+            continue;
+        };
+        let _ = parts.next();
+        let Some(id) = parts.next().and_then(|v| v.parse::<u32>().ok()) else {
+            continue;
+        };
+        if entry == name {
+            return Some(id);
+        }
+    }
+    None
+}
+
+pub fn autologin_user_allowed(name: &str, uid: u32) -> bool {
+    uid >= MIN_DESKTOP_UID && !name.is_empty() && name != "root"
+}
+
+fn parse_uid_field(raw: &str, label: &str) -> Result<u32, String> {
+    raw.trim()
+        .parse::<u32>()
+        .map_err(|_| format!("{label} '{raw}' is not a valid uid"))
+}
+
+fn lookup_named_user(passwd: &str, name: &str) -> Result<DesktopUser, String> {
+    let uid = passwd_uid_for_name(passwd, name)
+        .ok_or_else(|| format!("user '{name}' is not in the password database"))?;
+    Ok(DesktopUser {
+        name: name.to_string(),
+        uid,
+    })
+}
+
+fn lookup_uid_user(passwd: &str, uid: u32) -> Result<DesktopUser, String> {
+    let name = passwd_name_for_uid(passwd, uid)
+        .ok_or_else(|| format!("uid {uid} is not in the password database"))?;
+    Ok(DesktopUser { name, uid })
+}
+
+fn refuse_system_account(user: &DesktopUser) -> Result<DesktopUser, String> {
+    if autologin_user_allowed(&user.name, user.uid) {
+        Ok(user.clone())
+    } else {
+        Err(format!(
+            "refusing autologin for system account {} (uid {})",
+            user.name, user.uid
+        ))
+    }
+}
+
+pub fn resolve_desktop_user(input: &UserResolveInput<'_>) -> Result<DesktopUser, String> {
+    let pkexec_uid = match input.pkexec_uid {
+        Some(raw) if !raw.trim().is_empty() => Some(parse_uid_field(raw, "PKEXEC_UID")?),
+        _ => None,
+    };
+    let sudo_uid = match input.sudo_uid {
+        Some(raw) if !raw.trim().is_empty() => Some(parse_uid_field(raw, "SUDO_UID")?),
+        _ => None,
+    };
+
+    let resolved = if let Some(uid) = input.explicit_uid {
+        if let Some(expected) = pkexec_uid {
+            if uid != expected {
+                return Err(format!(
+                    "apply-session uid {uid} does not match PKEXEC_UID {expected}"
+                ));
+            }
+        }
+        if let Some(expected) = sudo_uid {
+            if uid != expected {
+                return Err(format!(
+                    "apply-session uid {uid} does not match SUDO_UID {expected}"
+                ));
+            }
+        }
+        lookup_uid_user(input.passwd, uid)?
+    } else if let Some(uid) = pkexec_uid {
+        lookup_uid_user(input.passwd, uid)?
+    } else if let Some(uid) = sudo_uid {
+        lookup_uid_user(input.passwd, uid)?
+    } else if let Some(name) = input.sudo_user.filter(|s| !s.is_empty()) {
+        lookup_named_user(input.passwd, name)?
+    } else if let Some(name) = input.user.filter(|s| !s.is_empty()) {
+        lookup_named_user(input.passwd, name)?
+    } else if let Some(name) = input.logname.filter(|s| !s.is_empty()) {
+        lookup_named_user(input.passwd, name)?
+    } else {
+        return Err("could not resolve the desktop user for autologin".to_string());
+    };
+
+    refuse_system_account(&resolved)
+}
+
+pub fn resolve_desktop_user_from_process(explicit_uid: Option<u32>) -> Result<DesktopUser, String> {
+    let passwd = fs::read_to_string("/etc/passwd").unwrap_or_default();
+    let pkexec_uid = env::var("PKEXEC_UID").ok();
+    let sudo_uid = env::var("SUDO_UID").ok();
+    let sudo_user = env::var("SUDO_USER").ok();
+    let user = env::var("USER").ok();
+    let logname = env::var("LOGNAME").ok();
+    resolve_desktop_user(&UserResolveInput {
+        explicit_uid,
+        pkexec_uid: pkexec_uid.as_deref(),
+        sudo_uid: sudo_uid.as_deref(),
+        sudo_user: sudo_user.as_deref(),
+        user: user.as_deref(),
+        logname: logname.as_deref(),
+        passwd: &passwd,
+    })
+}
+
 pub fn write_next_session(root: &Path, user: &str, session: &str) -> io::Result<PathBuf> {
+    if user.is_empty() || user == "root" {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("refusing autologin for system account {user}"),
+        ));
+    }
+    if let Ok(passwd) = fs::read_to_string("/etc/passwd") {
+        if let Some(uid) = passwd_uid_for_name(&passwd, user) {
+            if !autologin_user_allowed(user, uid) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("refusing autologin for system account {user} (uid {uid})"),
+                ));
+            }
+        }
+    }
     let dm = detect_display_manager(root);
     let path = session_conf_path(root, dm);
     if let Some(parent) = path.parent() {
@@ -213,14 +388,8 @@ pub fn clear_next_session(root: &Path) {
     let _ = fs::remove_file(session_conf_path(root, DisplayManager::Lightdm));
 }
 
-pub fn current_user() -> String {
-    env::var("USER")
-        .or_else(|_| env::var("LOGNAME"))
-        .unwrap_or_else(|_| "liveuser".to_string())
-}
-
 pub fn help_text() -> &'static str {
-    "Usage: dankos-gamemode [--nested|session|return|select TARGET|apply-session TARGET]\n\nDedicated Steam Game Mode uses gamescope and Steam Big Picture.\nSteam Switch to Desktop returns to the edition Wayland desktop.\nFallback: dankos-gamemode return\n"
+    "Usage: dankos-gamemode [--nested|session|return|select TARGET|apply-session TARGET [UID]]\n\nDedicated Steam Game Mode uses gamescope and Steam Big Picture.\nSteam Switch to Desktop returns to the edition Wayland desktop.\nFallback: dankos-gamemode return\n"
 }
 
 fn log(msg: &str) {
@@ -337,45 +506,69 @@ fn end_graphical_session() {
     }
 }
 
+fn apply_session_now(session: &str, explicit_uid: Option<u32>) -> i32 {
+    let user = match resolve_desktop_user_from_process(explicit_uid) {
+        Ok(user) => user,
+        Err(err) => {
+            log(&err);
+            return 1;
+        }
+    };
+    match write_next_session(Path::new("/"), &user.name, session) {
+        Ok(path) => {
+            log(&format!("wrote {} for {}", path.display(), user.name));
+            0
+        }
+        Err(err) => {
+            log(&format!("could not write next session: {err}"));
+            1
+        }
+    }
+}
+
 fn elevate_apply_session(session: &str) -> i32 {
     if libc_geteuid() == 0 {
-        return match write_next_session(Path::new("/"), &current_user(), session) {
-            Ok(path) => {
-                log(&format!("wrote {}", path.display()));
-                0
-            }
-            Err(err) => {
-                log(&format!("could not write next session: {err}"));
-                1
-            }
-        };
+        return apply_session_now(session, None);
     }
+    let uid = libc_getuid().to_string();
     let exe =
         env::current_exe().unwrap_or_else(|_| PathBuf::from("/usr/lib/dankos/dankos-gamemode"));
     let status = if command_exists("pkexec") {
         Command::new("pkexec")
             .arg(exe)
-            .args(["apply-session", session])
+            .args(["apply-session", session, &uid])
             .status()
     } else {
         Command::new("sudo")
             .arg(exe)
-            .args(["apply-session", session])
+            .args(["apply-session", session, &uid])
             .status()
     };
     status.ok().and_then(|s| s.code()).unwrap_or(1)
 }
 
-fn libc_geteuid() -> u32 {
+fn libc_status_uid(index: usize) -> u32 {
     fs::read_to_string("/proc/self/status")
         .ok()
         .and_then(|s| {
             s.lines()
                 .find(|l| l.starts_with("Uid:"))
-                .and_then(|l| l.split_whitespace().nth(2))
+                .and_then(|l| l.split_whitespace().nth(index))
                 .and_then(|v| v.parse().ok())
         })
         .unwrap_or(1)
+}
+
+fn libc_getuid() -> u32 {
+    libc_status_uid(1)
+}
+
+fn libc_geteuid() -> u32 {
+    libc_status_uid(2)
+}
+
+fn gamescope_available() -> bool {
+    command_exists("gamescope-session-plus") || command_exists("gamescope")
 }
 
 fn switch_to_session(session: &str) -> i32 {
@@ -406,15 +599,7 @@ pub fn run(argv0: &str, args: &[String]) -> i32 {
             print!("{}", help_text());
             0
         }
-        Action::ApplySession(session) => {
-            match write_next_session(root, &current_user(), &session) {
-                Ok(_) => 0,
-                Err(err) => {
-                    log(&format!("{err}"));
-                    1
-                }
-            }
-        }
+        Action::ApplySession { session, uid } => apply_session_now(&session, uid),
         Action::Select(target) => {
             let resolved = resolve_select_target(root, &target);
             if resolved == GAME_SESSION {
@@ -427,7 +612,9 @@ pub fn run(argv0: &str, args: &[String]) -> i32 {
             shutdown_steam();
             stop_optional_scheduler();
             let desktop = desktop_session(root);
-            let _ = elevate_apply_session(desktop);
+            if elevate_apply_session(desktop) != 0 && libc_geteuid() == 0 {
+                clear_next_session(root);
+            }
             0
         }
         Action::Nested | Action::Launch { nested: true } => run_nested(),
@@ -472,6 +659,11 @@ fn run_dedicated_session() -> i32 {
         let _ = elevate_apply_session(desktop_session(Path::new("/")));
         return 1;
     }
+    if !gamescope_available() {
+        log("gamescope is not installed; returning to desktop");
+        let _ = elevate_apply_session(desktop_session(Path::new("/")));
+        return 1;
+    }
     apply_runtime_env();
     start_optional_scheduler();
     let started = SystemTime::now()
@@ -491,7 +683,9 @@ fn run_dedicated_session() -> i32 {
         );
     }
     let desktop = desktop_session(Path::new("/"));
-    let _ = elevate_apply_session(desktop);
+    if elevate_apply_session(desktop) != 0 {
+        clear_next_session(Path::new("/"));
+    }
     if command_exists("startplasma-wayland") && desktop == PLASMA_SESSION {
         let plasma = Command::new("pgrep")
             .args(["-x", "plasmashell"])
@@ -630,6 +824,123 @@ mod tests {
         assert!(text.contains("autologin-session=cinnamon-wayland"));
         let _ = fs::remove_dir_all(root);
         let _ = fs::remove_dir_all(root2);
+    }
+
+    const PASSWD: &str = "root:x:0:0:root:/root:/bin/bash\nbin:x:1:1:bin:/bin:/sbin/nologin\nmatt:x:1000:1000:Matt:/home/matt:/bin/bash\nliveuser:x:1000:1000:Live:/home/liveuser:/bin/bash\n";
+
+    fn resolve(
+        explicit_uid: Option<u32>,
+        pkexec_uid: Option<&str>,
+        sudo_uid: Option<&str>,
+        sudo_user: Option<&str>,
+        user: Option<&str>,
+        logname: Option<&str>,
+    ) -> Result<DesktopUser, String> {
+        resolve_desktop_user(&UserResolveInput {
+            explicit_uid,
+            pkexec_uid,
+            sudo_uid,
+            sudo_user,
+            user,
+            logname,
+            passwd: PASSWD,
+        })
+    }
+
+    #[test]
+    fn pkexec_uid_resolves_the_desktop_user() {
+        let user = resolve(None, Some("1000"), None, None, Some("root"), Some("root")).unwrap();
+        assert_eq!(user.name, "matt");
+        assert_eq!(user.uid, 1000);
+    }
+
+    #[test]
+    fn sudo_user_is_the_fallback_when_pkexec_uid_is_absent() {
+        let user = resolve(None, None, None, Some("matt"), Some("root"), Some("root")).unwrap();
+        assert_eq!(user.name, "matt");
+        assert_eq!(user.uid, 1000);
+    }
+
+    #[test]
+    fn sudo_uid_is_preferred_over_sudo_user_and_root_env() {
+        let user = resolve(
+            None,
+            None,
+            Some("1000"),
+            Some("matt"),
+            Some("root"),
+            Some("root"),
+        )
+        .unwrap();
+        assert_eq!(user.name, "matt");
+    }
+
+    #[test]
+    fn explicit_uid_must_match_pkexec_uid() {
+        let err = resolve(Some(1000), Some("0"), None, None, Some("root"), None).unwrap_err();
+        assert!(err.contains("does not match PKEXEC_UID"));
+    }
+
+    #[test]
+    fn refuses_root_and_system_accounts() {
+        let root = resolve(None, Some("0"), None, None, Some("root"), Some("root")).unwrap_err();
+        assert!(root.contains("refusing autologin"));
+        let system = resolve(None, None, None, None, Some("bin"), None).unwrap_err();
+        assert!(system.contains("refusing autologin"));
+        let named_root = resolve(None, None, None, Some("root"), Some("root"), None).unwrap_err();
+        assert!(named_root.contains("refusing autologin"));
+    }
+
+    #[test]
+    fn written_next_session_contains_the_real_user() {
+        let user = resolve(
+            Some(1000),
+            Some("1000"),
+            None,
+            None,
+            Some("root"),
+            Some("root"),
+        )
+        .unwrap();
+        let root = tmp();
+        fs::create_dir_all(root.join("usr/bin")).unwrap();
+        fs::write(root.join("usr/bin/sddm"), "").unwrap();
+        let path = write_next_session(&root, &user.name, GAME_SESSION).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("User=matt"));
+        assert!(!text.contains("User=root"));
+        let refused = write_next_session(&root, "root", GAME_SESSION).unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput);
+        let leftover = fs::read_to_string(&path).unwrap();
+        assert!(leftover.contains("User=matt"));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn apply_session_accepts_an_optional_uid() {
+        assert_eq!(
+            parse_args(
+                "dankos-gamemode",
+                &["apply-session".into(), "plasma".into(), "1000".into()]
+            )
+            .unwrap(),
+            Action::ApplySession {
+                session: "plasma".into(),
+                uid: Some(1000)
+            }
+        );
+    }
+
+    #[test]
+    fn clear_next_session_removes_sddm_and_lightdm_drop_ins() {
+        let root = tmp();
+        fs::create_dir_all(root.join("usr/bin")).unwrap();
+        fs::write(root.join("usr/bin/sddm"), "").unwrap();
+        let path = write_next_session(&root, "matt", GAME_SESSION).unwrap();
+        assert!(path.exists());
+        clear_next_session(&root);
+        assert!(!path.exists());
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

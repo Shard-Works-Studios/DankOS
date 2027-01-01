@@ -115,6 +115,18 @@ check "mutable rollback desktop file replaced" no_path airootfs/usr/share/applic
 check "immutable rollback desktop present" has_file airootfs/usr/share/applications/dankos-immutable-update-rollback.desktop
 check "immutable updater tray autostart removed" no_path airootfs/etc/xdg/autostart/dankos-update-tray.desktop
 check "Calamares wired to shellprocess@immutable" grep -q 'shellprocess@immutable' "${OUT_PROFILE}/airootfs/etc/calamares/settings.conf"
+check "Calamares immutable step runs dankos-install-immutable" grep -qx '  - command: "/usr/local/bin/dankos-install-immutable"' "${OUT_PROFILE}/airootfs/etc/calamares/modules/shellprocess-immutable.conf"
+check "immutable installer usage names dankos-install-immutable" grep -q '^Usage: dankos-install-immutable' "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-install-immutable"
+check "no truncated installer named n" no_path airootfs/usr/local/bin/n
+check "immutable.conf names dankos-install-immutable" grep -q 'dankos-install-immutable' "${OUT_PROFILE}/airootfs/etc/dankos/immutable.conf"
+LIMINE_CHECK_DIR="$(mktemp -d)"
+mkdir -p "${LIMINE_CHECK_DIR}/boot" "${LIMINE_CHECK_DIR}/deployments/dankos-initial/rootfs"
+LIMINE_DRY_RUN="$("${OUT_PROFILE}/airootfs/usr/local/bin/dankos-arkdep-limine-sync" --dry-run --boot-dir "${LIMINE_CHECK_DIR}/boot" --deployments-dir "${LIMINE_CHECK_DIR}/deployments" --limine-conf "${LIMINE_CHECK_DIR}/boot/limine.conf" --root-uuid 11111111-1111-1111-1111-111111111111 --kernel linux)"
+fresh_limine_default_is_rw() { grep -q 'rootflags=subvol=/@ rw' <<< "${LIMINE_DRY_RUN}"; }
+fresh_limine_default_is_not_ro_baseline() { ! grep -q 'DankOS Immutable (dankos-initial)' <<< "${LIMINE_DRY_RUN}"; }
+check "fresh Immutable Limine default is rw /@" fresh_limine_default_is_rw
+check "fresh Immutable Limine default is not the read-only baseline" fresh_limine_default_is_not_ro_baseline
+rm -rf "${LIMINE_CHECK_DIR}"
 check "Limine live menu branded for DankOS Immutable" grep -q 'DankOS Immutable Live & Installer' "${OUT_PROFILE}/limine/limine.conf"
 check "partition.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PROFILE}/airootfs/etc/calamares/modules/partition.conf"
 check "mount.conf defines /@var subvolume" grep -q 'subvolume: /@var' "${OUT_PROFILE}/airootfs/etc/calamares/modules/mount.conf"
