@@ -53,3 +53,9 @@ Every fix: what broke, why, how it was fixed, where, and how it was proven.
 - Fix: packages are the single source. Removed the direct Dank Builder build from `build-iso.sh` and its Qt build deps; removed `tokens.json` and the svg from `dankos-dankbuilder` (now depends on `dankos-design`); removed the duplicated Dank Builder, Welcome and Package Installer files from `airootfs/`, moving `keybinds.txt` and `dankos-package-installer.desktop` into `packaging/`; added `NoExtract = usr/lib/calamares/modules/fstab/main.py` to the profile `pacman.conf` so our patched file wins.
 - Proof: a local audit comparing every `${pkgdir}` path in `packaging/*/PKGBUILD` against the files in `airootfs/` finds zero conflicts; `build-immutable-profile.sh --check` and `build-cinnamon-profile.sh --check` pass.
 - Lesson: never ship a file in `airootfs/` that a package also installs. Run the audit before every ISO build.
+
+## 2027-01-01 — ISO attempt 6: mkarchiso "Failed to set permissions ... dank-builder-mcp. Outside of valid path"
+- Symptom: both ISO workflows (runs 53098822186, 53098824391) failed at mkarchiso with `Failed to set permissions on '.../airootfs/usr/bin/dank-builder-mcp'. Outside of valid path.`
+- Root cause: 950b116 moved the Dank Builder binaries from airootfs into the dankos-dankbuilder package, but profiledef.sh still listed the five `/usr/bin/dank-builder*` paths in file_permissions. mkarchiso applies file_permissions to the airootfs path before pacstrap files count, so the missing paths fail.
+- Fix: removed the five stale `/usr/bin/dank-builder*` entries from editions/calamares-iso/archiso-profile/profiledef.sh. The package installs them 755 itself.
+- Verified: profiledef.sh parses, build-immutable-profile.sh --check passes, sync-iso-packages.sh --check passes; GitHub ISO rerun pending.
