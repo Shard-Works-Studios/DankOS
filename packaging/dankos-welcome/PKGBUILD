@@ -49,7 +49,7 @@ package() {
   install -Dm644 "${root}/distro.toml" "${pkgdir}/usr/share/dankos/distro.toml"
   install -Dm644 "${root}/packages/optional-tools.toml" "${pkgdir}/usr/share/dankos/optional-tools.toml"
   install -Dm644 "${root}/assets/icons/dankos-welcome.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dankos-welcome.svg"
-  install -Dm644 "${root}/editions/calamares-iso/archiso-profile/airootfs/usr/share/dankos/keybinds.txt" "${pkgdir}/usr/share/dankos/keybinds.txt"
+  install -Dm644 "${root}/packaging/dankos-welcome/keybinds.txt" "${pkgdir}/usr/share/dankos/keybinds.txt"
 
   install -dm755 "${pkgdir}/usr/share/applications"
   cat > "${pkgdir}/usr/share/applications/dankos-welcome.desktop" <<'EOF'

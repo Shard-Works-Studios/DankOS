@@ -1,3 +1,0 @@
-[D-BUS Service]
-Name=org.dankos.DankBuilder
-Exec=/usr/bin/dank-builder

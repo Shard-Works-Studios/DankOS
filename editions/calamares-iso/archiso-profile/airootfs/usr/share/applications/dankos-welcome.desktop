@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=DankOS Welcome
-Comment=See what is installed, fix missing pieces, and update DankOS
-Exec=/usr/bin/dankos-welcome
-Icon=dankos-welcome
-Terminal=false
-Categories=System;Settings;
-StartupNotify=true

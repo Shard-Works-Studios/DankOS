@@ -443,7 +443,7 @@ jobs:
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service
           grep -qx 'ListenStream=127.0.0.1:8765' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-voice.socket
           grep -qx 'Environment=OLLAMA_KEEP_ALIVE=30s' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
-          grep -qx 'Name=Dank Builder' editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dank-builder.desktop
+          grep -qx 'Name=Dank Builder' packaging/dankos-dankbuilder/dank-builder.desktop
           test ! -e editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dankos-dankbot.desktop
           grep -q '8775' integrations/dank-builder/freefall/port-8775.patch
           grep -q 'd8778557d325ba4ad5c7da02ec9717c7e7b72e66' scripts/fetch-hermes.sh

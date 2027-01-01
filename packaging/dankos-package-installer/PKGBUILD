@@ -45,5 +45,5 @@ package() {
   root="$(_repo_root)"
   install -Dm755 "${srcdir}/target/release/dankos-package-installer" "${pkgdir}/usr/bin/dankos-package-installer"
   install -Dm644 "${root}/assets/icons/dankos-package-installer.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dankos-package-installer.svg"
-  install -Dm644 "${root}/editions/calamares-iso/archiso-profile/airootfs/usr/share/applications/dankos-package-installer.desktop" "${pkgdir}/usr/share/applications/dankos-package-installer.desktop"
+  install -Dm644 "${root}/packaging/dankos-package-installer/dankos-package-installer.desktop" "${pkgdir}/usr/share/applications/dankos-package-installer.desktop"
 }
