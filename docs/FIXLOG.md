@@ -2,6 +2,18 @@
 
 Every fix: what broke, why, how it was fixed, where, and how it was proven.
 
+## 2027-01-01: Game Mode wrote SDDM autologin as root
+- Symptom: on a real machine on Jan 1, 2027, Game Mode wrote `/etc/sddm.conf.d/zz-dankos-next-session.conf` with `User=root`, `Session=dankos-gamemode`, `Relogin=true`. SDDM auto-logged root into a failing gamescope session, left a dead TTY, and after reboot the login screen offered only root.
+- Cause: `elevate_apply_session()` re-ran `apply-session` through pkexec/sudo. As root, `write_next_session()` used `current_user()`, which read `$USER`/`$LOGNAME`. Those are `root` under pkexec. The shell wrappers `dankos-gaming-mode`, `dankos-gamemode-session`, `dankos-return-to-desktop`, and `os-session-select` only exec the Rust binary, so they inherited the same bug. `Relogin=true` then retried the broken session.
+- Fix: the unprivileged side passes its uid in `apply-session`. The privileged side checks that uid against `PKEXEC_UID`/`SUDO_UID`, otherwise resolves `PKEXEC_UID`, then `SUDO_UID`/`SUDO_USER`, then `$USER`/`$LOGNAME` via `/etc/passwd`. Autologin for root or any uid below 1000 is refused and logged. Session start still clears the drop-in. Return and a failed Game Mode session write the desktop session for the real user, or clear the file if that write fails. Missing Steam or gamescope falls back to the desktop session. `Relogin=true` stays so logout can enter the next session; the session start clear stops a crash loop (`539f599`).
+- Verification: `cargo test --locked` and `cargo clippy --all-targets -- -D warnings` in `tools/dankos-gamemode` (17 tests, including PKEXEC_UID resolution, SUDO_USER fallback, refusing root, and the written file containing the real user). Real-machine pkexec Game Mode switch was not re-run here.
+
+## 2027-01-01: Immutable installer name `n` was not in git; fresh boot stays rw `/@`
+- Symptom: report that Calamares ran `/usr/local/bin/n`, that `dankos-install-immutable` usage said `Usage: n`, and that `scripts/build-immutable-profile.sh` plus `immutable.conf` used the truncated name.
+- Cause: `git log -S 'bin/n'`, `git log -S 'Usage: n'`, GitHub code search, `main`, `stacked/all-6-20261231` (`0933925` / `v2027.01.01.1`), and every commit that touched those files all still name `dankos-install-immutable`. The truncation is not in this repository history. A missing `/usr/local/bin/n` would fail the Calamares shellprocess step, because `shellprocess-immutable.conf` does not set `ignoreFailure`.
+- Fix: no rename was required on this branch. Added `--check` assertions that Calamares, usage text, `immutable.conf`, and the assembled profile keep `dankos-install-immutable`, that no `airootfs/usr/local/bin/n` exists, and that a fresh Limine dry-run with `dankos-initial` present and no active file defaults to `rootflags=subvol=/@ rw`. The read-only `dankos-initial` snapshot stays a rollback entry. PR #2 (`cursor/immutable-ro-boot-7351`) is not in this stack; that PR would make the read-only deployment the default and must not land as-is if the default boot must stay the rw `/@` root (`539f599`).
+- Verification: `bash -n` and `shellcheck` on the touched scripts; `scripts/build-immutable-profile.sh --check` passed, including the new installer-name and rw `/@` checks. The assembled profile has `dankos-install-immutable` and no file named `n`. The published v2027.01.01.1 ISO squashfs was not unpacked here. A real Calamares Immutable install was not re-run here.
+
 ## 2026-12-31: Push-to-talk hold reverted to 4 seconds
 - Symptom: PR #4 shipped a 4000 ms hold and a "keep holding…" cue.
 - Cause: the run followed an older instruction; Matt's final call at 1:47 PM CT was "the 0.4 second press is fine."
