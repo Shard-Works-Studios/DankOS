@@ -2,6 +2,12 @@
 
 Every fix: what broke, why, how it was fixed, where, and how it was proven.
 
+## 2027-01-01: CI keybinds step died on an unclosed quote
+- Symptom: CI Validation run 53200190790 passed the updater AVX-512 check, then `Run dankos-keybinds format, lint, tests, and shortcut emit check` failed with `line 12: unexpected EOF while looking for matching `''` after all 11 tests passed.
+- Cause: stacking PR #8 left the last keybinds check truncated as `! grep -E '^[^#]*Meta`. The original line from `3c09ebf` was `! grep -E '^[^#]*Meta$' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc`. The unclosed quote made bash fail before that check ran. Earlier CI on this PR never reached the step.
+- Fix: restore the original quoted grep and path. A later dry-run of the remaining steps also found two checks that would fail next: the first shell step still required `OLLAMA_KEEP_ALIVE=0` after Dank Builder changed the unit to `30s`, and `grep -q 'SigLevel = Required'` only matched the removed `[dankos]` line because the global `SigLevel` line uses aligned spaces. Those checks now expect `OLLAMA_KEEP_ALIVE=30s` and `^SigLevel[[:space:]]*=[[:space:]]*Required`.
+- Verification: extracted each remaining CI `run` block, `bash -n` succeeded, and the blocks ran locally with the same commands CI uses.
+
 ## 2027-01-01: dankos-update release binary contained AVX-512 instructions
 - Symptom: CI Validation failed with `error: dankos-update contains AVX-512 instructions` after the updater format, lint, and tests passed. The release build had 61 matches for `zmm` or `evex`.
 - Cause: `objdump` showed every match in `crc32fast` 1.5.6, in `calculate_avx512` and `get512`. Iced pulls that crate in through `png` and `flate2`. On rustc 1.89 and newer, `crc32fast` sets the `stable_vpclmulqdq` cfg and compiles a runtime-dispatched AVX-512 CRC kernel. The crate documents only the `std` and `nightly` features, and neither one turns that kernel off. The AVX-512 objdump step was already on `stacked/all-6-20261231`. This PR did not add it, and it did not change `crc32fast`. Earlier CI on this PR stopped at `cargo fmt --check` in the same step, so the release build never ran. After formatting passed, the existing check ran and failed. `dankos-voice` already avoids this by patching the same crate so `build.rs` leaves `stable_vpclmulqdq` unset.

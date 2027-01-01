@@ -126,7 +126,7 @@ jobs:
           grep -q 'krohnkiteEnabled=false' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kwinrc
           grep -q 'Meta+K' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
           grep -q 'Meta+Left' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
-          ! grep -E '^[^#]*Meta
+          ! grep -E '^[^#]*Meta$' ../../editions/calamares-iso/archiso-profile/airootfs/etc/xdg/kglobalshortcutsrc
 
       - name: Run Dank Builder format, lint & tests
         working-directory: tools/dank-builder
@@ -271,7 +271,7 @@ jobs:
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice.socket
           test -L editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/graphical-session.target.wants/dankos-voice-fetch.service
           grep -qx 'ListenStream=127.0.0.1:8765' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-voice.socket
-          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=0' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
+          grep -qx 'Environment=OLLAMA_KEEP_ALIVE=30s' editions/calamares-iso/archiso-profile/airootfs/usr/lib/systemd/user/dankos-ollama.service
           grep -q 'whisper_vocabulary' editions/calamares-iso/archiso-profile/airootfs/etc/skel/.config/dankos/voice.toml
           ./scripts/test-grokbot-service.sh
           editions/calamares-iso/archiso-profile/airootfs/usr/local/bin/dankos-dankbot-setup --dry-run --mode local | grep -q 'backend = "local"'
@@ -286,7 +286,7 @@ jobs:
           test "$(readlink editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer)" = "../dankos-update-check.timer"
           grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
-          grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          grep -Eq '^SigLevel[[:space:]]*=[[:space:]]*Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
           if grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
             echo "error: installed pacman.conf must not enable [dankos] until dankos.db is published" >&2
             exit 1
@@ -485,7 +485,7 @@ jobs:
           test "$(readlink editions/calamares-iso/archiso-profile/airootfs/etc/systemd/user/timers.target.wants/dankos-update-check.timer)" = "../dankos-update-check.timer"
           grep -q 'dankos_repo_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
           grep -q 'image_stream_enabled=true' editions/calamares-iso/archiso-profile/airootfs/etc/dankos/update.conf
-          grep -q 'SigLevel = Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
+          grep -Eq '^SigLevel[[:space:]]*=[[:space:]]*Required' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf
           if grep -q '^\[dankos\]' editions/calamares-iso/archiso-profile/airootfs/etc/pacman.conf; then
             echo "error: installed pacman.conf must not enable [dankos] until dankos.db is published" >&2
             exit 1
