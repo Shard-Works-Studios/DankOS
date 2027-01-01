@@ -54,7 +54,7 @@ jobs:
             -w /build \
             archlinux:latest \
             bash -euo pipefail -c '
-              pacman -Syu --noconfirm archiso limine
+              pacman -Syu --noconfirm archiso limine git python
               ./scripts/build-immutable-iso.sh
             '
 
