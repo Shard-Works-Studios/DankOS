@@ -23,6 +23,10 @@ if [[ -x /usr/local/bin/dankos-pacman-keyring ]]; then
   /usr/local/bin/dankos-pacman-keyring
 fi
 
+if [[ -x /usr/local/bin/dankos-restore-pam ]]; then
+  /usr/local/bin/dankos-restore-pam
+fi
+
 if id -u liveuser >/dev/null 2>&1; then
   userdel -rf liveuser || true
 fi

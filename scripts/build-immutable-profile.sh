@@ -121,6 +121,11 @@ check "no truncated installer named n" no_path airootfs/usr/local/bin/n
 check "immutable.conf names dankos-install-immutable" grep -q 'dankos-install-immutable' "${OUT_PROFILE}/airootfs/etc/dankos/immutable.conf"
 check "installed pacman.conf omits unpublished [dankos] repo" bash -c "! grep -q '^\\[dankos\\]' '${OUT_PROFILE}/airootfs/etc/pacman.conf'"
 check "desktop audio priority helper present" has_exec "airootfs/usr/local/bin/dankos-audio-priority"
+check "PAM restore helper present" has_exec "airootfs/usr/local/bin/dankos-restore-pam"
+check "image customize restores vendor PAM files" grep -q 'dankos-restore-pam' "${OUT_PROFILE}/airootfs/root/customize_airootfs.sh"
+check "install cleanup restores vendor PAM files" grep -q 'dankos-restore-pam' "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-cleanup-live"
+check "profile ships no SDDM autologin for root" bash -c "! grep -Rqs '^User=root$' '${OUT_PROFILE}/airootfs/etc/sddm.conf.d'"
+check "profile ships no masking polkit PAM override" no_path airootfs/etc/pam.d/polkit-1
 LIMINE_CHECK_DIR="$(mktemp -d)"
 mkdir -p "${LIMINE_CHECK_DIR}/boot" "${LIMINE_CHECK_DIR}/deployments/dankos-initial/rootfs"
 LIMINE_DRY_RUN="$("${OUT_PROFILE}/airootfs/usr/local/bin/dankos-arkdep-limine-sync" --dry-run --boot-dir "${LIMINE_CHECK_DIR}/boot" --deployments-dir "${LIMINE_CHECK_DIR}/deployments" --limine-conf "${LIMINE_CHECK_DIR}/boot/limine.conf" --root-uuid 11111111-1111-1111-1111-111111111111 --kernel linux)"
@@ -142,7 +147,7 @@ check "performance sysctl vendor file present" test -f "${OUT_PROFILE}/airootfs/
 check "Game Mode shortcut uses Steam icon" grep -qx 'Icon=steam' "${OUT_PROFILE}/airootfs/usr/share/applications/dankos-gamemode.desktop"
 check "Plasma taskbar pins Game Mode shortcut" grep -q 'applications:dankos-gamemode.desktop' "${OUT_PROFILE}/airootfs/usr/share/plasma/look-and-feel/org.dankos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
 
-for p in plasma-desktop plasma-pa pavucontrol sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan python wl-clipboard inputplumber steam-devices bluez power-profiles-daemon fuse2 lutris goverlay protontricks lact archlinux-appstream-data virt-manager qemu-desktop libvirt edk2-ovmf vulkan-tools vulkan-radeon lib32-vulkan-radeon vulkan-intel lib32-vulkan-intel lib32-nvidia-utils scx-scheds; do
+for p in plasma-desktop plasma-pa pavucontrol sddm konsole limine btrfs-progs flatpak libnotify steam gamescope ollama ollama-vulkan python wl-clipboard inputplumber steam-devices bluez power-profiles-daemon fuse2 lutris goverlay protontricks lact archlinux-appstream-data virt-manager qemu-desktop libvirt edk2-ovmf vulkan-tools vulkan-radeon lib32-vulkan-radeon vulkan-intel lib32-vulkan-intel lib32-nvidia-utils scx-scheds util-linux; do
   check "package present: ${p}" pkg_present "${p}"
 done
 check "firefox absent (Brave only)" pkg_absent "fire""fox"

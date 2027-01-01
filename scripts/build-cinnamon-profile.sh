@@ -183,7 +183,13 @@ bg_count="$(find -L "${OUT_PROFILE}/airootfs/usr/share/backgrounds/dankos" -maxd
 check "9 wallpaper symlinks resolve (found ${bg_count})" test "${bg_count}" -eq 9
 
 # Packages
-for p in cinnamon nemo lightdm lightdm-slick-greeter xed gnome-terminal xdg-terminal-exec limine snapper steam gamescope vulkan-tools vulkan-radeon lib32-vulkan-radeon vulkan-intel lib32-vulkan-intel lib32-nvidia-utils scx-scheds; do
+check "PAM restore helper present" test -x "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-restore-pam"
+check "image customize restores vendor PAM files" grep -q 'dankos-restore-pam' "${OUT_PROFILE}/airootfs/root/customize_airootfs.sh"
+check "install cleanup restores vendor PAM files" grep -q 'dankos-restore-pam' "${OUT_PROFILE}/airootfs/usr/local/bin/dankos-cleanup-live"
+check "profile ships no SDDM autologin for root" bash -c "! grep -Rqs '^User=root$' '${OUT_PROFILE}/airootfs/etc/sddm.conf.d'"
+check "profile ships no masking polkit PAM override" no_path airootfs/etc/pam.d/polkit-1
+
+for p in cinnamon nemo lightdm lightdm-slick-greeter xed gnome-terminal xdg-terminal-exec limine snapper steam gamescope vulkan-tools vulkan-radeon lib32-vulkan-radeon vulkan-intel lib32-vulkan-intel lib32-nvidia-utils scx-scheds util-linux; do
   check "package present: ${p}" pkg_present "${p}"
 done
 for p in fire""fox plasma-desktop sddm konsole kwin dolphin kate; do

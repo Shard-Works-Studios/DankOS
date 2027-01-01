@@ -1,6 +1,7 @@
 # Core standalone Arch Linux base packages
 base
 base-devel
+util-linux
 linux-firmware
 btrfs-progs
 networkmanager

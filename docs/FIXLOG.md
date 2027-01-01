@@ -2,6 +2,30 @@
 
 Every fix: what broke, why, how it was fixed, where, and how it was proven.
 
+## 2027-01-01: CI stopped at dankos-update, and bare --dry-run opened the GUI
+- Symptom: CI Validation failed `cargo fmt --check` in `tools/dankos-update`. After that, later checks would also fail: `dankos-update --dry-run` opened the updater window, and `scripts/test-grokbot-service.sh` required the thin updater wrappers to mention `dankos-grokbot-enable`.
+- Cause: `boot.rs`, `immutable.rs`, and `migrate.rs` were unformatted on the base branch. The Rust CLI treated a bare `--dry-run` as GUI mode. The wrappers only exec the binary, and the binary never enabled Grok Bot.
+- Fix: ran `cargo fmt`. A bare `--dry-run` now runs the apply dry-run. Regular updates, Immutable updates, and migration call `dankos-grokbot-enable` when that helper is installed. The Grok Bot service test checks those updater sources and the dry-run output.
+- Verification: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` pass for `tools/dankos-update`. Both edition dry-runs print the Grok Bot enable step, and `scripts/test-grokbot-service.sh` passes.
+
+## 2027-01-01: dankos-update was not rustfmt-clean
+- Symptom: CI Validation failed at `cargo fmt --check` in `tools/dankos-update`, and the later Game Mode, package, and shell checks were skipped.
+- Cause: `boot.rs`, `immutable.rs`, and `migrate.rs` were already unformatted on `stacked/all-6-20261231`.
+- Fix: ran `cargo fmt` in `tools/dankos-update`. Formatting only.
+- Verification: `cargo fmt --check` passes with rustfmt 1.12.0.
+
+## 2027-01-01: polkit prompts failed because /etc/pam.d/polkit-1 was missing
+- Symptom: on a real v2027.01.01.1 install, every pkexec/polkit prompt failed with "Not authorized" even with the right password. The KDE agent logged "Finish obtain authorization: false". The user was in wheel, and sudo worked. Restoring `/etc/pam.d/polkit-1` from `/usr/lib/pam.d/polkit-1` fixed it.
+- Cause: no DankOS build, cleanup, customize, or Immutable overlay step deletes or shadows that file. The published Immutable ISO has `/usr/lib/pam.d/polkit-1` from polkit 128-2 and no `/etc/pam.d/polkit-1`. `/etc/pam.d/other` denies unknown services. The installed machine did not successfully authenticate from the vendor file alone, so the missing `/etc` copy made every prompt fail.
+- Fix: `dankos-restore-pam` copies each `/usr/lib/pam.d` file into `/etc/pam.d` only when the `/etc` name is absent, then requires a usable `polkit-1` file. `customize_airootfs.sh` runs it after packages are installed, and `dankos-cleanup-live` runs it again on install. `scripts/build-iso.sh` fails if the built airootfs lacks `/etc/pam.d/polkit-1`. Profile and CI checks fail if the restore step is missing, if the profile ships a masking `/etc/pam.d/polkit-1`, or if `etc/sddm.conf.d` contains `User=root`.
+- Verification: unpacked the v2027.01.01.1 Immutable squashfs and confirmed the missing `/etc` file and the vendor file. `bash -n` and `shellcheck` on the restore script. A rebuilt ISO install was not run here.
+
+## 2027-01-01: Grok Bot launcher failed when clicked several times at once
+- Symptom: clicking the Grok Bot launcher several times in parallel produced a download error.
+- Cause: concurrent runs wrote the same `.part` file and raced the install.
+- Fix: apply the tested launcher patch. The installer takes an exclusive `flock` on `~/.cache/grok-bot/install.lock`, downloads to a unique `mktemp` `.part`, atomically `mv`s it into place, and removes the partial file on exit. `util-linux`, which provides `flock`, is now listed in `packages/base.txt` for both editions.
+- Verification: Matt's desktop already ran two parallel installs; both exited 0 and downloaded only once. `shellcheck` on `grok-bot`.
+
 ## 2027-01-01: Installed KDE systems had no volume tray or Sound settings
 - Symptom: on a real DankOS v2027.01.01.1 install, `pacman -Q plasma-pa` reported not found. There was no tray volume icon and no Sound settings module.
 - Cause: the minimal KDE package list shipped `plasma-desktop` and PipeWire, but omitted `plasma-pa` and `pavucontrol`.

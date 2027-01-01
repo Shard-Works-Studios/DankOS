@@ -32,6 +32,7 @@ file_permissions=(
   ["/usr/lib/os-session-select"]="0:0:755"
   ["/usr/local/bin/dankos-apply-steam-theme"]="0:0:755"
   ["/usr/local/bin/dankos-cleanup-live"]="0:0:755"
+  ["/usr/local/bin/dankos-restore-pam"]="0:0:755"
   ["/usr/local/bin/dankos-audio-priority"]="0:0:755"
   ["/usr/local/bin/dankos-dankbot"]="0:0:755"
   ["/usr/local/bin/dankos-hermes"]="0:0:755"

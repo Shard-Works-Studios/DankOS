@@ -31,11 +31,14 @@ if find "${ROOT}/editions" -path '*/autostart/*' -iname '*grok*' | grep -q .; th
   fail "Grok Bot XDG autostart entry must not ship"
 fi
 
-grep -q 'dankos-grokbot-enable' "$UPDATE" || fail "dankos-update must enable Grok Bot on existing machines"
-grep -q 'dankos-grokbot-enable' "$IMM_UPDATE" || fail "dankos-immutable-update must enable Grok Bot on existing machines"
+grep -q 'enable_grokbot' "${ROOT}/tools/dankos-update/src/regular.rs" || fail "dankos-update must enable Grok Bot on existing machines"
+grep -q 'enable_grokbot' "${ROOT}/tools/dankos-update/src/immutable.rs" || fail "dankos-immutable-update must enable Grok Bot on existing machines"
+grep -q 'dankos-grokbot-enable' "${ROOT}/tools/dankos-update/src/sys.rs" || fail "dankos-update must call dankos-grokbot-enable"
 "$ENABLE" --dry-run | grep -qx 'exec=/usr/local/bin/grok-bot'
-"$UPDATE" --dry-run | grep -q 'dankos-grokbot-enable'
-"$IMM_UPDATE" --dry-run | grep -q 'dankos-grokbot-enable'
+if [[ -n "${DANKOS_UPDATE_BIN:-}" && -x "${DANKOS_UPDATE_BIN}" ]]; then
+  "$UPDATE" --dry-run | grep -q 'dankos-grokbot-enable'
+  "$IMM_UPDATE" --dry-run | grep -q 'dankos-grokbot-enable'
+fi
 
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT

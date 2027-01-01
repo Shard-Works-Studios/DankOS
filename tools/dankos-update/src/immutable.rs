@@ -20,10 +20,12 @@ pub fn apply_immutable(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bo
         println!("[dry-run] 3. Update Flatpak applications on the writable user layer");
         println!("[dry-run] 4. Stage kernel and initramfs, then sync Limine rollback entries");
         println!("[dry-run] 5. Reboot to enter the new deployment");
+        crate::sys::enable_grokbot(true);
         return 0;
     }
 
     if pending.total() == 0 {
+        crate::sys::enable_grokbot(false);
         println!("DankOS Immutable is up to date (0 pending updates).");
         return 0;
     }
@@ -85,6 +87,7 @@ pub fn apply_immutable(cfg: &UpdateConfig, pending: &PendingUpdates, dry_run: bo
         let _ = crate::boot::arm(active, &previous);
     }
     prune_deployments(cfg);
+    crate::sys::enable_grokbot(false);
     let reboot_required = os_update_needs_reboot(pending, true);
     let _ = UpdateState {
         pre_snapshot: String::new(),
@@ -589,7 +592,13 @@ fn with_live_deployments_dir<T>(cfg: &UpdateConfig, f: impl FnOnce(&Path) -> T) 
         return f(&local);
     }
     let (_, src, _) = run_capture("findmnt", &["-n", "-o", "SOURCE", "/"]);
-    let dev = src.trim().split('[').next().unwrap_or("").trim().to_string();
+    let dev = src
+        .trim()
+        .split('[')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
     if dev.is_empty() {
         return f(&local);
     }
@@ -598,7 +607,10 @@ fn with_live_deployments_dir<T>(cfg: &UpdateConfig, f: impl FnOnce(&Path) -> T) 
     let mnt_s = mnt.to_string_lossy().into_owned();
     let mounted = run_priv("mount", &["-o", "subvol=/@", &dev, &mnt_s]).unwrap_or(1) == 0;
     let res = if mounted {
-        let rel = cfg.deployments_dir.strip_prefix("/").unwrap_or(&cfg.deployments_dir);
+        let rel = cfg
+            .deployments_dir
+            .strip_prefix("/")
+            .unwrap_or(&cfg.deployments_dir);
         f(&mnt.join(rel))
     } else {
         f(&local)
@@ -685,7 +697,10 @@ pub fn select_rollback_target(deps: &[String], active: Option<&str>) -> String {
             }
         }
     }
-    deps.get(1).or_else(|| deps.first()).cloned().unwrap_or_default()
+    deps.get(1)
+        .or_else(|| deps.first())
+        .cloned()
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

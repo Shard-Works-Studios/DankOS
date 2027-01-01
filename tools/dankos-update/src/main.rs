@@ -54,6 +54,10 @@ fn main() {
         env::set_var("DANKOS_UPDATE_PRIVILEGED", "1");
     }
     let edition = detect_edition(&argv0, cli.edition);
+    let mut cli = cli;
+    if cli.dry_run && cli.mode == Mode::Gui {
+        cli.mode = Mode::Apply;
+    }
     std::process::exit(run(edition, cli));
 }
 

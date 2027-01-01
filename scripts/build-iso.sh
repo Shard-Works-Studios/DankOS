@@ -178,6 +178,19 @@ for db in core extra multilib; do
     install -m 0644 "${SYNC_SRC}/${db}.db.sig" "${SYNC_DST}/${db}.db.sig"
   fi
 done
+if [[ ! -f "${AIROOTFS_DIR}/etc/pam.d/polkit-1" ]]; then
+  echo "error: airootfs is missing /etc/pam.d/polkit-1" >&2
+  exit 1
+fi
+if ! grep -q 'include[[:space:]]\+system-auth' "${AIROOTFS_DIR}/etc/pam.d/polkit-1"; then
+  echo "error: airootfs /etc/pam.d/polkit-1 does not include system-auth" >&2
+  exit 1
+fi
+if grep -Rqs '^User=root$' "${AIROOTFS_DIR}/etc/sddm.conf.d"; then
+  echo "error: airootfs ships an SDDM autologin for User=root" >&2
+  exit 1
+fi
+
 echo "Restoring pacman sync databases into the live airootfs after mkarchiso cleanup..."
 mksquashfs "${AIROOTFS_DIR}" "${ISO_STAGE_DIR}/${install_dir}/${arch}/airootfs.sfs" \
   -noappend -comp zstd -Xcompression-level 15 -b 1M
