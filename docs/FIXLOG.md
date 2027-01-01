@@ -1,0 +1,48 @@
+# DankOS Fix Log
+
+Every fix: what broke, why, how it was fixed, where, and how it was proven.
+
+## 2026-12-31: Push-to-talk hold reverted to 4 seconds
+- Symptom: PR #4 shipped a 4000 ms hold and a "keep holding…" cue.
+- Cause: the run followed an older instruction; Matt's final call at 1:47 PM CT was "the 0.4 second press is fine."
+- Fix: default `hold_ms = 400` in code, shipped configs, docs and Welcome; cue removed (`9f2192c`, branch `cursor/hold-super-ptt-a49b`).
+- Proof: `config::tests::parses_example_config` asserts 400; CI green.
+
+## 2026-12-31: Updater Rollback button failed; undo-migration failed; bad-boot fallback did nothing
+- Symptom: full VM test had `dankos-update --rollback` fail twice, `--rollback-migration` fail, boot guard never recovered.
+- Cause: the `/usr/local/bin/dankos-update` wrapper forced `--edition regular`; active-deployment state (`/arkdep/active`, `/arkdep/deployments`) lived inside the read-only snapshot, so writes hit EROFS; the previous deployment was hardcoded as `deps[1]` instead of stepping from the active one; `dankos-boot-guard` switched Limine back but never rebooted.
+- Fix: state moved to `/boot/dankos/active` with the `/@` sysroot mounted for RO-deployment rollback; step from active; guard reboots after fallback (`97ccf17`, stacked branch).
+- Proof: UEFI VM from a clean 29.1 Immutable install, 15 PASS / 0 FAIL. Reports `/var/tmp/dankos-fulltest/reports/rollback-verify-20261231-183345.md` and `rollback-verify-20261231-185329.md`; `/home` mount and sentinel `dankos-29.1-preserve-sentinel` checked on every boot.
+- Still open: boot guard calls `systemctl` before the system bus is up ("Failed to connect to system scope bus") on the bad boot; recovery still works.
+
+## 2026-12-31: Test harness reported false FAILs on rollback
+- Symptom: rollback #1 and #2 marked FAIL with `target=` empty.
+- Cause: the harness read the deployment name from the last output line, which was the shell prompt (`DANK_PROMPT#` plus OSC 3008 escapes), and never ran `findmnt /home`.
+- Fix: strip escapes and prompt lines, accept only an exact `dankos-...` id line, log `cat /proc/cmdline`, `findmnt -no SOURCE,FSROOT,OPTIONS /home`, and the sentinel after every boot.
+- Lesson: never call a test passed unless the report file says PASS.
+
+## 2026-12-31: ISO build, attempt 1: "target not found: dankos-design"
+- Cause: inline package build installed a package depending on `dankos-design` before `dankos-design` was built into the local repo.
+- Fix: build order and local repo setup in the stacked branch.
+
+## 2026-12-31: ISO build, attempt 2: welcome-picker missing in package()
+- Symptom: `install: cannot stat '/build/tools/welcome-picker/target/release/welcome-picker'`.
+- Cause: `CARGO_TARGET_DIR` points at `${srcdir}/target`, so the binary is never in the source tree.
+- Fix: install from `${srcdir}/target/release/welcome-picker` in `packaging/dankos-welcome/PKGBUILD` (`ca3aed6`).
+
+## 2026-12-31: ISO build, attempt 3: Dank Builder UI CMake could not write its build dir
+- Symptom: `Unable to (re)create the private pkgRedirects directory: /build/tools/dank-builder/ui/build/...`.
+- Cause: `packaging/dankos-dankbuilder/PKGBUILD` built CMake inside the read-only source tree (`-B ui/build`).
+- Fix: `cmake -S ui -B "${srcdir}/ui-build"` and install from there; removed unused `toml` dependency from `tools/dank-builder` (`55973cf`).
+- Proof: clippy `-D warnings` clean and 16 tests pass with rustc 1.101.
+
+## 2026-12-31: ISO build, attempt 4: CMake could not find Qt6
+- Cause: `scripts/build-iso.sh` also builds the Dank Builder UI directly, and the container only had cmake/gcc, not Qt.
+- Fix: add `qt6-base qt6-svg qtermwidget` to all three pacman lines in `scripts/build-iso.sh` (`961bfcb`).
+
+## 2026-12-31: ISO build, attempt 5 prep: git missing; /etc/shadow arithmetic error
+- Symptom: `scripts/fetch-hermes.sh: git: command not found` (exit 127) and `profiledef.sh: /etc/shadow: arithmetic syntax error`.
+- Cause: the workflows only install `archiso limine`; `build-iso.sh` sourced `profiledef.sh` without `file_permissions` being an associative array, so `["/etc/shadow"]` was treated as an arithmetic index.
+- Fix: add `git python` to the pacman line in both `build-*-iso.yml` workflows, and `git python squashfs-tools curl` to `build-iso.sh`; `declare -A file_permissions=()` before sourcing (`b00e916`). Not declared inside profiledef.sh itself, because mkarchiso sources it inside a function and `declare` there would make it local.
+- Proof: locally reproduced the old error by sourcing without declare; with the fix, both profiles give `/etc/shadow` and `/etc/gshadow` `0:0:400` and appended Freefall entries resolve; `build-immutable-profile.sh --check` passes; `fetch-hermes.sh` stages Hermes v1.1.2.
+- Lesson: before each ISO rebuild, audit every command the build scripts call against what the container installs.
